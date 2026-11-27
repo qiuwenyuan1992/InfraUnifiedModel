@@ -1,4 +1,4 @@
-// Package seeder 把《docs/kg/因果边清单/因果边清单-draft.md》的结构化种子
+// Package seeder 把《docs/kg/因果边清单-draft.md》的结构化种子
 // 经摄取接口灌入 OKB。产物全部为 draft（AI 提候选、人定稿）；证据级按清单 §八 映射：
 // runtime → alert_event 源（runtime_verified）/ ind → industry_report 源（doc_explicit）/
 // infer → 空 kind（inferred，结构推断无出处）。
