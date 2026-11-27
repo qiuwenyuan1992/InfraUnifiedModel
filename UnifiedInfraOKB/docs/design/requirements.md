@@ -1,6 +1,6 @@
 # OKB v2 需求基线：故障知识图谱与 Agent 诊断记忆底座
 
-日期：2026-11-16。版本：**v2.1（2026-11-20 修订）**——继承 v2 全部基线，新增三域故障字典（262 码）挖掘工程得出的四项结构修订：多关系类型（edge_kind）、severity 等级体系、runtime_verified 证据与样本优先仲裁、结构化数据源。修订动机见《UnifiedInfrastructureModel/跨域关联全景.md》与本文 §3/§4/§11。目标参照：XiHe, *Networked Agent Memory and Causality Representation: Experiences towards Interpretable Cloud-Scale Root-Causing*, SIGCOMM 2026, DOI 10.1145/3789240.3829145。
+日期：2026-11-16。版本：**v2.1（2026-11-20 修订）**——继承 v2 全部基线，新增三域故障字典（262 码）挖掘工程得出的四项结构修订：多关系类型（edge_kind）、severity 等级体系、runtime_verified 证据与样本优先仲裁、结构化数据源。修订动机见《docs/kg/跨域关联全景.md》与本文 §3/§4/§11。目标参照：XiHe, *Networked Agent Memory and Causality Representation: Experiences towards Interpretable Cloud-Scale Root-Causing*, SIGCOMM 2026, DOI 10.1145/3789240.3829145。
 
 ## 1 系统定位
 

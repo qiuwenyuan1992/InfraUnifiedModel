@@ -1,4 +1,4 @@
-// Package seeder 把《UnifiedInfrastructureModel/因果边清单-draft.md》的结构化种子
+// Package seeder 把《docs/kg/因果边清单/因果边清单-draft.md》的结构化种子
 // 经摄取接口灌入 OKB。产物全部为 draft（AI 提候选、人定稿）；证据级按清单 §八 映射：
 // runtime → alert_event 源（runtime_verified）/ ind → industry_report 源（doc_explicit）/
 // infer → 空 kind（inferred，结构推断无出处）。
@@ -65,61 +65,67 @@ func Seed(svc *service.Service) (*Report, error) {
 
 func inferFragments() []string {
 	frags := []string{
-		// 节点定义（severity 为策略/结构声明值；实测值由 runtime 组仲裁覆盖）
-		`{"anomaly": "power.grid.mains.abnormal", "code": "power.grid.mains.abnormal", "name": "市电中断"}`,
-		`{"anomaly": "power.ups.input_lost", "code": "power.ups.input_lost", "name": "UPS 输入丢失"}`,
-		`{"anomaly": "power.battery.discharge", "code": "power.battery.discharge", "name": "电池放电", "node_kind": "event"}`,
-		`{"anomaly": "power.genset.start", "code": "power.genset.start", "name": "柴发启动", "node_kind": "event"}`,
-		`{"anomaly": "power.genset.fuel_low", "code": "power.genset.fuel_low", "name": "柴发燃油低"}`,
-		`{"anomaly": "power.genset.start_fail", "code": "power.genset.start_fail", "name": "柴发启动失败（预留）", "node_kind": "placeholder"}`,
-		`{"anomaly": "power.ups.output_lost", "code": "power.ups.output_lost", "name": "UPS 输出丢失"}`,
-		`{"anomaly": "power.rack.busbar.input_lost", "code": "power.rack.busbar.input_lost", "name": "机柜母线掉电"}`,
-		`{"anomaly": "power.rack.pdu.output_lost_dual", "code": "power.rack.pdu.output_lost_dual", "name": "PDU 双路掉电"}`,
-		`{"anomaly": "power.rack.pdu.output_lost_single", "code": "power.rack.pdu.output_lost_single", "name": "PDU 单路掉电"}`,
-		`{"anomaly": "power.rack.cabinet.over_tech", "code": "power.rack.cabinet.over_tech", "name": "机柜超技术规格（上电涌流）"}`,
+		// 节点定义（severity 为策略/结构声明值；实测值由 runtime 组仲裁覆盖）。
+		// 等级回填（2026-11-23）：权威源=三份故障字典 + S/L/A→P 映射（等级映射-三域汇总.md）。
+		// severity_online=字典 L/A 档×PowerLevel/NetworkLevel 换算（服务器族无 per-code 线上源不造值）；
+		// severity_dict=字典 P1-P3 人工判定（动环/网络按线上档换算：P0→P1、P1-P2→P2、P3-P4→P3，
+		// 服务器族直抄严重度列）；无字典定级留空（宁缺勿错），变体分级（gpu.xid.154）住边上不落节点。
+		`{"anomaly": "power.grid.mains.abnormal", "code": "power.grid.mains.abnormal", "name": "市电中断", "severity_online": "P0", "severity_dict": "P1"}`,
+		`{"anomaly": "power.ups.input_lost", "code": "power.ups.input_lost", "name": "UPS 输入丢失", "severity_online": "P1", "severity_dict": "P2"}`,
+		`{"anomaly": "power.battery.discharge", "code": "power.battery.discharge", "name": "电池放电", "node_kind": "event", "severity_dict": "P1"}`,
+		`{"anomaly": "power.genset.start", "code": "power.genset.start", "name": "柴发启动", "node_kind": "event", "severity_online": "P1", "severity_dict": "P2"}`,
+		`{"anomaly": "power.genset.fuel_low", "code": "power.genset.fuel_low", "name": "柴发燃油低", "severity_online": "P1", "severity_dict": "P2"}`,
+		`{"anomaly": "power.genset.start_fail", "code": "power.genset.start_fail", "name": "柴发启动失败（预留）", "node_kind": "placeholder", "severity_online": "P0", "severity_dict": "P1"}`,
+		`{"anomaly": "power.ups.output_lost", "code": "power.ups.output_lost", "name": "UPS 输出丢失", "severity_online": "P0", "severity_dict": "P1"}`,
+		`{"anomaly": "power.rack.busbar.input_lost", "code": "power.rack.busbar.input_lost", "name": "机柜母线掉电", "severity_online": "P0", "severity_dict": "P1"}`,
+		`{"anomaly": "power.rack.pdu.output_lost_dual", "code": "power.rack.pdu.output_lost_dual", "name": "PDU 双路掉电", "severity_online": "P1", "severity_dict": "P2"}`,
+		`{"anomaly": "power.rack.pdu.output_lost_single", "code": "power.rack.pdu.output_lost_single", "name": "PDU 单路掉电", "severity_online": "P2", "severity_dict": "P2"}`,
+		`{"anomaly": "power.rack.cabinet.over_tech", "code": "power.rack.cabinet.over_tech", "name": "机柜超技术规格（上电涌流）", "severity_online": "P2", "severity_dict": "P2"}`,
 		`{"anomaly": "power.psu.fault", "code": "power.psu.fault", "name": "动环电源故障", "severity_online": "P4"}`,
-		`{"anomaly": "server.psu.input_lost", "code": "server.psu.input_lost", "name": "服务器电源输入丢失", "severity_online": "P2", "clock_hint": "seconds"}`,
-		`{"anomaly": "server.psu.redundancy_lost", "code": "server.psu.redundancy_lost", "name": "服务器电源冗余丢失"}`,
+		`{"anomaly": "server.psu.input_lost", "code": "server.psu.input_lost", "name": "服务器电源输入丢失", "severity_online": "P2", "severity_dict": "P1", "clock_hint": "seconds"}`,
+		`{"anomaly": "server.psu.redundancy_lost", "code": "server.psu.redundancy_lost", "name": "服务器电源冗余丢失", "severity_dict": "P2"}`,
 		`{"anomaly": "server.sys.crash.unexpected", "code": "server.sys.crash.unexpected", "name": "服务器异常宕机", "clock_hint": "seconds"}`,
-		`{"anomaly": "net.port.down", "code": "net.port.down", "name": "交换机端口 Down"}`,
-		`{"anomaly": "server.nic.link_down", "code": "server.nic.link_down", "name": "网卡链路 Down"}`,
-		`{"anomaly": "server.nic.ib.fabric", "code": "server.nic.ib.fabric", "name": "IB Fabric 异常"}`,
-		`{"anomaly": "net.ib.link.down", "code": "net.ib.link.down", "name": "IB 链路 Down"}`,
-		`{"anomaly": "net.device.psu.fault", "code": "net.device.psu.fault", "name": "交换机电源故障"}`,
-		`{"anomaly": "server.optical.rx_power.abnormal", "code": "server.optical.rx_power.abnormal", "name": "光模块接收功率异常"}`,
+		`{"anomaly": "net.port.down", "code": "net.port.down", "name": "交换机端口 Down", "severity_online": "P2", "severity_dict": "P2"}`,
+		`{"anomaly": "server.nic.link_down", "code": "server.nic.link_down", "name": "网卡链路 Down", "severity_dict": "P2"}`,
+		`{"anomaly": "server.nic.ib.fabric", "code": "server.nic.ib.fabric", "name": "IB Fabric 异常", "severity_dict": "P2"}`,
+		`{"anomaly": "net.ib.link.down", "code": "net.ib.link.down", "name": "IB 链路 Down", "severity_online": "P3", "severity_dict": "P3"}`,
+		`{"anomaly": "net.device.psu.fault", "code": "net.device.psu.fault", "name": "交换机电源故障", "severity_online": "P3", "severity_dict": "P3"}`,
+		`{"anomaly": "server.optical.rx_power.abnormal", "code": "server.optical.rx_power.abnormal", "name": "光模块接收功率异常", "severity_dict": "P2"}`,
 		`{"anomaly": "net.port.optical_power.abnormal", "code": "net.port.optical_power.abnormal", "name": "端口光功率异常（预留）", "node_kind": "placeholder"}`,
-		`{"anomaly": "server.nic.crc_error", "code": "server.nic.crc_error", "name": "网卡 CRC 错误"}`,
-		`{"anomaly": "net.port.crc_error", "code": "net.port.crc_error", "name": "端口 CRC 错误"}`,
-		`{"anomaly": "power.cdu.leak", "code": "power.cdu.leak", "name": "CDU 漏液"}`,
-		`{"anomaly": "server.liquid.leakage", "code": "server.liquid.leakage", "name": "服务器漏液"}`,
+		`{"anomaly": "server.nic.crc_error", "code": "server.nic.crc_error", "name": "网卡 CRC 错误", "severity_dict": "P2"}`,
+		`{"anomaly": "net.port.crc_error", "code": "net.port.crc_error", "name": "端口 CRC 错误", "severity_online": "P2", "severity_dict": "P2"}`,
+		`{"anomaly": "power.cdu.leak", "code": "power.cdu.leak", "name": "CDU 漏液", "severity_online": "P1", "severity_dict": "P2"}`,
+		`{"anomaly": "server.liquid.leakage", "code": "server.liquid.leakage", "name": "服务器漏液", "severity_dict": "P1"}`,
 		`{"anomaly": "server.sys.heartbeat_lost", "code": "server.sys.heartbeat_lost", "name": "服务器失联（探活预留）", "node_kind": "placeholder"}`,
-		`{"anomaly": "net.ping.reachable_fail", "code": "net.ping.reachable_fail", "name": "Ping 不可达（探活预留）", "node_kind": "placeholder"}`,
-		`{"anomaly": "cooling.chilled_water.pump_fault", "code": "cooling.chilled_water.pump_fault", "name": "冷冻水泵故障"}`,
-		`{"anomaly": "cooling.cooling_water.pump_fault", "code": "cooling.cooling_water.pump_fault", "name": "冷却水泵故障"}`,
-		`{"anomaly": "cooling.chiller.fault", "code": "cooling.chiller.fault", "name": "冷机故障"}`,
-		`{"anomaly": "cooling.it_room.temp_mid", "code": "cooling.it_room.temp_mid", "name": "机房温度中限告警"}`,
-		`{"anomaly": "cooling.it_room.temp_high", "code": "cooling.it_room.temp_high", "name": "机房温度上限告警"}`,
-		`{"anomaly": "cooling.it_room.temp_critical", "code": "cooling.it_room.temp_critical", "name": "机房温度严重告警", "clock_hint": "minutes"}`,
-		`{"anomaly": "server.thermal.temp.critical", "code": "server.thermal.temp.critical", "name": "服务器过温严重告警", "clock_hint": "seconds"}`,
-		`{"anomaly": "env.room.smoke", "code": "env.room.smoke", "name": "机房烟雾（预留）", "node_kind": "placeholder", "clock_hint": "hours"}`,
-		`{"anomaly": "net.device.thermal.alarm", "code": "net.device.thermal.alarm", "name": "交换机温度告警"}`,
-		`{"anomaly": "gpu.perf.degrade", "code": "gpu.perf.degrade", "name": "GPU 降频"}`,
-		`{"anomaly": "power.cdu.power.abnormal", "code": "power.cdu.power.abnormal", "name": "CDU 供电异常"}`,
-		`{"anomaly": "power.cdu.pump.fault_secondary", "code": "power.cdu.pump.fault_secondary", "name": "CDU 二次泵故障"}`,
-		`{"anomaly": "power.cdu.supply_temp.abnormal_secondary", "code": "power.cdu.supply_temp.abnormal_secondary", "name": "CDU 一次侧供液温度异常"}`,
-		`{"anomaly": "net.protocol.bfd.down", "code": "net.protocol.bfd.down", "name": "BFD Down"}`,
-		`{"anomaly": "net.protocol.bgp.peer_down", "code": "net.protocol.bgp.peer_down", "name": "BGP 邻居 Down"}`,
-		`{"anomaly": "net.port.flapping", "code": "net.port.flapping", "name": "端口震荡"}`,
-		`{"anomaly": "net.traffic.sudden_drop", "code": "net.traffic.sudden_drop", "name": "流量突降"}`,
-		`{"anomaly": "net.traffic.zero", "code": "net.traffic.zero", "name": "流量归零"}`,
+		`{"anomaly": "net.ping.inband.fail", "code": "net.ping.inband.fail", "name": "带内探活失败", "severity_online": "P2", "severity_dict": "P2"}`,
+		`{"anomaly": "net.ping.outband.fail", "code": "net.ping.outband.fail", "name": "带外探活失败", "severity_online": "P3", "severity_dict": "P3"}`,
+		`{"anomaly": "net.line.probe.fail", "code": "net.line.probe.fail", "name": "金融专线中断", "severity_online": "P0", "severity_dict": "P1"}`,
+		`{"anomaly": "cooling.chilled_water.pump_fault", "code": "cooling.chilled_water.pump_fault", "name": "冷冻水泵故障", "severity_online": "P1", "severity_dict": "P2"}`,
+		`{"anomaly": "cooling.cooling_water.pump_fault", "code": "cooling.cooling_water.pump_fault", "name": "冷却水泵故障", "severity_online": "P1", "severity_dict": "P2"}`,
+		`{"anomaly": "cooling.chiller.fault", "code": "cooling.chiller.fault", "name": "冷机故障", "severity_online": "P1", "severity_dict": "P2"}`,
+		`{"anomaly": "cooling.it_room.temp_mid", "code": "cooling.it_room.temp_mid", "name": "机房温度中限告警", "severity_online": "P2", "severity_dict": "P2"}`,
+		`{"anomaly": "cooling.it_room.temp_high", "code": "cooling.it_room.temp_high", "name": "机房温度上限告警", "severity_online": "P1", "severity_dict": "P2"}`,
+		`{"anomaly": "cooling.it_room.temp_critical", "code": "cooling.it_room.temp_critical", "name": "机房温度严重告警", "severity_online": "P0", "severity_dict": "P1", "clock_hint": "minutes"}`,
+		`{"anomaly": "server.thermal.temp.critical", "code": "server.thermal.temp.critical", "name": "服务器过温严重告警", "severity_dict": "P2", "clock_hint": "seconds"}`,
+		`{"anomaly": "env.room.smoke", "code": "env.room.smoke", "name": "机房烟雾（预留）", "node_kind": "placeholder", "severity_online": "P0", "severity_dict": "P1", "clock_hint": "hours"}`,
+		`{"anomaly": "net.device.thermal.alarm", "code": "net.device.thermal.alarm", "name": "交换机温度告警", "severity_online": "P2", "severity_dict": "P2"}`,
+		`{"anomaly": "gpu.perf.degrade", "code": "gpu.perf.degrade", "name": "GPU 降频", "severity_dict": "P3"}`,
+		`{"anomaly": "power.cdu.power.abnormal", "code": "power.cdu.power.abnormal", "name": "CDU 供电异常", "severity_online": "P1", "severity_dict": "P2"}`,
+		`{"anomaly": "power.cdu.pump.fault_secondary", "code": "power.cdu.pump.fault_secondary", "name": "CDU 二次泵故障", "severity_online": "P1", "severity_dict": "P2"}`,
+		`{"anomaly": "power.cdu.supply_temp.abnormal_secondary", "code": "power.cdu.supply_temp.abnormal_secondary", "name": "CDU 一次侧供液温度异常", "severity_online": "P1", "severity_dict": "P2"}`,
+		`{"anomaly": "net.protocol.bfd.down", "code": "net.protocol.bfd.down", "name": "BFD Down", "severity_online": "P2", "severity_dict": "P2"}`,
+		`{"anomaly": "net.protocol.bgp.peer_down", "code": "net.protocol.bgp.peer_down", "name": "BGP 邻居 Down", "severity_online": "P2", "severity_dict": "P2"}`,
+		`{"anomaly": "net.port.flapping", "code": "net.port.flapping", "name": "端口震荡", "severity_online": "P1", "severity_dict": "P2"}`,
+		`{"anomaly": "net.traffic.sudden_drop", "code": "net.traffic.sudden_drop", "name": "流量突降", "severity_online": "P2", "severity_dict": "P2"}`,
+		`{"anomaly": "net.traffic.zero", "code": "net.traffic.zero", "name": "流量归零", "severity_online": "P0", "severity_dict": "P1"}`, // 字典 A1/A3 取严（业务中断级）
 		`{"anomaly": "server.sys.bmc.unreachable", "code": "server.sys.bmc.unreachable", "name": "BMC 失联（预留）", "node_kind": "placeholder"}`,
-		`{"anomaly": "server.cpu.tsc", "code": "server.cpu.tsc", "name": "TSC 时钟源异常"}`,
-		`{"anomaly": "server.cpu.clock.switch.hpet", "code": "server.cpu.clock.switch.hpet", "name": "时钟源切换至 HPET"}`,
-		`{"anomaly": "storage.disk.fault", "code": "storage.disk.fault", "name": "硬盘故障"}`,
-		`{"anomaly": "storage.vd.degraded", "code": "storage.vd.degraded", "name": "虚拟盘降级"}`,
-		`{"anomaly": "server.board.backplane.fault", "code": "server.board.backplane.fault", "name": "背板故障"}`,
-		`{"anomaly": "server.fan.underspeed", "code": "server.fan.underspeed", "name": "风扇转速低"}`,
-		`{"anomaly": "gpu.xid.154", "code": "gpu.xid.154", "name": "GPU Xid 154（需恢复动作）"}`,
+		`{"anomaly": "server.cpu.tsc", "code": "server.cpu.tsc", "name": "TSC 时钟源异常", "severity_dict": "P2"}`,
+		`{"anomaly": "server.cpu.clock.switch.hpet", "code": "server.cpu.clock.switch.hpet", "name": "时钟源切换至 HPET", "severity_dict": "P3"}`,
+		`{"anomaly": "storage.disk.fault", "code": "storage.disk.fault", "name": "硬盘故障", "severity_dict": "P1"}`,
+		`{"anomaly": "storage.vd.degraded", "code": "storage.vd.degraded", "name": "虚拟盘降级", "severity_dict": "P1"}`,
+		`{"anomaly": "server.board.backplane.fault", "code": "server.board.backplane.fault", "name": "背板故障", "severity_dict": "P1"}`,
+		`{"anomaly": "server.fan.underspeed", "code": "server.fan.underspeed", "name": "风扇转速低", "severity_dict": "P2"}`,
+		`{"anomaly": "gpu.xid.154", "code": "gpu.xid.154", "name": "GPU Xid 154（需恢复动作）"}`, // 字典变体分级（0x1→P2/0x2→P1）住条件边上，节点不落单值
 		`{"anomaly": "server.sys.reboot.unexpected", "code": "server.sys.reboot.unexpected", "name": "服务器非计划重启"}`,
 		`{"anomaly": "gpu.reset.fail", "code": "gpu.reset.fail", "name": "GPU Reset 失败"}`,
 
@@ -131,7 +137,7 @@ func inferFragments() []string {
 		// §二 same_family（infer 行）
 		`{"source": "server.optical.rx_power.abnormal", "target": "net.port.optical_power.abnormal", "edge_kind": "same_family"}`,
 		`{"source": "server.nic.crc_error", "target": "net.port.crc_error", "edge_kind": "same_family"}`,
-		`{"source": "server.sys.heartbeat_lost", "target": "net.ping.reachable_fail", "edge_kind": "same_family"}`,
+		`{"source": "server.sys.heartbeat_lost", "target": "net.ping.inband.fail", "edge_kind": "same_family"}`,
 
 		// §三 电力链（秒级）
 		`{"source": "power.grid.mains.abnormal", "target": "power.ups.input_lost", "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
@@ -185,8 +191,8 @@ func runtimeFragments() []string {
 	return []string{
 		// 实测等级覆盖策略声明：P4 → P3（样本优先仲裁，仲裁走新修订留痕）
 		`{"anomaly": "power.psu.fault", "code": "power.psu.fault", "name": "动环电源故障", "severity_online": "P3", "clock_hint": "minutes", "alert": "T30alertPsuFault"}`,
-		// 电池放电：实测等级补位（事件类，分钟时钟）
-		`{"anomaly": "power.battery.discharge", "code": "power.battery.discharge", "name": "电池放电", "severity_online": "P3", "clock_hint": "minutes", "alert": "T30alertUpsBatteryDischarge"}`,
+		// 电池放电：字典实证修正（策略池记 L4 不合理——放电中=系统靠电池续命）→ L1/P0；样本优先仲裁
+		`{"anomaly": "power.battery.discharge", "code": "power.battery.discharge", "name": "电池放电", "severity_online": "P0", "clock_hint": "minutes", "alert": "T30alertUpsBatteryDischarge"}`,
 		// §一 same_event（runtime 行）：事件同窗实证
 		`{"source": "power.battery.discharge", "target": "power.ups.input_lost", "edge_kind": "same_event"}`,
 		`{"source": "server.nic.ib.fabric", "target": "net.ib.link.down", "edge_kind": "same_event"}`,

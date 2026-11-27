@@ -3,7 +3,7 @@
 诊断编排层：LangGraph 状态机执行确定性判定序，消费 OKB REST 四原语完成跨域故障诊断。
 
 - 记忆底座：[UnifiedInfraOKB](../UnifiedInfraOKB)（lookup/trace/evidence/report）
-- 判定序依据：[跨域关联全景](../UnifiedInfrastructureModel/跨域关联全景.md)
+- 判定序依据：[跨域关联全景](../UnifiedInfraOKB/docs/kg/跨域关联全景.md)
 - 协作约束：[AGENTS.md](AGENTS.md)
 
 ## 快速开始
