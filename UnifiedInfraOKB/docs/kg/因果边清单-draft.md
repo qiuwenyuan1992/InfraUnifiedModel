@@ -19,7 +19,7 @@
 
 | source ↔ target | 对比语义 | evidence | 出处 |
 |---|---|---|---|
-| `server.optical.rx_power.abnormal` ↔ `net.port.optical_power.abnormal`（预留） | 双侧 DOM 功率对比定位劣化端 | infer | 全景 #2 |
+| `server.optical.rx_power.abnormal` ↔ `net.port.optical_power.abnormal` | 双侧 DOM 功率对比定位劣化端 | infer | 全景 #2（2026-11-23 网络侧升表行） |
 | `server.nic.crc_error` ↔ `net.port.crc_error` | 双侧 CRC：都升⇒链路坏；单侧⇒该侧问题 | infer | 全景 #3 |
 | `power.cdu.leak` ↔ `server.liquid.leakage` | 源头先报 vs 末端后报；同时报⇒大范围 | runtime（CDU 漏液样本） | 全景 #7 |
 | `server.sys.*`（探活预留） ↔ `net.ping.*.fail` | 失联语义对齐：设备挂 vs 通道断 | infer | 全景 #4 |
@@ -33,7 +33,7 @@
 | `power.grid.mains.abnormal` → `power.genset.start` | 市电中断持续 | seconds-minutes | infer | 柴发策略语义 |
 | `power.battery.discharge` + `power.genset.fuel_low` → `power.ups.output_lost` | 兜底链任一环失效（启机失败/ATS 切换失败/燃油耗尽） | minutes-hours | infer | 场景 F 两级时钟 |
 | `power.grid.mains.abnormal` + `power.ups.mode.abnormal`（旁路） → `power.ups.output_lost` | **冗余态放大器**：旁路无保护扛浪涌 | seconds | infer | 全景原则 9 |
-| `power.genset.start_fail`（预留） → `power.ups.output_lost` | 市电异常窗内 | seconds-minutes | infer | 预留位语义 |
+| `power.genset.start_fail` → `power.ups.output_lost` | 市电异常窗内 | seconds-minutes | infer | 兜底链断点（2026-11-23 升表行） |
 | `power.ups.output_lost` → `power.rack.busbar.input_lost` | — | seconds | infer | 供配电树 |
 | `power.rack.busbar.input_lost` → `power.rack.pdu.output_lost_dual` | — | seconds | infer | 供配电树 |
 | `power.rack.pdu.output_lost_dual` → `net.port.down` | 同柜 TOR 下联口批量 | seconds | infer | 场景 D（网络侧放大） |
@@ -82,7 +82,6 @@
 | `server.board.backplane.fault` → `storage.disk.fault` | 同背板多盘同时 | seconds | infer（多盘分流规则） | 背板码语义 |
 | `server.fan.underspeed` → `server.thermal.temp.critical` | 风扇冗余不足 | minutes | infer | 风扇族语义 |
 | `gpu.xid.154` → `server.sys.reboot.unexpected` | 恢复动作=0x2（Node Reboot） | minutes | **runtime**（Xid 154 样本实证 0x2 变体） | GPU 字典 + 样本 |
-| `gpu.xid.154` → `gpu.reset.fail`（0x1 变体重启卡） | 恢复动作=0x1（GPU Reset） | minutes | infer | 154 双变体语义 |
 
 ## 八、消费与定稿说明
 
@@ -100,3 +99,4 @@
 | `server.optical.rx_power.abnormal → server.nic.crc_error` | 同机理对称（光接收机 BER 物理特性），服务器侧为最小推断步 | 成立，draft 待定稿 |
 | `server.optical.rx_power.abnormal → server.nic.link_down`（曾拟） | 未获文档支持：严重劣化走 LOS 告警，文档结论止于 CRC/丢包 | **不建**（防止编造） |
 | `power.rack.cabinet.over_tech → power.psu.fault`（曾拟） | 涌流损伤对象是 IT 设备开关电源（SMPS 劣化），非动环 PSU 告警码 | **不建**，power.psu.fault 移出上电风暴场景 |
+| `gpu.xid.154 → gpu.reset.fail`（曾拟） | **处置结果不建码**（2026-11-23 拍板）：复位失败与 Xid154 同处置（换卡）同根因分支，无独立推理路径——语义转处置建议（XID154 且 recovery_action=0x1、复位后未恢复 → 按换卡处理），见故障字典-服务器.md 编码规则 | **不建**，gpu.reset.fail 移除节点与边 |
