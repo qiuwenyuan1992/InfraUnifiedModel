@@ -6,6 +6,8 @@
 
 ## 一、same_event 边（同一物理事件两侧观测，双向语义，trace 不遍历）
 
+> **边界纪律（2026-11-23 裁定）**：本关系仅用于**同一物理事实的两侧观测**（如网卡侧与交换机侧看到同一次链路中断）。同窗事件的去重与聚合走聚合层，不在此挂边——`power.battery.discharge ↔ power.ups.input_lost` 原条目已删（电池放电是市电中断的**下游信号**，因果边在 §二：32 承载）。
+
 | source ↔ target | 条件 | evidence | 出处 |
 |---|---|---|---|
 | `server.nic.link_down` ↔ `net.port.down` | 同链路（对端匹配） | infer | 全景对齐 #1 |
@@ -13,7 +15,6 @@
 | `server.psu.redundancy_lost` ↔ `power.rack.pdu.output_lost_single` | 同机柜 | infer | 全景 #9 |
 | `net.device.psu.fault` ↔ `power.rack.pdu.output_lost_dual` | 同机柜（TOR） | infer | 全景 #10 |
 | `server.nic.ib.fabric` ↔ `net.ib.link.down` | 同 UFM 集群（cluster_id） | runtime | 全景 #5 + IB 样本 |
-| `power.battery.discharge`（事件） ↔ `power.ups.input_lost`（事件同窗） | 同机房同 UPS | runtime（两事件同窗实证于样本结构） | 场景 A |
 
 ## 二、same_family 边（机理同族对比，trace 不遍历）
 
@@ -22,14 +23,14 @@
 | `server.optical.rx_power.abnormal` ↔ `net.port.optical_power.abnormal` | 双侧 DOM 功率对比定位劣化端 | infer | 全景 #2（2026-11-23 网络侧升表行） |
 | `server.nic.crc_error` ↔ `net.port.crc_error` | 双侧 CRC：都升⇒链路坏；单侧⇒该侧问题 | infer | 全景 #3 |
 | `power.cdu.leak` ↔ `server.liquid.leakage` | 源头先报 vs 末端后报；同时报⇒大范围 | runtime（CDU 漏液样本） | 全景 #7 |
-| `server.sys.*`（探活预留） ↔ `net.ping.*.fail` | 失联语义对齐：设备挂 vs 通道断 | infer | 全景 #4 |
+| `server.sys.*`（探活预留，reserved） ↔ `net.ping.inband.fail` / `net.ping.outband.fail` | 失联语义对齐：设备挂 vs 通道断（带内+带外组合可分辨——net 字典 :118-119；通配端点展开 2026-11-23，`server.sys.*` 待服务器域补实码后展开） | infer | 全景 #4 |
 
 ## 三、causal 边——电力链（场景 A/D/F，秒级）
 
 | source → target | conditions | time | evidence | 出处 |
 |---|---|---|---|---|
 | `power.grid.mains.abnormal` → `power.ups.input_lost` | — | seconds | infer | 场景 A 电力链 |
-| `power.ups.input_lost` → `power.battery.discharge` | — | seconds | infer | 场景 A |
+| `power.ups.input_lost` → `power.battery.discharge` | **全部输入相中断** AND **未切旁路/ECO** AND **无自检放电**（反例：单相中断/旁路供电/电池自检均不触发放电告警——dci 字典 :47/:51/:56） | seconds | infer | 场景 A |
 | `power.grid.mains.abnormal` → `power.genset.start` | 市电中断持续 | seconds-minutes | infer | 柴发策略语义 |
 | `power.battery.discharge` + `power.genset.fuel_low` → `power.ups.output_lost` | 兜底链任一环失效（启机失败/ATS 切换失败/燃油耗尽） | minutes-hours | infer | 场景 F 两级时钟 |
 | `power.grid.mains.abnormal` + `power.ups.mode.abnormal`（旁路） → `power.ups.output_lost` | **冗余态放大器**：旁路无保护扛浪涌 | seconds | infer | 全景原则 9 |

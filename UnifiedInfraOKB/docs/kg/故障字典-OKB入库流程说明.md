@@ -7,7 +7,7 @@
 
 ## 一、背景与问题
 
-三份故障字典（动环 / 网络 / 服务器，`UnifiedInfrastructureModel/故障字典-*.md`）是各域监控的策略/字典声明，共约 **259 个 stable_code**。当前 OKB 库内仅 **58 个码**（来源：`因果边清单-draft.md` 的演示场景精选子集），字典全集从未作为数据源入库。本说明描述字典数据的入库流程、字段映射与库内存储结构。
+三份故障字典（动环 / 网络 / 服务器，`UnifiedInfrastructureModel/故障字典-*.md`）是各域监控的策略/字典声明，共 **264 个 stable_code**（2026-11-23 机器对账：动环 52 / 网络 66 / 服务器 146）。当前 OKB 库内仅 **58 个码**（来源：`因果边清单-draft.md` 的演示场景精选子集），字典全集从未作为数据源入库。本说明描述字典数据的入库流程、字段映射与库内存储结构。
 
 ## 二、现状流程（已上线）
 
@@ -160,13 +160,13 @@ causal_rules ──1─N── feedbacks
 | `GET /api/v1/evidence?anomaly_code=` | 证据视图（fragment 回链原文） |
 | `POST /api/v1/report` | 运行时反馈（confirm/reject，幂等） |
 
-## 十、待实施方案：字典 259 码全量入库（未落地）
+## 十、待实施方案：字典 264 码全量入库（未落地）
 
 - **路径**：字典提取 → `svc.Ingest` 正式通道（kind=alert_strategy），非 seeder 手编
 - **范围**：仅 anomaly_types + fragments + evidences；**不加因果边**（边需实证源）；全部 draft
 - **现状进度**：58 码已按字典校准等级入库（2026-11-23）；剩余约 200 码待入
 - **待评估问题**：
   1. 字典源 kind=alert_strategy 定位是否准确
-  2. 259 码一次全入 vs 按域分批
+  2. 264 码一次全入 vs 按域分批
   3. 字典改版后已升 curated 码的处理策略
   4. severity_dict（P1-P3）与 severity_online（P0-P4）双刻度并存的必要性

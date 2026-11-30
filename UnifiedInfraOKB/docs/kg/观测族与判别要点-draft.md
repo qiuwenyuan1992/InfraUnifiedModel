@@ -40,18 +40,18 @@
 ## 网络域
 
 ### og:port-state（端口状态语义族）
-- **成员**：`net.port.down` / `net.port.flap` / `net.port.crc` / `net.port.drop`（+方向变体）
+- **成员**：`net.port.down` / `net.port.flapping` / `net.port.crc_error` / `net.port.drop`（丢包近族细分：`queue_drop`/`qos_drop`，[?] 待判定是否合并——见网络字典）
 - **判别要点**（[~] 新写）：
   - down=**持续**物理链路中断（对端失联）
-  - flap=**窗口内反复** up/down（非持续，与 down 的分界就在"反复/持续"）
-  - crc=链路**通但错包**（CRC 计数超阈，链路质量问题非中断）
+  - flapping=**窗口内反复** up/down（非持续，与 down 的分界就在"反复/持续"）
+  - crc_error=链路**通但错包**（CRC 计数超阈，链路质量问题非中断）
   - drop=链路通但**丢包**（出/入方向）
 - **值域拆分**：策略名语义（表达式 path 为空，语义在策略名）；**机房/区域前缀（[托管区][专线接入区][商业化]）是实例维度，剥离后同族合并**
 
 ### og:device-liveness（设备探活族）
-- **成员**：`net.device.unreachable` / `net.device.snmp.fault` / `net.nqa.fault`
-- **判别要点**（[~] 新写）：unreachable=**设备失联**（ping 全挂）；snmp.fault=**采集通道自身故障**（设备活着但 SNMP 不通）——node_kind=monitoring，不进因果主图；nqa.fault=探测任务自身异常（同 monitoring）
-- **值域拆分**：探活策略名（"设备探活"→unreachable；带"带外/SNMP"字样→通道故障码）
+- **成员**：`net.ping.inband.fail` / `net.ping.outband.fail` / `net.line.probe.fail`（2026-11-23 校正：原 `net.device.unreachable` 字典无表行，删；真成员为探活三码）
+- **判别要点**（[~] 新写）：inband=**业务通道**探活失败（设备可能活着，业务路径断）；outband=**管理通道**探活失败；line.probe=**专线连通性**失败（对象是线路非设备）——带内+带外组合可分辨"设备挂 vs 通道断"（net 字典 :118-119），组合状态供诊断分叉，本层不合并；`net.device.snmp.fault` / `net.nqa.fault` 属采集通道自身故障（node_kind=monitoring），另归自监控语义，不进本族
+- **值域拆分**：探活策略名（"设备探活[带内/带外]"→ 对应码；金融专线对象 → line.probe.fail）
 
 ## 动环域
 
@@ -75,3 +75,46 @@
 - `net.wdm.*` 六码（是否成族待 WDM 字典细化）
 - `server.nic.*` 光模块族（optical 收发族，[~]）
 - `cooling.*` 制冷设备族（按设备实体组织，可能不构成观测族而是实体族——待定）
+
+## 跨族邻接判别对（2026-11-23 立）
+
+> 观测族回答"同通道怎么拆"；本节回答**最近邻在族外**的分界——因果链上紧邻、AI 映射时最容易混淆的概念对。靶子来源：same_event 边（§一去重后剩 5 对）、same_family 边、待定问题清单、同前缀近族。
+> 硬性要求：写纯物理分界，不引用观测面（【电力】/【托管区】等前缀是 adapter 的事）。A 提 B 则 B 必提 A（互指，防单向描述）。
+
+### 1. `gpu.perf.degrade` ↔ `gpu.xid.43`（2026-11-23 裁定不合并）
+- perf.degrade 区别于 xid.43：**未达预期性能**（真降级，需外部干预排查）
+- xid.43 区别于 perf.degrade：**温度/功耗触发的主动降频保护**（设计内行为、可自恢复，收录排除用——正常保护动作不是故障）
+
+### 2. `power.ups.input_lost` ↔ `power.battery.discharge`
+- input_lost 区别于 discharge：**UPS 输入侧市电中断**（事件源点；触发条件=全部输入相中断 AND 未切旁路/ECO AND 无自检放电——因果边清单 §二）
+- discharge 区别于 input_lost：**电池放电**是市电中断的下游信号（放电≠必然市电断：电池自检也放电）
+
+### 3. `power.rack.pdu.output_lost_single` ↔ `power.rack.pdu.output_lost_dual`
+- single：单路掉电，负载仍在、冗余丢失；dual：双路=整柜断电（判别在电路数，处置分级不同）
+
+### 4. `power.rack.cabinet.over_tech` ↔ `power.rack.cabinet.over_business`
+- 技术峰=供电安全上限（跳闸风险）；业务峰=容量规划上限（分配过载）
+
+### 5. `server.psu.input_lost` ↔ `server.psu.redundancy_lost`
+- input_lost：电源输入全断（服务器断电风险）；redundancy_lost：冗余丢失但仍在供电（单路故障）
+
+### 6. `net.ping.inband.fail` ↔ `net.ping.outband.fail`
+- inband：业务通道探活失败；outband：管理通道探活失败——组合可分辨"设备挂 vs 通道断"（net 字典 :118-119），单码不合并
+
+### 7. `net.port.down` ↔ `net.port.flapping`
+- down：持续中断；flapping：窗口内反复 up/down（分界在"持续 vs 反复"）
+
+### 8. `net.port.crc_error` ↔ `net.port.drop`
+- crc_error：链路通但错包（CRC 计数超阈）；drop：链路通但丢包（出/入方向队列）
+
+### 9. `storage.disk.predictive_failure` ↔ `storage.disk.media_error`
+- predictive：SMART 5 预测失败（趋势信号，盘未坏）；media_error：SMART 184 端到端纠错（介质已在错）
+
+### 10. `server.memory.ce` ↔ `server.memory.ue`
+- ce：可纠正累积（趋势信号）；ue：不可纠正（立即故障）——分界在比特可纠正性
+
+### 11. `gpu.xid.48` ↔ `gpu.xid.95`
+- 48：DBE 不可纠正单次；95：ECC 反复不收敛（持续性差异）
+
+### 12. `npu.ecc.hbm.dbe` ↔ `npu.ecc.hbm.sbe_agg`
+- dbe：多比特不可纠正单事件；sbe_agg：单比特累积超阈（趋势信号）——对标 gpu.xid.48 与 server.memory.ce 的关系
