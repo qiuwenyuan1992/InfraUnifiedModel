@@ -10,6 +10,7 @@ docs/kg/
 │   ├── server/  cloudbee_strategies.json（926 条，S1-S4 刻度）
 │   │            告警规则映射表.json（232 条，S 刻度+表达式）
 │   ├── network/ netops_strategies.json（312 条，A 奇数五档）
+│   │            fetch_netops_strategies.py + fetch_meta.json（批次登记）+ 重抓批次文件
 │   ├── dci/     dci_strategies.json（74 条，L1-L4）
 │   └── <域>/fetch_meta.json + 抓取脚本 + 分析报告   元数据（来源/时间/方式）
 │
@@ -19,6 +20,7 @@ docs/kg/
 ├── 等级映射-三域汇总.md          S/L/A→P 权威映射 + §三换算（勿改）
 │
 ├── 因果边清单-draft.md           第三层：关系种子（12 演示场景，seeder 原料）
+├── 观测族与判别要点-draft.md      观测族分组+值域拆分+判别要点（adapter 匹配的自描述依据）
 ├── 跨域关联全景.md                判定序叙述版（诊断 graphs/ 的知识出处）
 └── 故障字典-OKB入库流程说明.md    字典→OKB 字段映射与库结构（评估用）
 ```
