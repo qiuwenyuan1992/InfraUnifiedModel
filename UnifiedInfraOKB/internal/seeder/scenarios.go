@@ -73,7 +73,7 @@ var scenarioDefs = []scenarioDef{
 	},
 	{
 		Code: "scenario.gpu.xid", Name: "GPU Xid 故障", Domain: "gpu",
-		Members: []string{"gpu.xid.154", "gpu.reset.fail", "server.sys.reboot.unexpected", "gpu.perf.degrade"},
+		Members: []string{"gpu.xid.154", "server.sys.reboot.unexpected", "gpu.perf.degrade"},
 	},
 	{
 		Code: "scenario.storage.vd", Name: "存储链故障", Domain: "server",

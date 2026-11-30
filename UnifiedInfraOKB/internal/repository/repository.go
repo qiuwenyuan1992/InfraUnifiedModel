@@ -234,6 +234,28 @@ func (s *Store) ListAnomaliesPage(status model.KnowledgeStatus, q string, limit,
 	return list, total, err
 }
 
+// ListAnomaliesFiltered 故障类型分页列表（/api/v1/anomalies 用）：
+// 在 ListAnomaliesPage 基础上增加 domain 精确过滤；status/q 可选。
+func (s *Store) ListAnomaliesFiltered(status model.KnowledgeStatus, domain, q string, limit, offset int) ([]model.AnomalyType, int64, error) {
+	tx := s.DB.Model(&model.AnomalyType{})
+	if status != "" {
+		tx = tx.Where("status = ?", status)
+	}
+	if domain != "" {
+		tx = tx.Where("domain = ?", domain)
+	}
+	if q != "" {
+		tx = tx.Where("stable_code LIKE ? OR name LIKE ?", "%"+q+"%", "%"+q+"%")
+	}
+	var total int64
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var list []model.AnomalyType
+	err := tx.Order("updated_at DESC").Limit(limit).Offset(offset).Find(&list).Error
+	return list, total, err
+}
+
 // ListRulesPage 因果边分页列表（知识清单用）；status/q 可选过滤。
 func (s *Store) ListRulesPage(status model.KnowledgeStatus, q string, limit, offset int) ([]model.CausalRule, int64, error) {
 	tx := s.DB.Model(&model.CausalRule{})

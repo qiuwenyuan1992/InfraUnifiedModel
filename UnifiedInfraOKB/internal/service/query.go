@@ -975,3 +975,59 @@ func (s *Service) Evidence(entityRef string) (*EvidenceView, error) {
 	}
 	return view, nil
 }
+
+// AnomalyRow 故障类型行（GET /api/v1/anomalies）：v2.1 全字段暴露。
+// 字段空值照常输出（无 omitempty）：前端"—"占位与字段释义对照，契约稳定。
+type AnomalyRow struct {
+	ID             string                `json:"id"`
+	StableCode     string                `json:"stable_code"`
+	Name           string                `json:"name"`
+	Category       string                `json:"category"`
+	Domain         string                `json:"domain"`
+	SeverityOnline string                `json:"severity_online"`
+	SeverityDict   string                `json:"severity_dict"`
+	NodeKind       model.NodeKind        `json:"node_kind"`
+	ClockHint      string                `json:"clock_hint"`
+	Status         model.KnowledgeStatus `json:"status"`
+	RevisionID     string                `json:"revision_id"`
+	UpdatedAt      string                `json:"updated_at"`
+}
+
+// AnomaliesList /api/v1/anomalies 响应。
+type AnomaliesList struct {
+	Total int64        `json:"total"`
+	Rows  []AnomalyRow `json:"rows"`
+}
+
+// Anomalies 故障类型分页列表（2026-11-23 用户切片：全字段暴露供界面展示）。
+// status（两态校验在 handler）/domain/q 可选过滤；node_kind 空→atomic（DDL 默认）。
+func (s *Service) Anomalies(status model.KnowledgeStatus, domain, q string, limit, offset int) (*AnomaliesList, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	list, total, err := s.store.ListAnomaliesFiltered(status, domain, q, limit, offset)
+	if err != nil {
+		return nil, fmt.Errorf("list anomalies: %w", err)
+	}
+	out := &AnomaliesList{Total: total, Rows: []AnomalyRow{}}
+	for _, n := range list {
+		nodeKind := n.NodeKind
+		if nodeKind == "" {
+			nodeKind = model.NodeKindAtomic
+		}
+		row := AnomalyRow{
+			ID: n.ID, StableCode: n.StableCode, Name: n.Name, Category: n.Category,
+			Domain: n.Domain, SeverityOnline: n.SeverityOnline, SeverityDict: n.SeverityDict,
+			NodeKind: nodeKind, ClockHint: n.ClockHint, Status: n.Status,
+			UpdatedAt: n.UpdatedAt.UTC().Format(time.RFC3339),
+		}
+		if rev, err := s.store.LatestRevision(model.EntityAnomalyType, n.ID); err == nil {
+			row.RevisionID = rev.ID
+		}
+		out.Rows = append(out.Rows, row)
+	}
+	return out, nil
+}

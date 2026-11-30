@@ -229,6 +229,23 @@ export interface ScenarioDetail {
   edges: KnowledgeRow[]
 }
 
+// AnomalyTypeRow 故障类型行（GET /api/v1/anomalies）：v2.1 全字段暴露。
+// 空值字段照常返回（后端无 omitempty），前端以"—"占位；字段释义见故障类型页 glossary。
+export interface AnomalyTypeRow {
+  id: string
+  stable_code: string
+  name: string
+  category: string
+  domain: string
+  severity_online: string
+  severity_dict: string
+  node_kind: string
+  clock_hint: string
+  status: KnowledgeStatus
+  revision_id: string
+  updated_at: string
+}
+
 export const okbApi = {
   graph: (signal?: AbortSignal) => okbRequest<GraphView>('/graph', { signal }),
   knowledge: (kind: 'anomaly' | 'rule' | 'mapping', params: { status?: string; q?: string; limit?: number; offset?: number } = {}, signal?: AbortSignal) => {
@@ -272,4 +289,14 @@ export const okbApi = {
     okbRequest<{ status: string }>(`/edges/${encodeURIComponent(edgeId)}/confirm`, { method: 'POST' }),
   rejectEdge: (edgeId: string) =>
     okbRequest<{ status: string }>(`/edges/${encodeURIComponent(edgeId)}/reject`, { method: 'POST' }),
+  anomalies: (params: { domain?: string; status?: string; q?: string; limit?: number; offset?: number } = {}, signal?: AbortSignal) => {
+    const search = new URLSearchParams()
+    if (params.domain) search.set('domain', params.domain)
+    if (params.status) search.set('status', params.status)
+    if (params.q) search.set('q', params.q)
+    if (params.limit) search.set('limit', String(params.limit))
+    if (params.offset) search.set('offset', String(params.offset))
+    const qs = search.toString()
+    return okbRequest<{ total: number; rows: AnomalyTypeRow[] }>(`/anomalies${qs ? '?' + qs : ''}`, { signal })
+  },
 }

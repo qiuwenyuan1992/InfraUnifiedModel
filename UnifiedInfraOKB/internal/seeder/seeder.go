@@ -125,9 +125,8 @@ func inferFragments() []string {
 		`{"anomaly": "storage.vd.degraded", "code": "storage.vd.degraded", "name": "虚拟盘降级", "severity_dict": "P1"}`,
 		`{"anomaly": "server.board.backplane.fault", "code": "server.board.backplane.fault", "name": "背板故障", "severity_dict": "P1"}`,
 		`{"anomaly": "server.fan.underspeed", "code": "server.fan.underspeed", "name": "风扇转速低", "severity_dict": "P2"}`,
-		`{"anomaly": "gpu.xid.154", "code": "gpu.xid.154", "name": "GPU Xid 154（需恢复动作）"}`, // 字典变体分级（0x1→P2/0x2→P1）住条件边上，节点不落单值
+		`{"anomaly": "gpu.xid.154", "code": "gpu.xid.154", "name": "GPU Xid 154（需恢复动作）", "note": "处置建议：0x1 复位后未恢复 → 按换卡处理（复位失败是实例状态位不建码——2026-11-23 拍板）"}`, // 字典变体分级（0x1→P2/0x2→P1）住条件边上，节点不落单值
 		`{"anomaly": "server.sys.reboot.unexpected", "code": "server.sys.reboot.unexpected", "name": "服务器非计划重启"}`,
-		`{"anomaly": "gpu.reset.fail", "code": "gpu.reset.fail", "name": "GPU Reset 失败"}`,
 
 		// §一 same_event（infer 行）
 		`{"source": "server.nic.link_down", "target": "net.port.down", "edge_kind": "same_event"}`,
@@ -172,7 +171,8 @@ func inferFragments() []string {
 		// §七 服务器域（infer 行）
 		`{"source": "server.board.backplane.fault", "target": "storage.disk.fault", "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
 		`{"source": "server.fan.underspeed", "target": "server.thermal.temp.critical", "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
-		`{"source": "gpu.xid.154", "target": "gpu.reset.fail", "conditions": [{"fact_key": "recovery_action", "op": "eq", "value": "0x1"}], "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
+		// gpu.xid.154 → gpu.reset.fail 边已删（2026-11-23 拍板）：复位失败是处置结果状态位不建码，
+		// 语义转处置建议（节点 note + 服务器字典 154 行）。
 		// 告警入口（infer 级）
 		`{"anomaly": "net.port.down", "alert": "ALERT-LINK-DOWN"}`,
 		`{"anomaly": "net.port.flapping", "alert": "ALERT-PORT-FLAPPING"}`,

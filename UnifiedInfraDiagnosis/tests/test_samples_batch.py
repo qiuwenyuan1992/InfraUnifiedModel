@@ -101,3 +101,29 @@ def test_registry_covers_all_registered_samples():
             assert mapped == s["signature"]
         else:
             assert mapped is None
+
+
+def test_storm_samples_structure():
+    """风暴样本：多告警真数据（kind/alerts/expected），供测试页风暴卡片一键诊断。"""
+    from diagnosis.samples import STORM_SAMPLES
+
+    assert len(STORM_SAMPLES) >= 3, "至少 pdu/busbar/cross 三场景"
+    by_kind = {s["kind"]: s for s in STORM_SAMPLES}
+    # PDU 路：6 台同型告警 → 根因 pdu-A1（OKB 验证通过）
+    pdu = by_kind["pdu"]
+    assert len(pdu["alerts"]) == 6 and all(
+        a["stable_code"] == "server.psu.input_lost" for a in pdu["alerts"])
+    assert pdu["expected"]["root_entity"] == "pdu-A1"
+    assert pdu["expected"]["independent"] is False
+    # 母线：全量 psu1+psu2 → 根因 busbar-A（拓扑推断）
+    busbar = by_kind["busbar"]
+    assert len(busbar["alerts"]) == 12
+    assert busbar["expected"]["root_entity"] == "busbar-A"
+    # 跨柜：2 条独立告警 → 不硬凑根因
+    cross = by_kind["cross"]
+    assert len(cross["alerts"]) == 2
+    assert cross["expected"]["independent"] is True
+    assert cross["expected"]["root_entity"] is None
+    # 每条样本都有 label/note 供卡片展示
+    for s in STORM_SAMPLES:
+        assert s["label"] and s["note"]

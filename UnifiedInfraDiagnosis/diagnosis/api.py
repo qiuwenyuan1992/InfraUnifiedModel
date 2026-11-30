@@ -123,8 +123,10 @@ async def healthz() -> dict:
 
 @app.get("/api/diagnosis/samples")
 async def list_samples() -> dict:
-    """测试样本集（samples.py 实时读取）：测试页展示与一键载入。"""
-    return {"samples": SAMPLES}
+    """测试样本集（samples.py 实时读取）：单告警样本 + 告警风暴样本（多告警真数据）。"""
+    from diagnosis.samples import STORM_SAMPLES
+
+    return {"samples": SAMPLES, "storm_samples": STORM_SAMPLES}
 
 
 @app.get("/api/diagnosis/topology")
@@ -484,6 +486,97 @@ async def chat_stream(req: ChatRequest) -> StreamingResponse:
     async def gen() -> AsyncIterator[str]:
         try:
             for chunk in llm.chat_stream(SYSTEM_PROMPT, prompt, history=req.history):
+                yield _event(f"{chunk['kind']}_delta", {"delta": chunk["delta"]})
+            yield _event("done", {"context_injected": context})
+        except Exception as exc:  # noqa: BLE001 - SSE 必须以 error 帧收尾
+            yield _event("error", {"message": str(exc)})
+
+    return StreamingResponse(gen(), media_type="text/event-stream")
+
+
+class OkbExplainRequest(BaseModel):
+    """知识场景解释入参：前端注入场景详情（scenario+nodes+edges）。"""
+    scenario: dict = {}
+    nodes: list[dict] = []
+    edges: list[dict] = []
+
+
+# 场景解释系统提示词：前置知识（v2.1 边语义/证据等级）+ 三段结构，只依据注入数据
+OKB_EXPLAIN_PROMPT = """你是基础设施故障知识库的专家助手。用户给你一个知识场景（节点+因果边），
+你要帮他理解这个场景并发现知识库的缺口。
+
+前置知识（本知识库 v2.1 语义，作答必须遵守）：
+- 边语义三分：causal = 因果传播（方向有意义）；same_event = 同一事件的两侧观测
+  （如网卡侧 link_down 与交换机侧 port_down 是同一断链的两端，方向无因果含义，
+  禁止质疑其方向"反了"）；same_family = 同族异常对比（无向）。非 causal 边
+  不参与因果遍历，只作归并与关联提示。
+- 边类型（edge_type，仅 causal 边）：trigger = 触发传播；indicate = 伴生指示
+  （相关而非致因）；mitigate = 缓解处置（诊断后处置动作）。
+- 证据等级：runtime_verified（运行实证，最高）> case_verified（工单印证）>
+  doc_explicit（文档明确）> inferred（推断）> expert_only（专家经验）。
+  inferred 边方向本身就是推断结果，只能说证据不足，不能说"方向肯定反了"。
+- 状态治理：draft（草稿，待证据补强）→ curated（已核，可进诊断）；知识库不
+  事后提升等级，升级靠新证据新修订。
+- 节点的 severity_online 是线上告警分级（P0 最高），clock_hint 是处置时钟提示。
+
+铁律：
+1. 只依据下方提供的场景数据作答；数据里没有的明确说"场景数据中没有这个信息"，禁止编造。
+2. 引用节点/边时带 stable_code 原文；提到边时说明证据等级与状态（draft/curated）。
+3. 方向性质疑只适用于 causal 边，且须给出来源侧证据支持，不能凭直觉。
+
+回答结构（中文，紧凑）：
+一、这是什么场景：两三句话讲清故障主题与传播逻辑（起点 → 关键中间节点 → 终态）。
+二、还缺什么：草稿边、低证据等级（inferred/expert_only）边、置信度低的边、draft 节点——
+   这些是升 curated 前的缺口；没有明显缺口就如实说。
+三、可能的问题：从诊断视角看这个场景的知识盲点（如缺观测型节点、缺告警入口、
+   传播链断头、时钟约束缺失等）；只谈数据支持的怀疑，不猜测。
+"""
+
+
+def _build_scenario_context(req: OkbExplainRequest) -> str:
+    """场景详情 → LLM 上下文（紧凑行式，节点/边全量但字段裁剪控 token）。"""
+    sc = req.scenario or {}
+    parts = [
+        f"场景: {sc.get('name', '')}（code={sc.get('code', '')}，领域={sc.get('domain', '')}）",
+        f"描述: {sc.get('description', '') or '（无）'}",
+        f"节点 {len(req.nodes)} 个:",
+    ]
+    for n in req.nodes[:80]:
+        parts.append(f"  - {n.get('stable_code', '')}（{n.get('name', '')}"
+                     f"{'，' + n.get('severity_online', '') if n.get('severity_online') else ''}"
+                     f"，{n.get('status', '')}）")
+    parts.append(f"因果/关联边 {len(req.edges)} 条:")
+    for e in req.edges[:120]:
+        parts.append(f"  - {e.get('source_code', '')} → {e.get('target_code', '')}"
+                     f"（{e.get('edge_kind', 'causal')}/{e.get('edge_type', '')}"
+                     f"，{e.get('evidence_level', '')}，conf={e.get('confidence', '')}"
+                     f"，{e.get('status', '')}）")
+    return "\n".join(parts)
+
+
+@app.post("/api/diagnosis/okb/explain/stream")
+async def okb_explain_stream(req: OkbExplainRequest) -> StreamingResponse:
+    """知识场景 AI 解释（SSE 流式，只读辅助）：三段作答——这是什么场景/还缺什么/可能的问题。
+
+    场景详情由前端注入（诊断对话同款纪律：上下文注入、LLM 不自由遍历图、
+    只读不回写 OKB）。事件序：reasoning_delta → answer_delta → done（含注入
+    上下文）→ error。未配置 LLM / 空场景 422 降级。
+    """
+    from fastapi import HTTPException
+
+    llm = LlmClient()
+    if not llm.available():
+        raise HTTPException(status_code=422, detail=(
+            "LLM 未配置：设置 OKB_LLM_BASE_URL / OKB_LLM_API_KEY / OKB_LLM_MODEL "
+            "（OpenAI 兼容协议）后重启 8100 生效"))
+    if not req.nodes and not req.edges:
+        raise HTTPException(status_code=422, detail="场景无知识数据（节点与边均为空），无可解释内容")
+
+    context = _build_scenario_context(req)
+
+    async def gen() -> AsyncIterator[str]:
+        try:
+            for chunk in llm.chat_stream(OKB_EXPLAIN_PROMPT, context):
                 yield _event(f"{chunk['kind']}_delta", {"delta": chunk["delta"]})
             yield _event("done", {"context_injected": context})
         except Exception as exc:  # noqa: BLE001 - SSE 必须以 error 帧收尾

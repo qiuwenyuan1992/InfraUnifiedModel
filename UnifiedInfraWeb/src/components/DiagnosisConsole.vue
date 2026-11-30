@@ -17,10 +17,10 @@
           </div>
           <div class="diag-scene-group-label">告警风暴（反向：多台告警 → 反推上层根因）</div>
           <div class="diag-scene-grid">
-            <button v-for="sc in STORM_SCENES" :key="sc.kind" class="diag-scene-btn diag-scene-btn-storm"
-              :class="{ active: activeStorm === sc.kind }" @click="runStorm(sc.kind)">
+            <button v-for="sc in stormSamples" :key="sc.id" class="diag-scene-btn diag-scene-btn-storm"
+              :class="{ active: activeStorm === sc.id }" @click="runStorm(sc)">
               <span class="diag-scene-btn-label">{{ sc.label }}</span>
-              <span class="muted diag-scene-btn-sub">{{ sc.note }}</span>
+              <span class="muted diag-scene-btn-sub mono">{{ sc.alerts[0]?.entity?.split(':')[0] }}… ×{{ sc.alerts.length }} 条告警</span>
               <el-tag size="small" type="danger" class="diag-scene-btn-tag">风暴反推</el-tag>
             </button>
           </div>
@@ -324,12 +324,13 @@ interface TestSample {
 const samples = ref<TestSample[]>([])
 const topo = ref<{ entities: Record<string, string>; power_edges: string[][]; link_edges: string[][]; containment_edges: string[][] } | null>(null)
 
-// 风暴场景（与后端 runStorm 构造对齐）
-const STORM_SCENES = [
-  { kind: 'pdu', label: 'PDU-A1 路故障', note: '6 台服务器 psu1 告警' },
-  { kind: 'busbar', label: '母线 busbar-A 故障', note: '12 台全告（psu1+psu2）' },
-  { kind: 'cross', label: '跨柜独立告警', note: 'A 柜 + B 柜各 1 条，不硬凑根因' },
-] as const
+// 风暴样本（后端 samples.py STORM_SAMPLES：多告警真数据，点选即风暴反推）
+interface StormSample {
+  id: string; kind: string; label: string; note: string
+  alerts: { entity: string; stable_code: string }[]
+  expected: { root_entity?: string | null; independent?: boolean }
+}
+const stormSamples = ref<StormSample[]>([])
 const activeStorm = ref('')
 
 onMounted(async () => {
@@ -339,6 +340,7 @@ onMounted(async () => {
       fetch('/api/diagnosis/topology').then(r => r.json()),
     ])
     samples.value = s.samples ?? []
+    stormSamples.value = s.storm_samples ?? []
     topo.value = t
   } catch {
     samples.value = []
@@ -628,27 +630,16 @@ interface StormResult {
 const stormResult = ref<StormResult | null>(null)
 const stormLoading = ref('')
 
-async function runStorm(kind: 'pdu' | 'busbar' | 'cross') {
-  stormLoading.value = kind
+async function runStorm(sc: StormSample) {
+  stormLoading.value = sc.id
   result.value = null               // 互斥：切风暴清正向结果
   started.value = true
   doneNodes.value = []
   reconcileResult.value = null
-  activeStorm.value = kind
+  activeStorm.value = sc.id
   try {
-    // 按场景构造告警风暴（真实接入时这就是告警流推送的形态）
-    let entities: string[]
-    if (kind === 'pdu') {
-      entities = [1, 2, 3, 4, 5, 6].map(i => `srv-${String(i).padStart(3, '0')}:psu1`)
-    } else if (kind === 'busbar') {
-      entities = [1, 2, 3, 4, 5, 6].flatMap(i => [`srv-${String(i).padStart(3, '0')}:psu1`, `srv-${String(i).padStart(3, '0')}:psu2`])
-    } else {
-      entities = ['srv-001:psu1', 'srv-101:psu1']
-    }
-    // SSE：与正向 /run 同机制（合图风暴分支），节点逐帧点亮（步骤条联动）
-    await streamSse('/api/diagnosis/storm', {
-      alerts: entities.map(e => ({ entity: e, stable_code: 'server.psu.input_lost' })),
-    }, (evName, payload) => {
+    // 卡片自带多告警数据（samples.py STORM_SAMPLES），真实接入时这就是告警流推送的形态
+    await streamSse('/api/diagnosis/storm', { alerts: sc.alerts }, (evName, payload) => {
       if (evName === 'node_update') {
         doneNodes.value = [...doneNodes.value, payload.node as string]
       } else if (evName === 'done') {

@@ -55,6 +55,7 @@ func writeErr(w http.ResponseWriter, status int, msg string) {
 func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/graph", h.handleGraph)
 	mux.HandleFunc("GET /api/v1/knowledge", h.handleKnowledge)
+	mux.HandleFunc("GET /api/v1/anomalies", h.handleAnomalies)
 	mux.HandleFunc("GET /api/v1/scenarios", h.handleScenarioCards)
 	mux.HandleFunc("POST /api/v1/scenarios", h.handleScenarioUpsert)
 	mux.HandleFunc("GET /api/v1/scenarios/{code}", h.handleScenarioDetail)
@@ -72,6 +73,25 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
+}
+
+// handleAnomalies GET /api/v1/anomalies?status=&domain=&q=&limit=&offset=
+// 故障类型全字段清单（2026-11-23 用户切片：stable_code/category/domain/severity 等）。
+func (h *Handler) handleAnomalies(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	status := model.KnowledgeStatus(query.Get("status"))
+	if status != "" && status != model.StatusDraft && status != model.StatusCurated {
+		writeErr(w, http.StatusBadRequest, "invalid status: must be draft or curated")
+		return
+	}
+	limit, _ := strconv.Atoi(query.Get("limit"))
+	offset, _ := strconv.Atoi(query.Get("offset"))
+	res, err := h.svc.Anomalies(status, query.Get("domain"), query.Get("q"), limit, offset)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 // handleKnowledge GET /api/v1/knowledge?kind=anomaly|rule|mapping&status=&q=&limit=&offset=

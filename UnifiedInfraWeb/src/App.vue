@@ -26,6 +26,7 @@ watch(section, value => {
 })
 const okbTitles: Record<string, { title: string; desc: string }> = {
   'okb:list': { title: '知识清单', desc: '全部知识总览：异常类型、因果规则、告警映射与复核状态，行内直达 trace/证据/治理。' },
+  'okb:anomalies': { title: '故障类型', desc: '异常节点全字段清单（GET /api/v1/anomalies）：稳定码、分类、领域、线上/字典双等级、节点类型、处置时钟与状态；页内附字段释义防遗忘。' },
   'okb:graph': { title: '知识图谱', desc: '力导向因果图：节点为异常类型，连线为因果边，颜色按证据等级、粗细按置信度。' },
   'okb:query': { title: '图谱查询', desc: 'lookup 按告警查候选异常；trace 遍历候选根因链，每跳带条件求值与证据等级。' },
   'okb:review': { title: '复核队列', desc: '被否决降级后待人工复核的因果边，可确认恢复或维持否决。' },
@@ -75,6 +76,7 @@ const summary = computed(() => [
         <div v-show="okbOpen" class="nav-submenu">
           <div class="nav-submenu-label">知识管理</div>
           <button :class="{ active: section === 'okb:list' }" @click="section = 'okb:list'">知识清单</button>
+          <button :class="{ active: section === 'okb:anomalies' }" @click="section = 'okb:anomalies'">故障类型</button>
           <button :class="{ active: section === 'okb:graph' }" @click="section = 'okb:graph'">知识图谱</button>
           <button :class="{ active: section === 'okb:query' }" @click="section = 'okb:query'">图谱查询</button>
           <div class="nav-submenu-label">队列管理</div>
