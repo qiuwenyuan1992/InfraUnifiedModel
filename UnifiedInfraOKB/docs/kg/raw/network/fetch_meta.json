@@ -1,0 +1,20 @@
+[
+  {
+    "source": "http://netops.jd.local/api/v1/event-strategy-main/search",
+    "fetched_at": "2026-11-19T17:18:00+0800",
+    "total_reported": 312,
+    "total_fetched": 312,
+    "page_size": 50,
+    "file": "netops_strategies.json",
+    "note": "首批（当时未留运行时 meta，时间按分析报告-首轮.md 与文件 mtime 回溯登记）"
+  },
+  {
+    "source": "http://netops.jd.local/api/v1/event-strategy-main/search",
+    "fetched_at": "2026-11-30T11:14:52+0800",
+    "total_reported": 312,
+    "total_fetched": 312,
+    "page_size": 50,
+    "file": "netops_strategies_2026-11-30.json",
+    "note": "重抓对账批次：312→312 零增删；仅 3 条运维元数据变更（id 32/529/1744，2026-11-27 guoyanan10 改通知配置/monitorObject/analysisRule），故障语义零变化（strategyName/level/isUsing/bofenLevel/repeatUpgrade 均未动）——详见 分析报告-首轮.md §8"
+  }
+]
