@@ -75,7 +75,7 @@ func inferFragments() []string {
 		`{"anomaly": "power.battery.discharge", "code": "power.battery.discharge", "name": "电池放电", "node_kind": "event", "severity_dict": "P1"}`,
 		`{"anomaly": "power.genset.start", "code": "power.genset.start", "name": "柴发启动", "node_kind": "event", "severity_online": "P1", "severity_dict": "P2"}`,
 		`{"anomaly": "power.genset.fuel_low", "code": "power.genset.fuel_low", "name": "柴发燃油低", "severity_online": "P1", "severity_dict": "P2"}`,
-		`{"anomaly": "power.genset.start_fail", "code": "power.genset.start_fail", "name": "柴发启动失败（预留）", "node_kind": "placeholder", "severity_online": "P0", "severity_dict": "P1"}`,
+		`{"anomaly": "power.genset.start_fail", "code": "power.genset.start_fail", "name": "柴发启机失败", "severity_online": "P0", "severity_dict": "P1"}`, // 2026-11-23 字典升表行（原 placeholder/预留）
 		`{"anomaly": "power.ups.output_lost", "code": "power.ups.output_lost", "name": "UPS 输出丢失", "severity_online": "P0", "severity_dict": "P1"}`,
 		`{"anomaly": "power.rack.busbar.input_lost", "code": "power.rack.busbar.input_lost", "name": "机柜母线掉电", "severity_online": "P0", "severity_dict": "P1"}`,
 		`{"anomaly": "power.rack.pdu.output_lost_dual", "code": "power.rack.pdu.output_lost_dual", "name": "PDU 双路掉电", "severity_online": "P1", "severity_dict": "P2"}`,
@@ -91,7 +91,7 @@ func inferFragments() []string {
 		`{"anomaly": "net.ib.link.down", "code": "net.ib.link.down", "name": "IB 链路 Down", "severity_online": "P3", "severity_dict": "P3"}`,
 		`{"anomaly": "net.device.psu.fault", "code": "net.device.psu.fault", "name": "交换机电源故障", "severity_online": "P3", "severity_dict": "P3"}`,
 		`{"anomaly": "server.optical.rx_power.abnormal", "code": "server.optical.rx_power.abnormal", "name": "光模块接收功率异常", "severity_dict": "P2"}`,
-		`{"anomaly": "net.port.optical_power.abnormal", "code": "net.port.optical_power.abnormal", "name": "端口光功率异常（预留）", "node_kind": "placeholder"}`,
+		`{"anomaly": "net.port.optical_power.abnormal", "code": "net.port.optical_power.abnormal", "name": "端口光功率异常"}`, // 2026-11-23 字典升表行（原 placeholder/预留）；线上/字典等级均"—"留空（宁缺勿错）
 		`{"anomaly": "server.nic.crc_error", "code": "server.nic.crc_error", "name": "网卡 CRC 错误", "severity_dict": "P2"}`,
 		`{"anomaly": "net.port.crc_error", "code": "net.port.crc_error", "name": "端口 CRC 错误", "severity_online": "P2", "severity_dict": "P2"}`,
 		`{"anomaly": "power.cdu.leak", "code": "power.cdu.leak", "name": "CDU 漏液", "severity_online": "P1", "severity_dict": "P2"}`,
