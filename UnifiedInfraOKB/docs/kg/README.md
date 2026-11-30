@@ -11,10 +11,12 @@ docs/kg/
 │   │            告警规则映射表.json（232 条，S 刻度+表达式）
 │   ├── network/ netops_strategies.json（312 条，A 奇数五档）
 │   │            fetch_netops_strategies.py + fetch_meta.json（批次登记）+ 重抓批次文件
+├── adapters/ cloudbee_adapter.py（第一个 adapter：232 条表达式→alert_mappings，
+│              机械规则+三桶 unmapped；本体是资产、策略是视图）
+│   └──（产物）raw/server/alert_mappings.json（Git 事实源，3b 全量入库后落库）
 │   ├── dci/     dci_strategies.json（74 条，L1-L4）
 │   └── <域>/fetch_meta.json + 抓取脚本 + 分析报告   元数据（来源/时间/方式）
-│
-├── 故障字典-服务器.md            第二层：人工定稿的领域词汇表（~259 码）
+├── 故障字典-服务器.md            第二层：人工定稿的领域词汇表（264 码：动环 52 / 网络 66 / 服务器 146，2026-11-23 机器对账）
 ├── 故障字典-网络.md              stable_code + 名称 + 双等级 + 处置建议
 ├── 故障字典-动环.md
 ├── 等级映射-三域汇总.md          S/L/A→P 权威映射 + §三换算（勿改）

@@ -1,0 +1,1581 @@
+{
+ "adapter": "cloudbee",
+ "adapter_version": "cloudbee-mechanical-v1:2026-11-30",
+ "source": "raw/server/告警规则映射表.json（232 条，id⊆cloudbee 926 策略池）",
+ "dict_baseline": "故障字典-服务器.md（146 码，2026-11-23 对账）",
+ "counts": {
+  "total": 232,
+  "mapped": 167,
+  "parse_fail": 0,
+  "adapter_gap": 64,
+  "dict_gap": 1
+ },
+ "mappings": [
+  {
+   "strategy_id": 2611,
+   "signature": "DCGM_FI_DEV_CLOCK_THROTTLE_REASONS == 128",
+   "stable_code": "gpu.xid.43",
+   "rule_id": "throttle",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2612,
+   "signature": "DCGM_FI_DEV_CLOCK_THROTTLE_REASONS == 136",
+   "stable_code": "gpu.xid.43",
+   "rule_id": "throttle",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2613,
+   "signature": "DCGM_FI_DEV_CLOCK_THROTTLE_REASONS == 192",
+   "stable_code": "gpu.xid.43",
+   "rule_id": "throttle",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2614,
+   "signature": "DCGM_FI_DEV_CLOCK_THROTTLE_REASONS == 200",
+   "stable_code": "gpu.xid.43",
+   "rule_id": "throttle",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2609,
+   "signature": "DCGM_FI_DEV_CLOCK_THROTTLE_REASONS == 64",
+   "stable_code": "gpu.xid.43",
+   "rule_id": "throttle",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2610,
+   "signature": "DCGM_FI_DEV_CLOCK_THROTTLE_REASONS == 72",
+   "stable_code": "gpu.xid.43",
+   "rule_id": "throttle",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2615,
+   "signature": "DCGM_FI_DEV_CLOCK_THROTTLE_REASONS == 8",
+   "stable_code": "gpu.xid.43",
+   "rule_id": "throttle",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2682,
+   "signature": "count by (instance, modelName) (DCGM_FI_DEV_GPU_UTIL) - m... == 1",
+   "stable_code": "gpu.slot.drop",
+   "rule_id": "gpu-count-drop",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2022,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 119",
+   "stable_code": "gpu.xid.119",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2036,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 120",
+   "stable_code": "gpu.xid.119",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2019,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 149",
+   "stable_code": "gpu.xid.149",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2017,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 48",
+   "stable_code": "gpu.xid.48",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2018,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 79",
+   "stable_code": "gpu.xid.79",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2020,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 95",
+   "stable_code": "gpu.xid.95",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2504,
+   "signature": "count by (instance) (DCGM_FI_DEV_GPU_UTIL) - count by (in... < 0",
+   "stable_code": "gpu.slot.drop",
+   "rule_id": "gpu-count-drop",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 1979,
+   "signature": "DCGM_FI_DEV_ECC_DBE_VOL_TOTAL > 0",
+   "stable_code": "gpu.ecc.vram.multi_bit",
+   "rule_id": "dbe-vol",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 1936,
+   "signature": "DCGM_FI_DEV_ECC_DBE_AGG_TOTAL > 0",
+   "stable_code": "gpu.ecc.vram.multi_bit",
+   "rule_id": "dbe-agg",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2496,
+   "signature": "mlu_chip_temperature >= 102",
+   "stable_code": "mlu.temp.chip_over",
+   "rule_id": "mlu-temp",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2523,
+   "signature": "mlu_memory_voltage < 1000",
+   "stable_code": "mlu.voltage.abnormal",
+   "rule_id": "mlu-volt",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2522,
+   "signature": "mlu_memory_voltage > 1400",
+   "stable_code": "mlu.voltage.abnormal",
+   "rule_id": "mlu-volt",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2502,
+   "signature": "mlu_memory_current > 105000",
+   "stable_code": "mlu.power.current.limit",
+   "rule_id": "mlu-power",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2497,
+   "signature": "mlu_memory_temperature >= 102",
+   "stable_code": "mlu.temp.chip_over",
+   "rule_id": "mlu-temp",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2493,
+   "signature": "delta(mlu_pcie_current_width[5m])  < 0",
+   "stable_code": "mlu.pcie.link.degrade",
+   "rule_id": "mlu-pcie-degrade",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2492,
+   "signature": "delta(mlu_pcie_current_speed[5m])  < 0",
+   "stable_code": "mlu.pcie.link.degrade",
+   "rule_id": "mlu-pcie-degrade",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2521,
+   "signature": "mlu_soc_voltage < 675",
+   "stable_code": "mlu.voltage.abnormal",
+   "rule_id": "mlu-volt",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2520,
+   "signature": "mlu_soc_voltage > 835",
+   "stable_code": "mlu.voltage.abnormal",
+   "rule_id": "mlu-volt",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2501,
+   "signature": "mlu_soc_current > 70000",
+   "stable_code": "mlu.power.current.limit",
+   "rule_id": "mlu-power",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2499,
+   "signature": "mlu_power_usage > 700",
+   "stable_code": "mlu.power.current.limit",
+   "rule_id": "mlu-power",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2490,
+   "signature": "mlu_aggr_sram_ecc_threshold_exceed > 0",
+   "stable_code": "mlu.ecc.sram.agg",
+   "rule_id": "mlu-sram-agg",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2486,
+   "signature": "mlu_aggr_dram_ecc_dbe_count > 0",
+   "stable_code": "mlu.ecc.dram.dbe",
+   "rule_id": "mlu-dram-dbe",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2503,
+   "signature": "delta(mlu_machine_mlu_nums[5m])  < 0",
+   "stable_code": "mlu.offline",
+   "rule_id": "mlu-drop",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2519,
+   "signature": "mlu_core_voltage < 665",
+   "stable_code": "mlu.voltage.abnormal",
+   "rule_id": "mlu-volt",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2518,
+   "signature": "mlu_core_voltage > 1100",
+   "stable_code": "mlu.voltage.abnormal",
+   "rule_id": "mlu-volt",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2500,
+   "signature": "mlu_core_current > 850000",
+   "stable_code": "mlu.power.current.limit",
+   "rule_id": "mlu-power",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2498,
+   "signature": "mlu_thermal_slow_down > 0",
+   "stable_code": "mlu.thermal.throttle",
+   "rule_id": "mlu-throttle",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2495,
+   "signature": "mlu_over_temp_power_off_total > 0",
+   "stable_code": "mlu.temp.chip_over",
+   "rule_id": "mlu-poweroff",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2494,
+   "signature": "mlu_over_temp_under_clock_total > 0",
+   "stable_code": "mlu.thermal.throttle",
+   "rule_id": "mlu-throttle",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2528,
+   "signature": "npu_chip_info_error_code == 2163706883",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2576,
+   "signature": "npu_chip_info_error_code == 2168160264",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2575,
+   "signature": "npu_chip_info_error_code == 2168160258",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2597,
+   "signature": "npu_chip_info_error_code == 2160689162",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2526,
+   "signature": "npu_chip_info_error_code == 2160689152",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2604,
+   "signature": "npu_chip_info_error_code == 2160689153",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2544,
+   "signature": "npu_chip_info_error_code == 2160689160",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2545,
+   "signature": "npu_chip_info_error_code == 2160689161",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2543,
+   "signature": "npu_chip_info_error_code == 2160689154",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2596,
+   "signature": "npu_chip_info_error_code == 2160820234",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2603,
+   "signature": "npu_chip_info_error_code == 2160820225",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2593,
+   "signature": "npu_chip_info_error_code == 2160820232",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2590,
+   "signature": "npu_chip_info_error_code == 2160820233",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2594,
+   "signature": "npu_chip_info_error_code == 2160820226",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2516,
+   "signature": "npu_chip_info_health_status == 0",
+   "stable_code": "npu.health.degraded",
+   "rule_id": "npu-health",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2582,
+   "signature": "npu_chip_info_error_code == 2173927432",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2581,
+   "signature": "npu_chip_info_error_code == 2173927426",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2572,
+   "signature": "npu_chip_info_error_code == 2167504904",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2530,
+   "signature": "npu_chip_info_error_code == 2169077764",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2578,
+   "signature": "npu_chip_info_error_code == 2168946696",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2577,
+   "signature": "npu_chip_info_error_code == 2168946690",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2712,
+   "signature": "npu_chip_info_error_code != 0",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2713,
+   "signature": "npu_chip_info_error_code != 0",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2602,
+   "signature": "npu_chip_info_error_code == 2162263044",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2568,
+   "signature": "npu_chip_info_error_code == 2163349517",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2569,
+   "signature": "npu_chip_info_error_code == 2163441672",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2531,
+   "signature": "npu_chip_info_error_code == 2162262021",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2559,
+   "signature": "npu_chip_info_error_code == 2162262026",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2558,
+   "signature": "npu_chip_info_error_code == 2162262024",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2557,
+   "signature": "npu_chip_info_error_code == 2162262016",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2556,
+   "signature": "npu_chip_info_error_code == 2162169857",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2591,
+   "signature": "npu_chip_info_error_code == 2174453253",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2589,
+   "signature": "npu_chip_info_error_code == 2174978060",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2564,
+   "signature": "npu_chip_info_error_code == 2162527746",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2565,
+   "signature": "npu_chip_info_error_code == 2162527747",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2570,
+   "signature": "npu_chip_info_error_code == 2163703811",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2571,
+   "signature": "npu_chip_info_error_code == 2163703816",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2550,
+   "signature": "npu_chip_info_error_code == 2161475593",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2549,
+   "signature": "npu_chip_info_error_code == 2161475584",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2546,
+   "signature": "npu_chip_info_error_code == 2160951304",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2534,
+   "signature": "npu_chip_info_error_code == 2158329864",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2561,
+   "signature": "npu_chip_info_error_code == 2162397696",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2563,
+   "signature": "npu_chip_info_error_code == 2162401795",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2562,
+   "signature": "npu_chip_info_error_code == 2162401793",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2584,
+   "signature": "npu_chip_info_error_code == 2174058504",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2583,
+   "signature": "npu_chip_info_error_code == 2174058498",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2540,
+   "signature": "npu_chip_info_error_code == 2159902728",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2539,
+   "signature": "npu_chip_info_error_code == 2159902720",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2529,
+   "signature": "npu_chip_info_error_code == 2163706884",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2586,
+   "signature": "npu_chip_info_error_code == 2174189576",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2585,
+   "signature": "npu_chip_info_error_code == 2174189570",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2536,
+   "signature": "npu_chip_info_error_code == 2159640584",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2535,
+   "signature": "npu_chip_info_error_code == 2159640576",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2580,
+   "signature": "npu_chip_info_error_code == 2170519560",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2579,
+   "signature": "npu_chip_info_error_code == 2170519554",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2537,
+   "signature": "npu_chip_info_error_code == 2159771656",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2538,
+   "signature": "npu_chip_info_error_code == 2159771657",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2592,
+   "signature": "npu_chip_info_error_code == 2175500296",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2599,
+   "signature": "npu_chip_info_error_code == 2175500291",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2527,
+   "signature": "npu_chip_info_error_code == 2163706882",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2598,
+   "signature": "npu_chip_info_error_code == 2164753925",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2601,
+   "signature": "npu_chip_info_error_code == 2175500301",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2600,
+   "signature": "npu_chip_info_error_code == 2175632901",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2547,
+   "signature": "npu_chip_info_error_code == 2161082376",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2606,
+   "signature": "npu_chip_info_error_code == 2161082368",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2548,
+   "signature": "npu_chip_info_error_code == 2161082377",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2524,
+   "signature": "npu_chip_info_error_code == 2159378432",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2525,
+   "signature": "npu_chip_info_error_code == 2159509504",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2567,
+   "signature": "npu_chip_info_error_code == 2162655240",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2566,
+   "signature": "npu_chip_info_error_code == 2162655232",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2574,
+   "signature": "npu_chip_info_error_code == 2167635976",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2573,
+   "signature": "npu_chip_info_error_code == 2167635970",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2541,
+   "signature": "npu_chip_info_error_code == 2160558088",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2533,
+   "signature": "npu_chip_info_error_code == 2158067720",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2551,
+   "signature": "npu_chip_info_error_code == 2161737736",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2552,
+   "signature": "npu_chip_info_error_code == 2161999872",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2554,
+   "signature": "npu_chip_info_error_code == 2161999879",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2553,
+   "signature": "npu_chip_info_error_code == 2161999875",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2555,
+   "signature": "npu_chip_info_error_code == 2161999880",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2587,
+   "signature": "npu_chip_info_error_code == 2155973632",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2505,
+   "signature": "abs(delta(machine_npu_nums[5m]) + 8) < 8",
+   "stable_code": "npu.offline",
+   "rule_id": "npu-drop",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2605,
+   "signature": "npu_chip_info_error_code == 2155973638",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2595,
+   "signature": "npu_chip_info_error_code == 2155973637",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2588,
+   "signature": "npu_chip_info_error_code == 2164753923",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2560,
+   "signature": "npu_chip_info_error_code == 2162263042",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2532,
+   "signature": "npu_chip_info_error_code == 1090014720",
+   "stable_code": "npu.errcode.nonzero",
+   "rule_id": "npu-errcode-bucket",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2485,
+   "signature": "max_over_time(npu_chip_link_up_num[10m]) - min_over_time(... > 0 AND npu_chip_link_up_num > 10",
+   "stable_code": "npu.link.down",
+   "rule_id": "npu-link-flap",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2482,
+   "signature": "npu_chip_info_network_status == 0 AND npu_chip_link_up_num > 10",
+   "stable_code": "npu.link.down",
+   "rule_id": "npu-link",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2483,
+   "signature": "npu_chip_info_link_status == 0 AND npu_chip_link_up_num > 10",
+   "stable_code": "npu.link.down",
+   "rule_id": "npu-link",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2740,
+   "signature": "$.gpu_temp > 83",
+   "stable_code": "gpu.temp.limit",
+   "rule_id": "gpu-temp",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2739,
+   "signature": "$.nvlink_state_all_down == down",
+   "stable_code": "gpu.nvlink.p2p.error",
+   "rule_id": "nvlink",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2654,
+   "signature": "(DCGM_FI_DEV_PCIE_LINK_GEN{modelName=~\".*(H100|H200|H800|... > 0",
+   "stable_code": "pcie.link.degrade",
+   "rule_id": "pcie-degrade",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2655,
+   "signature": " (DCGM_FI_DEV_PCIE_MAX_LINK_WIDTH - on(Hostname,gpu,UUID,... > 0",
+   "stable_code": "pcie.link.degrade",
+   "rule_id": "pcie-degrade",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2715,
+   "signature": "DCGM_FI_DEV_MEMORY_STATUS == 1",
+   "stable_code": "mtgpu.mem.status",
+   "rule_id": "mem-status",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2726,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 100663297",
+   "stable_code": "mtgpu.xid.100663297",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2727,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 117440513",
+   "stable_code": "mtgpu.xid.117440513",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2728,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 117440515",
+   "stable_code": "mtgpu.xid.117440515",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2729,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 167772161",
+   "stable_code": "mtgpu.xid.167772161",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2717,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 16777220",
+   "stable_code": "mtgpu.xid.16777220",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2718,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 16777222",
+   "stable_code": "mtgpu.xid.16777222",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2719,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 16777223",
+   "stable_code": "mtgpu.xid.16777223",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2720,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 16777224",
+   "stable_code": "mtgpu.xid.16777224",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2721,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 33554439",
+   "stable_code": "mtgpu.xid.33554439",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2722,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 83886081",
+   "stable_code": "mtgpu.xid.83886081",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2723,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 83886082",
+   "stable_code": "mtgpu.xid.83886082",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2724,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 83886083",
+   "stable_code": "mtgpu.xid.83886083",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2725,
+   "signature": "DCGM_FI_DEV_XID_ERRORS == 83886084",
+   "stable_code": "mtgpu.xid.83886084",
+   "rule_id": "xid-value",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 1786,
+   "signature": "$.gpu-temp-error[:].GPU Current Temp > $.gpu-temp-error[:].GPU Max Operating T.Limit Temp",
+   "stable_code": "gpu.temp.limit",
+   "rule_id": "gpu-temp",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 1787,
+   "signature": "$.gpu-temp-error[:].GPU Current Temp >= $.gpu-temp-error[:].GPU Slowdown T.Limit Temp",
+   "stable_code": "gpu.temp.limit",
+   "rule_id": "gpu-temp",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 1775,
+   "signature": "$.gpu_ue[:].Double Bit ECC > 0",
+   "stable_code": "gpu.ecc.vram.multi_bit",
+   "rule_id": "gpu-ue",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 1943,
+   "signature": "current_RX_power < -4.5",
+   "stable_code": "server.optical.rx_power.abnormal",
+   "rule_id": "opt-rx",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 1944,
+   "signature": "current_RX_power == -40 AND remote_port_id !=  ",
+   "stable_code": "server.optical.rx_power.abnormal",
+   "rule_id": "opt-rx",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 1945,
+   "signature": "current_RX_power != -36.96 AND remote_port_id !=  ",
+   "stable_code": "server.optical.rx_power.abnormal",
+   "rule_id": "opt-rx",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 1942,
+   "signature": "current_RX_power < -5",
+   "stable_code": "server.optical.rx_power.abnormal",
+   "rule_id": "opt-rx",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2691,
+   "signature": "$mem_ce_counter.ce_delta >= 1",
+   "stable_code": "server.memory.ce",
+   "rule_id": "mem-ce",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 1766,
+   "signature": "$.mem_ce[:].ce_count >= 5000",
+   "stable_code": "server.memory.ce",
+   "rule_id": "mem-ce",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 1841,
+   "signature": "$.mem_ue[:].ue_info != null",
+   "stable_code": "server.memory.ue",
+   "rule_id": "mem-ue",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2005,
+   "signature": "$.disk_details[:].smart_info.184.VALUE >= 10",
+   "stable_code": "storage.disk.media_error",
+   "rule_id": "smart-184",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2004,
+   "signature": "$.disk_details[:].smart_info.5.VALUE >  500",
+   "stable_code": "storage.disk.predictive_failure",
+   "rule_id": "smart-5",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2006,
+   "signature": "$.disk_details[:].smart_info.187.VALUE >= 10",
+   "stable_code": "storage.disk.media_error",
+   "rule_id": "smart-187",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 1967,
+   "signature": "$.raid_tools == arcconf AND $.vd_state.[:].state != Optimal",
+   "stable_code": "storage.vd.degraded",
+   "rule_id": "vd-degraded",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 1966,
+   "signature": "$.raid_tools == ssacli AND $.vd_state.[:].state == Failed",
+   "stable_code": "storage.vd.degraded",
+   "rule_id": "vd-degraded",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 1965,
+   "signature": "$.raid_tools == ssacli AND $.vd_state.[:].state == Interim Recovery",
+   "stable_code": "storage.vd.degraded",
+   "rule_id": "vd-degraded",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 1964,
+   "signature": "$.raid_tools == storcli64 AND $.vd_state.[:].state != Optimal AND $.vd_state.[:].state != Rebuild AND $.vd_state.[:].state != Optl AND $.vd_state.[:].state != Rbld AND $.vd_state.[:].state != Solid State Device",
+   "stable_code": "storage.vd.degraded",
+   "rule_id": "vd-degraded",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 1946,
+   "signature": "$.increase_errors >= 300",
+   "stable_code": "server.nic.crc_error",
+   "rule_id": "nic-errors",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2468,
+   "signature": "{__name__=~\"network_optical_channel[1-4]_t_x_power\"} != -... > 400",
+   "stable_code": "server.optical.tx_power.abnormal",
+   "rule_id": "opt-tx",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2469,
+   "signature": "{__name__=~\"network_optical_channel[1-4]_t_x_power\"} != -... < -460",
+   "stable_code": "server.optical.tx_power.abnormal",
+   "rule_id": "opt-tx",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2466,
+   "signature": "{__name__=~\"network_optical_channel[1-4]_r_x_power\"} != -... > 400",
+   "stable_code": "server.optical.rx_power.abnormal",
+   "rule_id": "opt-rx",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 2467,
+   "signature": "{__name__=~\"network_optical_channel[1-4]_r_x_power\"} != -... < -630",
+   "stable_code": "server.optical.rx_power.abnormal",
+   "rule_id": "opt-rx",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  },
+  {
+   "strategy_id": 1740,
+   "signature": "$.raid_card. cache > 0 AND $.raid_card. battery != Success AND $.raid_card. battery != Absent AND $.raid_card. battery != OK AND $.raid_card. battery != Optimal AND $.raid_card. battery != Present",
+   "stable_code": "storage.raid.bbu.depleted",
+   "rule_id": "raid-bbu",
+   "adapter_version": "cloudbee-mechanical-v1:2026-11-30"
+  }
+ ],
+ "unmapped": {
+  "parse_fail": [],
+  "adapter_gap": [
+   {
+    "strategy_id": 1935,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "DCGM_FI_DEV_UNCORRECTABLE_REMAPPED_ROWS > 0",
+    "fault_type": "GPU故障"
+   },
+   {
+    "strategy_id": 1939,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "DCGM_FI_DEV_NVSWITCH_FATAL_ERRORS > 0",
+    "fault_type": "GPU故障"
+   },
+   {
+    "strategy_id": 1937,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "DCGM_FI_DEV_ROW_REMAP_FAILURE > 0",
+    "fault_type": "GPU故障"
+   },
+   {
+    "strategy_id": 2487,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "mlu_repair_failure > 0",
+    "fault_type": "GPU故障"
+   },
+   {
+    "strategy_id": 2488,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "mlu_repair_pending > 0",
+    "fault_type": "GPU故障"
+   },
+   {
+    "strategy_id": 2489,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "mlu_repair_retire_pending > 0",
+    "fault_type": "GPU故障"
+   },
+   {
+    "strategy_id": 2491,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "mlu_mlulink_link_down_total > 0",
+    "fault_type": "GPU故障"
+   },
+   {
+    "strategy_id": 2735,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.dram_uncorrectable_volatile > 0",
+    "fault_type": "GPU故障"
+   },
+   {
+    "strategy_id": 2734,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.dram_uncorrectable_aggregate > 0",
+    "fault_type": "GPU故障"
+   },
+   {
+    "strategy_id": 2736,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.dram_correctable_volatile > 10000000",
+    "fault_type": "GPU故障"
+   },
+   {
+    "strategy_id": 2738,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.sram_pcie_source > 0",
+    "fault_type": "GPU故障"
+   },
+   {
+    "strategy_id": 2731,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.sram_uncorrectable_secded_aggregate > 2",
+    "fault_type": "GPU故障"
+   },
+   {
+    "strategy_id": 2733,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.sram_uncorrectable_secded_volatile > 0",
+    "fault_type": "GPU故障"
+   },
+   {
+    "strategy_id": 2730,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.sram_uncorrectable_parity_aggregate > 4",
+    "fault_type": "GPU故障"
+   },
+   {
+    "strategy_id": 2732,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.sram_uncorrectable_parity_volatile > 0",
+    "fault_type": "GPU故障"
+   },
+   {
+    "strategy_id": 2737,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.sram_correctable_volatile > 0",
+    "fault_type": "GPU故障"
+   },
+   {
+    "strategy_id": 1788,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.gpu_power[:].Power Draw >= $.gpu_power[:].Current Power Limit",
+    "fault_type": "GPU故障"
+   },
+   {
+    "strategy_id": 1846,
+    "reason": "lost 语义疑采集通道，非故障码族",
+    "signature": "$.gpu_error == lost",
+    "fault_type": "GPU故障"
+   },
+   {
+    "strategy_id": 1710,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_smart.[:].percentage_used >= 97",
+    "fault_type": "SSD写穿故障"
+   },
+   {
+    "strategy_id": 2690,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.mem_ce_counter[:].ce_delta >= 0",
+    "fault_type": "内存故障"
+   },
+   {
+    "strategy_id": 2689,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.mem_ce_counter[:].ce_delta >= 0",
+    "fault_type": "内存故障"
+   },
+   {
+    "strategy_id": 2688,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.mem_ce_counter[:].ce_delta >= 1000",
+    "fault_type": "内存故障"
+   },
+   {
+    "strategy_id": 2692,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.mem_ce_counter[:].ce_delta >= 10000",
+    "fault_type": "内存故障"
+   },
+   {
+    "strategy_id": 2687,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.mem_ce_counter[:].ce_delta >= 2000",
+    "fault_type": "内存故障"
+   },
+   {
+    "strategy_id": 2686,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.mem_ce_counter[:].ce_delta >= 3000",
+    "fault_type": "内存故障"
+   },
+   {
+    "strategy_id": 2685,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.mem_ce_counter[:].ce_delta >= 4000",
+    "fault_type": "内存故障"
+   },
+   {
+    "strategy_id": 2684,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.mem_ce_counter[:].ce_delta >= 5000",
+    "fault_type": "内存故障"
+   },
+   {
+    "strategy_id": 1845,
+    "reason": "lost 语义疑采集通道，非故障码族",
+    "signature": "$.memory_error == lost",
+    "fault_type": "内存故障"
+   },
+   {
+    "strategy_id": 1848,
+    "reason": "lost 语义疑采集通道，非故障码族",
+    "signature": "$.power_error == lost",
+    "fault_type": "电源故障"
+   },
+   {
+    "strategy_id": 2623,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_smart.[:].9.raw_value != 0",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 2624,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_smart.[:].9.value != 0",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 2625,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_smart.[:].9.raw_value != 0",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1844,
+    "reason": "lost 语义疑采集通道，非故障码族",
+    "signature": "$.disk_error == lost",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 2003,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_details[:].overall_health !=   AND $.disk_details[:].overall_health != PASSED",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 2622,
+    "reason": "SMART 9 无规则",
+    "signature": "$.disk_details[:].smart_info.9.raw_value != 0",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 2618,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_smart.[:].power_on_hours > 64479",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 2621,
+    "reason": "SMART 9 无规则",
+    "signature": "$.disk_details[:].smart_info.9.raw_value > 64479",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 2617,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_smart.[:].power_on_hours > 65367",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 2620,
+    "reason": "SMART 9 无规则",
+    "signature": "  $.disk_details[:].smart_info.9.RAW_VALUE > 65367",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 2616,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_smart.[:].power_on_hours > 65535",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 2619,
+    "reason": "SMART 9 无规则",
+    "signature": "  $.disk_details[:].smart_info.9.RAW_VALUE > 65535",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 2007,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_smart.[:].critical_warning > 0",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 2002,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_smart.[:].available_spare < 10 AND $.disk_smart.[:].temperature > 0",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1762,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_status.[:].media_error > 1000",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1763,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_status.[:].other_error >= 2048",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1804,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_status.[:].predictive_failure > 0",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1928,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_state.[:].state == CFShld",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1922,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_state.[:].state == Cfgincompat",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1926,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_state.[:].state == Configured - shielded",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1932,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_state.[:].state == Failed",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1923,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_state.[:].state == Fault",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1927,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_state.[:].state == OffIn",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1931,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_state.[:].state == Offline",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1919,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_state.[:].state == Predictive   Failure",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1930,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_state.[:].state == UBUnsp",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1929,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_state.[:].state == UBad",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1920,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_state.[:].state == Unconfigured (bad)",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1924,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_state.[:].state == Unknown",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1925,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_state.[:].state == Unsupport",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1921,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.disk_state.[:].state == Foreign",
+    "fault_type": "硬盘故障"
+   },
+   {
+    "strategy_id": 1847,
+    "reason": "lost 语义疑采集通道，非故障码族",
+    "signature": "$.net_error == lost",
+    "fault_type": "网卡故障"
+   },
+   {
+    "strategy_id": 2465,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "max by (ip,if_name)({__name__=~\"network_optical_channel[1... > 300",
+    "fault_type": "网线故障"
+   },
+   {
+    "strategy_id": 2464,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "max by (ip,if_name)({__name__=~\"network_optical_channel[1... > 300",
+    "fault_type": "网线故障"
+   },
+   {
+    "strategy_id": 2010,
+    "reason": "码族存在但机械规则未覆盖",
+    "signature": "$.vd_fw !=   AND $.vd_fw != Need Attention AND $.vd_fw != OK AND $.vd_fw != Optimal",
+    "fault_type": "阵列卡故障"
+   }
+  ],
+  "dict_gap": [
+   {
+    "strategy_id": 2716,
+    "reason": "XID 1 无字典表行",
+    "signature": "DCGM_FI_DEV_XID_ERRORS == 1",
+    "fault_type": "GPU故障"
+   }
+  ]
+ }
+}
