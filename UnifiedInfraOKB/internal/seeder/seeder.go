@@ -140,7 +140,7 @@ func inferFragments() []string {
 
 		// §三 电力链（秒级）
 		`{"source": "power.grid.mains.abnormal", "target": "power.ups.input_lost", "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
-		`{"source": "power.ups.input_lost", "target": "power.battery.discharge", "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
+		`{"source": "power.ups.input_lost", "target": "power.battery.discharge", "conditions": [{"fact_key": "ups_all_phases_lost", "op": "eq", "value": "yes"}, {"fact_key": "ups_bypass_active", "op": "eq", "value": "no"}, {"fact_key": "battery_self_test", "op": "eq", "value": "no"}], "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
 		`{"source": "power.grid.mains.abnormal", "target": "power.genset.start", "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
 		`{"source": "power.battery.discharge", "target": "power.ups.output_lost", "conditions": [{"fact_key": "backup_power_available", "op": "eq", "value": "no"}], "time_constraints": "{\"delay_tier\":\"hours\"}"}`,
 		`{"source": "power.genset.fuel_low", "target": "power.ups.output_lost", "conditions": [{"fact_key": "mains_abnormal", "op": "eq", "value": "yes"}], "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
@@ -194,7 +194,8 @@ func runtimeFragments() []string {
 		// 电池放电：字典实证修正（策略池记 L4 不合理——放电中=系统靠电池续命）→ L1/P0；样本优先仲裁
 		`{"anomaly": "power.battery.discharge", "code": "power.battery.discharge", "name": "电池放电", "severity_online": "P0", "clock_hint": "minutes", "alert": "T30alertUpsBatteryDischarge"}`,
 		// §一 same_event（runtime 行）：事件同窗实证
-		`{"source": "power.battery.discharge", "target": "power.ups.input_lost", "edge_kind": "same_event"}`,
+		// 2026-11-23 删：power.battery.discharge → power.ups.input_lost（放电是市电中断的下游信号，
+		// 因果边清单 §一已裁定该 same_event 不成立——"同一事实两侧观测"不涵盖因果链；因果方向由 §二 :143 承载）
 		`{"source": "server.nic.ib.fabric", "target": "net.ib.link.down", "edge_kind": "same_event"}`,
 		// §二 same_family（runtime 行）：CDU 漏液样本
 		`{"source": "power.cdu.leak", "target": "server.liquid.leakage", "edge_kind": "same_family"}`,
