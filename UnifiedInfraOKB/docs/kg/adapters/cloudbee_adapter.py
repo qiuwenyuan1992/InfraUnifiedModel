@@ -8,10 +8,11 @@
 输入：raw/server/告警规则映射表.json（232 条，id⊆cloudbee 926 策略池）
 输出：raw/server/alert_mappings.json（Git 事实源，3b 阶段才落库）
   - mappings: [{strategy_id, signature, stable_code, rule_id, adapter_version}]
-  - unmapped 三桶（2026-11-23 拍板）：
+  - unmapped 三桶（2026-11-23 拍板）+ excluded（2026-12-01 拍板）：
     parse_fail   表达式解析不出 signature
     adapter_gap  码存在但机械规则够不着（需业务知识/LLM 判别——闭卷考试的靶子）
     dict_gap     字典真没有对应码（含"处置结果不建码"裁决类）
+    excluded     寿命类/盘保护态等非故障语义（不入隔离队列，2026-12-01 考试裁决）
 
 硬约束：
   1. 所有 mapped stable_code 必须 ∈ 服务器字典表行（脚本内断言，违者直接报错退出）
@@ -76,6 +77,9 @@ RULES_METRIC = {
     "mlu_repair_failure": ("mlu.ecc.dram.dbe", "mlu-repair"),
     "mlu_repair_pending": ("mlu.ecc.dram.dbe", "mlu-repair"),
     "mlu_repair_retire_pending": ("mlu.ecc.dram.dbe", "mlu-repair"),
+    # 补码 2 落库后转规则（514e157 补码，2026-12-01 拍板转 mapped）
+    "DCGM_FI_DEV_NVSWITCH_FATAL_ERRORS": ("gpu.nvswitch.fatal", "nvswitch-fatal"),
+    "mlu_mlulink_link_down_total": ("mlu.link.down", "mlu-link-down"),
 }
 
 # $.path JSON 路径 → 码（v2：classify 已 normalize，规则用归一点路径形态）
@@ -165,17 +169,19 @@ def normalize(e):
     e = re.sub(r"\[:\]\.?|\[\]\.?|\[\?\]\.?", ".", e)
     return re.sub(r"\.{2,}", ".", e)
 
-# 闭卷考试（2026-11-23）判无对应码的 18 条——LLM 读完整字典亦无码，按形态入 dict_gap 待人工复核：
-# 真缺口候选（NVSwitch fatal / MLU link down）、寿命类非故障（SMART 9 / power_on_hours）、
-# 盘状态无码（CFShld/Configured-shielded/Unknown/Unsupport）、other_error 无码、sram_correctable 趋势信号
+# 闭卷考试（2026-11-23）判无对应码、且 2026-12-01 拍板"不建码/转 excluded"的形态：
+# 留 pending 复核（dict_gap）：sram_correctable 趋势信号、other_error 计数、XID 1 无表行（classify XID 分支）
+# 转 excluded（考试裁决不建码）：寿命类（SMART 9 / power_on_hours——非故障）、盘保护态（受盾/未知/不支持）
 EXAM_DICT_GAP = [
-    (r"NVSWITCH_FATAL", "NVSwitch 致命错误——真缺口候选（建议补码）"),
-    (r"mlu_mlulink_link_down", "MLU MLUlink 断链——真缺口候选（建议补码）"),
     (r"^\$\.sram_correctable", "SRAM 可纠正——趋势信号，字典无码"),
-    (r"(smart_info|disk_smart)\.9\.", "SMART 9 通电时长——寿命类非故障（不建码方向）"),
-    (r"power_on_hours", "通电时长阈值——寿命类非故障（不建码方向）"),
     (r"disk_status\.other_error", "other_error 计数——字典无码"),
-    (r"state == (CFShld|Configured - shielded|Unknown|Unsupport)", "盘状态无对应码（含受盾/未知/不支持）"),
+]
+
+# excluded（2026-12-01 拍板）：观察/寿命/保护态类，不进编码也 不进隔离队列（非待复核项）
+EXCLUDED = [
+    ((r"(smart_info|disk_smart)\.9\."), "excl-lifetime", "SMART 9 通电时长——寿命类非故障"),
+    (r"power_on_hours", "excl-lifetime", "通电时长阈值——寿命类非故障"),
+    (r"state == (CFShld|Configured - shielded|Unknown|Unsupport)", "excl-disk-protected", "盘保护/未知态——非故障语义（受盾/未知/不支持）"),
 ]
 
 def classify(expr, fault_type):
@@ -199,6 +205,11 @@ def classify(expr, fault_type):
     for pat, why in EXAM_DICT_GAP:
         if re.search(pat, e):
             return None, ("dict_gap", why)
+
+    # 1.6) excluded 形态（2026-12-01 拍板不建码——寿命/保护态，不入隔离队列）
+    for pat, rid, why in EXCLUDED:
+        if re.search(pat, e):
+            return None, ("excluded", f"{rid}：{why}")
 
     # 2) 指标名精确规则
     m = re.match(r"^(?:delta\()?([A-Za-z_][A-Za-z0-9_]*)\s*(?:\)|)\s*(==|>=|<=|>|<|!=)", e)
@@ -255,7 +266,8 @@ def classify(expr, fault_type):
 
 def main():
     src = json.load(open(MAP_IN))
-    mappings, buckets = [], {"parse_fail": [], "adapter_gap": [], "dict_gap": []}
+    mappings = []
+    buckets = {"parse_fail": [], "adapter_gap": [], "dict_gap": [], "excluded": []}
     for x in src:
         expr = x.get("expr") or ""
         if not expr.strip():
@@ -286,12 +298,13 @@ def main():
         "adapter": "cloudbee",
         "adapter_version": ADAPTER_VERSION,
         "source": "raw/server/告警规则映射表.json（232 条，id⊆cloudbee 926 策略池）",
-        "dict_baseline": "故障字典-服务器.md（146 码，2026-11-23 对账）",
+        "dict_baseline": "故障字典-服务器.md（148 码，2026-12-01 补码 NVSwitch/MLUlink 后对账）",
         "counts": {
             "total": len(src), "mapped": len(mappings),
             "parse_fail": len(buckets["parse_fail"]),
             "adapter_gap": len(buckets["adapter_gap"]),
             "dict_gap": len(buckets["dict_gap"]),
+            "excluded": len(buckets["excluded"]),
         },
         "mappings": mappings,
         "unmapped": buckets,
@@ -300,7 +313,8 @@ def main():
         json.dump(out, f, ensure_ascii=False, indent=1)
     c = out["counts"]
     print(f"总 {c['total']}：mapped {c['mapped']} ({c['mapped']/c['total']:.0%}) | "
-          f"parse_fail {c['parse_fail']} | adapter_gap {c['adapter_gap']} | dict_gap {c['dict_gap']}")
+          f"parse_fail {c['parse_fail']} | adapter_gap {c['adapter_gap']} | "
+          f"dict_gap {c['dict_gap']} | excluded {c['excluded']}")
     print(f"输出 → {OUT}")
 
 if __name__ == "__main__":

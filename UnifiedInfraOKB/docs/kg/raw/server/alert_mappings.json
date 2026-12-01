@@ -2,13 +2,14 @@
  "adapter": "cloudbee",
  "adapter_version": "cloudbee-mechanical-v2:2026-12-01",
  "source": "raw/server/告警规则映射表.json（232 条，id⊆cloudbee 926 策略池）",
- "dict_baseline": "故障字典-服务器.md（146 码，2026-11-23 对账）",
+ "dict_baseline": "故障字典-服务器.md（148 码，2026-12-01 补码 NVSwitch/MLUlink 后对账）",
  "counts": {
   "total": 232,
-  "mapped": 213,
+  "mapped": 215,
   "parse_fail": 0,
   "adapter_gap": 0,
-  "dict_gap": 19
+  "dict_gap": 3,
+  "excluded": 14
  },
  "mappings": [
   {
@@ -114,6 +115,13 @@
    "signature": "DCGM_FI_DEV_UNCORRECTABLE_REMAPPED_ROWS > 0",
    "stable_code": "gpu.ecc.vram.multi_bit",
    "rule_id": "dbe-remapped",
+   "adapter_version": "cloudbee-mechanical-v2:2026-12-01"
+  },
+  {
+   "strategy_id": 1939,
+   "signature": "DCGM_FI_DEV_NVSWITCH_FATAL_ERRORS > 0",
+   "stable_code": "gpu.nvswitch.fatal",
+   "rule_id": "nvswitch-fatal",
    "adapter_version": "cloudbee-mechanical-v2:2026-12-01"
   },
   {
@@ -282,6 +290,13 @@
    "signature": "mlu_core_current > 850000",
    "stable_code": "mlu.power.current.limit",
    "rule_id": "mlu-power",
+   "adapter_version": "cloudbee-mechanical-v2:2026-12-01"
+  },
+  {
+   "strategy_id": 2491,
+   "signature": "mlu_mlulink_link_down_total > 0",
+   "stable_code": "mlu.link.down",
+   "rule_id": "mlu-link-down",
    "adapter_version": "cloudbee-mechanical-v2:2026-12-01"
   },
   {
@@ -1508,18 +1523,6 @@
   "adapter_gap": [],
   "dict_gap": [
    {
-    "strategy_id": 1939,
-    "reason": "NVSwitch 致命错误——真缺口候选（建议补码）",
-    "signature": "DCGM_FI_DEV_NVSWITCH_FATAL_ERRORS > 0",
-    "fault_type": "GPU故障"
-   },
-   {
-    "strategy_id": 2491,
-    "reason": "MLU MLUlink 断链——真缺口候选（建议补码）",
-    "signature": "mlu_mlulink_link_down_total > 0",
-    "fault_type": "GPU故障"
-   },
-   {
     "strategy_id": 2737,
     "reason": "SRAM 可纠正——趋势信号，字典无码",
     "signature": "$.sram_correctable_volatile > 0",
@@ -1532,92 +1535,94 @@
     "fault_type": "GPU故障"
    },
    {
+    "strategy_id": 1763,
+    "reason": "other_error 计数——字典无码",
+    "signature": "$.disk_status.[:].other_error >= 2048",
+    "fault_type": "硬盘故障"
+   }
+  ],
+  "excluded": [
+   {
     "strategy_id": 2623,
-    "reason": "SMART 9 通电时长——寿命类非故障（不建码方向）",
+    "reason": "excl-lifetime：SMART 9 通电时长——寿命类非故障",
     "signature": "$.disk_smart.[:].9.raw_value != 0",
     "fault_type": "硬盘故障"
    },
    {
     "strategy_id": 2624,
-    "reason": "SMART 9 通电时长——寿命类非故障（不建码方向）",
+    "reason": "excl-lifetime：SMART 9 通电时长——寿命类非故障",
     "signature": "$.disk_smart.[:].9.value != 0",
     "fault_type": "硬盘故障"
    },
    {
     "strategy_id": 2625,
-    "reason": "SMART 9 通电时长——寿命类非故障（不建码方向）",
+    "reason": "excl-lifetime：SMART 9 通电时长——寿命类非故障",
     "signature": "$.disk_smart.[:].9.raw_value != 0",
     "fault_type": "硬盘故障"
    },
    {
     "strategy_id": 2622,
-    "reason": "SMART 9 通电时长——寿命类非故障（不建码方向）",
+    "reason": "excl-lifetime：SMART 9 通电时长——寿命类非故障",
     "signature": "$.disk_details[:].smart_info.9.raw_value != 0",
     "fault_type": "硬盘故障"
    },
    {
     "strategy_id": 2618,
-    "reason": "通电时长阈值——寿命类非故障（不建码方向）",
+    "reason": "excl-lifetime：通电时长阈值——寿命类非故障",
     "signature": "$.disk_smart.[:].power_on_hours > 64479",
     "fault_type": "硬盘故障"
    },
    {
     "strategy_id": 2621,
-    "reason": "SMART 9 通电时长——寿命类非故障（不建码方向）",
+    "reason": "excl-lifetime：SMART 9 通电时长——寿命类非故障",
     "signature": "$.disk_details[:].smart_info.9.raw_value > 64479",
     "fault_type": "硬盘故障"
    },
    {
     "strategy_id": 2617,
-    "reason": "通电时长阈值——寿命类非故障（不建码方向）",
+    "reason": "excl-lifetime：通电时长阈值——寿命类非故障",
     "signature": "$.disk_smart.[:].power_on_hours > 65367",
     "fault_type": "硬盘故障"
    },
    {
     "strategy_id": 2620,
-    "reason": "SMART 9 通电时长——寿命类非故障（不建码方向）",
+    "reason": "excl-lifetime：SMART 9 通电时长——寿命类非故障",
     "signature": "  $.disk_details[:].smart_info.9.RAW_VALUE > 65367",
     "fault_type": "硬盘故障"
    },
    {
     "strategy_id": 2616,
-    "reason": "通电时长阈值——寿命类非故障（不建码方向）",
+    "reason": "excl-lifetime：通电时长阈值——寿命类非故障",
     "signature": "$.disk_smart.[:].power_on_hours > 65535",
     "fault_type": "硬盘故障"
    },
    {
     "strategy_id": 2619,
-    "reason": "SMART 9 通电时长——寿命类非故障（不建码方向）",
+    "reason": "excl-lifetime：SMART 9 通电时长——寿命类非故障",
     "signature": "  $.disk_details[:].smart_info.9.RAW_VALUE > 65535",
     "fault_type": "硬盘故障"
    },
    {
-    "strategy_id": 1763,
-    "reason": "other_error 计数——字典无码",
-    "signature": "$.disk_status.[:].other_error >= 2048",
-    "fault_type": "硬盘故障"
-   },
-   {
     "strategy_id": 1928,
-    "reason": "盘状态无对应码（含受盾/未知/不支持）",
+    "reason": "excl-disk-protected：盘保护/未知态——非故障语义（受盾/未知/不支持）",
     "signature": "$.disk_state.[:].state == CFShld",
     "fault_type": "硬盘故障"
    },
    {
     "strategy_id": 1926,
-    "reason": "盘状态无对应码（含受盾/未知/不支持）",
+    "reason": "excl-disk-protected：盘保护/未知态——非故障语义（受盾/未知/不支持）",
     "signature": "$.disk_state.[:].state == Configured - shielded",
     "fault_type": "硬盘故障"
    },
    {
     "strategy_id": 1924,
-    "reason": "盘状态无对应码（含受盾/未知/不支持）",
+    "reason": "excl-disk-protected：盘保护/未知态——非故障语义（受盾/未知/不支持）",
     "signature": "$.disk_state.[:].state == Unknown",
     "fault_type": "硬盘故障"
    },
    {
     "strategy_id": 1925,
-    "reason": "盘状态无对应码（含受盾/未知/不支持）",
+    "reason": "excl-disk-protected：盘保护/未知态——非故障语义（受盾/未知/不支持）",
     "signature": "$.disk_state.[:].state == Unsupport",
     "fault_type": "硬盘故障"
    }

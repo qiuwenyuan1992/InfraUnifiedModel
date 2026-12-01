@@ -28,8 +28,8 @@ docs/kg/
 │   ├── dci/     dci_strategies.json（74 条，L1-L4）+ alert_mappings.json（dci adapter 产物）
 │   └── <域>/fetch_meta.json + 抓取脚本 + 分析报告   元数据（来源/时间/方式）
 ├── adapters/ 三域 adapter（本体是资产、策略是视图；机械规则+unmapped 三桶+excluded）
-│   ├── cloudbee_adapter.py 服务器 232 条表达式→alert_mappings（v2 92% mapped，adapter_gap 0）
-│   ├── netops_adapter.py   网络 312 条策略名→alert_mappings（84% mapped；探活无带内/外标记等 16 条真歧义留 LLM/业务判别）
+│   ├── cloudbee_adapter.py 服务器 232 条表达式→alert_mappings（v3 93% mapped；补码 NVSwitch/MLUlink 转规则；寿命/盘保护态 14 条 excluded）
+│   ├── netops_adapter.py   网络 312 条策略名→alert_mappings（84% mapped；探活 7+IB 1 真歧义留隔离，专线观察类 8 条 excluded——2026-12-01 拍板不建码）
 │   ├── dci_adapter.py      动环 74 条策略名→alert_mappings（96% mapped；2 条 dict_gap=冷机运行百分比【压缩遗漏候选】/CDU 开关机【待定项】）
 │   ├── dict_exam.py        闭卷考试（回归工具：字典是考生唯一输入，判别 adapter_gap/dict_gap；模型输出落 /tmp 不进 Git）
 │   ├── 闭卷考试报告-2026-11-23.md  考试结论（46 条确认→规则 v2、18 条 dict_gap 人工复核清单）
@@ -52,7 +52,7 @@ docs/kg/
 | raw 策略池 | 机器可读原始观测，**不可变原件** | alert_strategy source 的 fragments（证据锚）；alert_mappings 真值源 |
 | 故障字典 | 人工定稿词汇表（raw 的加工品） | anomaly_types 全量（draft）+ 双等级 + discriminator（成族码） |
 | 因果边清单 | 关系种子（demo 用，等工单实证替换） | causal_rules（现状维持） |
-| alert_mappings.json | adapter 产物（视图，可整表重灌） | **已落地（2026-11-23 3b）**：543 映射挂 anomaly_id + adapter_version 落库；unmapped 三桶 41 条进隔离队列 `unmapped_signatures`（excluded 不入队——字典 :178 已裁决）；私码硬约束整体报错 |
+| alert_mappings.json | adapter 产物（视图，可整表重灌） | **已落地（2026-11-23 3b）**：548 映射挂 anomaly_id + adapter_version 落库；unmapped 三桶 14 条进隔离队列 `unmapped_signatures`（excluded 不入队；2026-12-01 拍板处置 24 条出队：补码转规则 2+寿命/保护态/专线观察 excluded 22，队列对账镜像产物）；私码硬约束整体报错 |
 | 工单/告警事件（未来） | 实证源 | 印证计数→curated 升级 + severity 仲裁 |
 
 ## 纪律

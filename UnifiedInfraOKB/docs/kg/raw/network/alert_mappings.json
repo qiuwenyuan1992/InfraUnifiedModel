@@ -7,9 +7,9 @@
   "total": 312,
   "mapped": 262,
   "parse_fail": 0,
-  "adapter_gap": 16,
+  "adapter_gap": 8,
   "dict_gap": 0,
-  "excluded": 34
+  "excluded": 42
  },
  "mappings": [
   {
@@ -1881,24 +1881,6 @@
     "fault_type": null
    },
    {
-    "strategy_id": 438,
-    "signature": "上海齐网金融云-上海骨干专线",
-    "reason": "无机械规则命中",
-    "fault_type": null
-   },
-   {
-    "strategy_id": 441,
-    "signature": "北京-荷兰专线",
-    "reason": "无机械规则命中",
-    "fault_type": null
-   },
-   {
-    "strategy_id": 888,
-    "signature": "CPS上云专线",
-    "reason": "无机械规则命中",
-    "fault_type": null
-   },
-   {
     "strategy_id": 1725,
     "signature": "【CDN/PCDN】设备探活",
     "reason": "无机械规则命中",
@@ -1915,36 +1897,6 @@
     "signature": "A5-CDN设备探活",
     "reason": "无机械规则命中",
     "fault_type": null
-   },
-   {
-    "strategy_id": 1781,
-    "signature": "核心专线队列流量",
-    "reason": "无机械规则命中",
-    "fault_type": null
-   },
-   {
-    "strategy_id": 1816,
-    "signature": "端口组-CPS上云专线",
-    "reason": "无机械规则命中",
-    "fault_type": null
-   },
-   {
-    "strategy_id": 1836,
-    "signature": "端口组-上海齐网金融云-上海骨干专线",
-    "reason": "无机械规则命中",
-    "fault_type": null
-   },
-   {
-    "strategy_id": 1900,
-    "signature": "润惠公有云CDN-IX专线接口流量(入)",
-    "reason": "无机械规则命中",
-    "fault_type": null
-   },
-   {
-    "strategy_id": 1901,
-    "signature": "润惠公有云CDN-IX专线接口流量(出）",
-    "reason": "无机械规则命中",
-    "fault_type": null
    }
   ],
   "dict_gap": [],
@@ -1958,6 +1910,21 @@
     "strategy_id": 425,
     "signature": "[专线接入区]端口出流量5min采集策略",
     "reason": "excl-collect"
+   },
+   {
+    "strategy_id": 438,
+    "signature": "上海齐网金融云-上海骨干专线",
+    "reason": "excl-line-observe"
+   },
+   {
+    "strategy_id": 441,
+    "signature": "北京-荷兰专线",
+    "reason": "excl-line-observe"
+   },
+   {
+    "strategy_id": 888,
+    "signature": "CPS上云专线",
+    "reason": "excl-line-observe"
    },
    {
     "strategy_id": 907,
@@ -2095,6 +2062,11 @@
     "reason": "excl-test"
    },
    {
+    "strategy_id": 1781,
+    "signature": "核心专线队列流量",
+    "reason": "excl-line-observe"
+   },
+   {
     "strategy_id": 1782,
     "signature": "【测试】专线端口组流量测试",
     "reason": "excl-test"
@@ -2103,6 +2075,16 @@
     "strategy_id": 1783,
     "signature": "【测试】专线端口组流量陡降",
     "reason": "excl-test"
+   },
+   {
+    "strategy_id": 1816,
+    "signature": "端口组-CPS上云专线",
+    "reason": "excl-line-observe"
+   },
+   {
+    "strategy_id": 1836,
+    "signature": "端口组-上海齐网金融云-上海骨干专线",
+    "reason": "excl-line-observe"
    },
    {
     "strategy_id": 1844,
@@ -2118,6 +2100,16 @@
     "strategy_id": 1894,
     "signature": "【测试】探活测试",
     "reason": "excl-test"
+   },
+   {
+    "strategy_id": 1900,
+    "signature": "润惠公有云CDN-IX专线接口流量(入)",
+    "reason": "excl-line-observe"
+   },
+   {
+    "strategy_id": 1901,
+    "signature": "润惠公有云CDN-IX专线接口流量(出）",
+    "reason": "excl-line-observe"
    }
   ]
  }
