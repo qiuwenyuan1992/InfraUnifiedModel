@@ -178,7 +178,7 @@ func inferFragments() []string {
 		`{"source": "server.board.backplane.fault", "target": "storage.disk.fault", "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
 		`{"source": "server.fan.underspeed", "target": "server.thermal.temp.critical", "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
 		// gpu.xid.154 → gpu.reset.fail 边已删（2026-11-23 拍板）：复位失败是处置结果状态位不建码，
-		// 语义转处置建议（节点 note + 服务器字典 154 行）。
+		// 语义转处置建议（节点 note + 服务器字典 gpu.xid.154 行）。
 		// 告警入口（infer 级）
 		`{"anomaly": "net.port.down", "alert": "ALERT-LINK-DOWN"}`,
 		`{"anomaly": "net.port.flapping", "alert": "ALERT-PORT-FLAPPING"}`,

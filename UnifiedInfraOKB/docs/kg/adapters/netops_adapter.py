@@ -4,11 +4,11 @@
 signature 源：strategyName（语义在策略名——表达式 path 全空、event 空，2026-11-23 摸底定性）。
 规则依据：故障字典-网络.md 观测面列（其中直接引用策略名原文）+ §挖掘判定记录的排除规则。
 
-三桶 unmapped + excluded（字典 :178 明确排除类）：
+三桶 unmapped + excluded（字典 §挖掘判定记录 明确排除类）：
   parse_fail    无策略名
   adapter_gap   码族在但名字变体机械够不着（需 LLM/业务判别——闭卷考试靶子）
   dict_gap      字典无对应码
-  excluded      字典 :178 排除：测试/自监控策略、纯采集类（不进编码，非故障语义）
+  excluded      字典 §挖掘判定记录 排除：测试/自监控策略、纯采集类（不进编码，非故障语义）
 
 硬约束：mapped 码必须 ∈ 网络字典表行（违规即报错退出）；全量带 adapter_version。
 用法：python3 netops_adapter.py
@@ -37,9 +37,9 @@ DICT = load_dict_codes()
 
 
 def core(n):
-    """归一化：剥【对象标签】/【升级-重复】/【区域】/端口组-/A档- 前缀（均为对象变体，进实例属性——字典 :178/:104）。"""
+    """归一化：剥【对象标签】/【升级-重复】/【区域】/端口组-/A档- 前缀（均为对象变体，进实例属性——字典 §挖掘判定记录）。"""
     s = n
-    s = re.sub(r"^【升级-重复】", "", s)          # 升级链归并基础策略（字典 :183）
+    s = re.sub(r"^【升级-重复】", "", s)          # 升级链归并基础策略（字典 §挖掘判定记录·告警升级链）
     s = re.sub(r"^\[[^\]]*\]", "", s)              # [托管区]/[专线接入区] 区域前缀
     s = re.sub(r"^【[^】]*】", "", s)                # 【故障】/【CDN\/PCDN】等对象标签
     s = re.sub(r"^(端口组|A[13579])-?", "", s)     # 端口组-/A5- 组播前缀（对象层级变体）
@@ -47,13 +47,13 @@ def core(n):
 
 
 # 规则表：按特异性降序，首个命中即用。（rule_id, regex, stable_code）
-# 前缀排除：raw 名上判（测试/自监控/告警通道测试——字典 :178 不进编码）
+# 前缀排除：raw 名上判（测试/自监控/告警通道测试——字典 §挖掘判定记录 不进编码）
 EXCL_PRE = [
     ("excl-test", r"^【测试】|^告警通道测试|测试$"),
     ("excl-selfmon", r"^【自监控"),
 ]
 
-# 后置排除：映射规则之后才判（采集类——毫秒/10s 已先命中 burst，字典 :107）
+# 后置排除：映射规则之后才判（采集类——毫秒/10s 已先命中 burst，字典 net.traffic.burst 行）
 EXCL_POST = [
     ("excl-collect", r"采集"),
     # 专线观察类（2026-12-01 拍板不建码）：纯电路命名/接口流量观测——无阈值/无故障语义词，
@@ -71,7 +71,7 @@ RULES = [
     ("wdm-other", r"波分其他告警", "net.wdm.other"),
     # syslog 兜底（字典 §九）
     ("syslog-severe", r"SYSLOG", "net.syslog.severe"),
-    # 突发采集族（字典 :107——毫秒/10s 采集 = burst 观测面）
+    # 突发采集族（字典 net.traffic.burst 行——毫秒/10s 采集 = burst 观测面）
     ("burst-ms", r"毫秒采集", "net.traffic.burst"),
     ("burst-10s", r"10s采集", "net.traffic.burst"),
     # 突增（闭卷考试 2026-12-01 确认 3 条：重要出口突增/-30%/端口组变体——名字无阈值词，overrun 规则够不着）
@@ -87,14 +87,14 @@ RULES = [
     ("traffic-sudden-drop", r"环比", "net.traffic.sudden_drop"),
     ("traffic-loss", r"专线.*丢包", "net.traffic.loss"),
     ("traffic-latency", r"专线.*延迟", "net.traffic.latency"),
-    # 专线中断（net.line.probe.fail，字典 :120）
+    # 专线中断（net.line.probe.fail，字典 §七）
     ("line-probe", r"专线.*中断", "net.line.probe.fail"),
-    # 内存族（字典 :79 观测面原文：默认超过80%/高阈值90%——裸名即内存）
+    # 内存族（字典 net.device.mem.high 观测面原文：默认超过80%/高阈值90%——裸名即内存）
     ("mem-default", r"^默认超过80%", "net.device.mem.high"),
     ("mem-high", r"^高阈值90%", "net.device.mem.high"),
     ("mem", r"内存", "net.device.mem.high"),
     ("cpu", r"CPU", "net.device.cpu.high"),
-    # 流量超限族（字典 :104——对象维度/方向/阈值词进实例属性；N分钟采样族/出口带宽族/专线阈值族）
+    # 流量超限族（字典 net.traffic.overrun 行——对象维度/方向/阈值词进实例属性；N分钟采样族/出口带宽族/专线阈值族）
     ("overrun-window", r"^[0-9]+分钟-", "net.traffic.overrun"),
     ("overrun-egress", r"出口.*(75%|80%|85%|90%|95%|98%|[0-9]+[GM]|超|带宽|告警)", "net.traffic.overrun"),
     ("overrun-line", r"(专线|上云).*(75%|80%|85%|90%|95%|98%|[0-9]+[GM]|超[0-9]|限速|高静态阈值|高阈值)", "net.traffic.overrun"),
@@ -162,7 +162,7 @@ def classify(name):
     for rid, pat, code in RULES:
         if code is not None and re.search(pat, c, re.I):
             return rid, code
-    # 采集类排除必须在映射规则之后（毫秒/10s 采集先命中 burst——字典 :107）
+        # 采集类排除必须在映射规则之后（毫秒/10s 采集先命中 burst——字典 net.traffic.burst 行）
     for rid, pat in EXCL_POST:
         if re.search(pat, c, re.I):
             return rid, None

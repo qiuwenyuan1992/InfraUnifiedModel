@@ -50,7 +50,7 @@
 
 ### og:device-liveness（设备探活族）
 - **成员**：`net.ping.inband.fail` / `net.ping.outband.fail` / `net.line.probe.fail`（2026-11-23 校正：原 `net.device.unreachable` 字典无表行，删；真成员为探活三码）
-- **判别要点**（[~] 新写）：inband=**业务通道**探活失败（设备可能活着，业务路径断）；outband=**管理通道**探活失败；line.probe=**专线连通性**失败（对象是线路非设备）——带内+带外组合可分辨"设备挂 vs 通道断"（net 字典 :118-119），组合状态供诊断分叉，本层不合并；`net.device.snmp.fault` / `net.nqa.fault` 属采集通道自身故障（node_kind=monitoring），另归自监控语义，不进本族
+- **判别要点**（[~] 新写）：inband=**业务通道**探活失败（设备可能活着，业务路径断）；outband=**管理通道**探活失败；line.probe=**专线连通性**失败（对象是线路非设备）——带内+带外组合可分辨"设备挂 vs 通道断"（net 字典 §七 探活三码），组合状态供诊断分叉，本层不合并；`net.device.snmp.fault` / `net.nqa.fault` 属采集通道自身故障（node_kind=monitoring），另归自监控语义，不进本族
 - **值域拆分**：探活策略名（"设备探活[带内/带外]"→ 对应码；金融专线对象 → line.probe.fail）
 
 ## 动环域
@@ -99,7 +99,7 @@
 - input_lost：电源输入全断（服务器断电风险）；redundancy_lost：冗余丢失但仍在供电（单路故障）
 
 ### 6. `net.ping.inband.fail` ↔ `net.ping.outband.fail`
-- inband：业务通道探活失败；outband：管理通道探活失败——组合可分辨"设备挂 vs 通道断"（net 字典 :118-119），单码不合并
+- inband：业务通道探活失败；outband：管理通道探活失败——组合可分辨"设备挂 vs 通道断"（net 字典 §七 探活三码），单码不合并
 
 ### 7. `net.port.down` ↔ `net.port.flapping`
 - down：持续中断；flapping：窗口内反复 up/down（分界在"持续 vs 反复"）

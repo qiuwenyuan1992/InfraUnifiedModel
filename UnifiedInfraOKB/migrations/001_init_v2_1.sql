@@ -128,7 +128,7 @@ CREATE TABLE IF NOT EXISTS `alert_mappings` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='告警入口（v2.1 结构化 signature）';
 
 -- 3b（2026-11-23）unmapped 隔离队列：adapter 三桶落队待人工裁决（补字典/补 adapter）；
--- excluded 不入队（字典 :178 已裁决排除）。
+-- excluded 不入队（网络字典 §挖掘判定记录 已裁决排除）。
 CREATE TABLE IF NOT EXISTS `unmapped_signatures` (
   `id`              VARCHAR(36)  NOT NULL PRIMARY KEY,
   `domain`          VARCHAR(32)  NOT NULL,

@@ -109,7 +109,7 @@ def main():
             # 未命中逐条定性（池小，硬编码三例；将来扩池后转规则表）
             if "CDU开关机" in name:
                 buckets["dict_gap"].append({"strategy_id": r["id"], "signature": name,
-                    "reason": "CDU 开关机事件语义待评审（动环字典 :160 待定项）——状态变化通知是否入码未裁"})
+                    "reason": "CDU 开关机事件语义待评审（动环字典 §六 待定项：暂不设码）——状态变化通知是否入码未裁"})
             elif "运行百分比" in name:
                 buckets["dict_gap"].append({"strategy_id": r["id"], "signature": name,
                     "reason": "字典无冷机负载/百分比类码——压缩遗漏候选（真实缺口，非机械盲区）"})

@@ -271,7 +271,7 @@ type AlertMapping struct {
 
 // UnmappedSignature unmapped 隔离队列（3b，2026-11-23 拍板）：adapter 三桶
 // （parse_fail/adapter_gap/dict_gap）落队，由人工裁决补字典还是补 adapter；
-// excluded 不入队——字典 :178 已裁决排除，非待复核项。
+// excluded 不入队——网络字典 §挖掘判定记录 已裁决排除，非待复核项。
 type UnmappedSignature struct {
 	ID             string `gorm:"primaryKey;size:36"`
 	Domain         string `gorm:"size:32;uniqueIndex:idx_unmapped_ref"`

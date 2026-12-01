@@ -3,7 +3,7 @@ package integration
 // 3b：adapter 产出的 alert_mappings 落库（Git 事实源 raw/<域>/alert_mappings.json → 库投影）。
 // 硬约束（2026-11-23 拍板）：① adapter 只能映射到已存在码，违者报错列出全部私码；
 // ② 映射带 adapter_version（换版可追溯）；③ unmapped 三桶（parse_fail/adapter_gap/dict_gap）
-// 进隔离队列待人工裁决（补字典还是补 adapter）；excluded 不进队列——字典 :178 已裁决排除，非待复核项。
+// 进隔离队列待人工裁决（补字典还是补 adapter）；excluded 不进队列——网络字典 §挖掘判定记录 已裁决排除，非待复核项。
 
 import (
 	"encoding/json"

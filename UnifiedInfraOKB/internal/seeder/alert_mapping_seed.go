@@ -2,7 +2,7 @@
 // 本体是资产、策略是视图——映射可整表重灌，unmapped 三桶进隔离队列待人工裁决。
 // 硬约束：① adapter 不得发明码——stable_code 不在库即整体报错（不部分入库）；
 // ② 每条映射带 adapter_version（历史 feedback 挂映射，换版可追溯）；
-// ③ excluded 不进隔离队列——字典 :178 已裁决排除，非待复核项。
+// ③ excluded 不进隔离队列——网络字典 §挖掘判定记录 已裁决排除，非待复核项。
 package seeder
 
 import (
