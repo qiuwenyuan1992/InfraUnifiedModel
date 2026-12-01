@@ -28,10 +28,11 @@ docs/kg/
 │   ├── dci/     dci_strategies.json（74 条，L1-L4）+ alert_mappings.json（dci adapter 产物）
 │   └── <域>/fetch_meta.json + 抓取脚本 + 分析报告   元数据（来源/时间/方式）
 ├── adapters/ 三域 adapter（本体是资产、策略是视图；机械规则+unmapped 三桶+excluded）
-│   ├── cloudbee_adapter.py 服务器 232 条表达式→alert_mappings（72% mapped）
+│   ├── cloudbee_adapter.py 服务器 232 条表达式→alert_mappings（v2 92% mapped，adapter_gap 0）
 │   ├── netops_adapter.py   网络 312 条策略名→alert_mappings（83% mapped；探活无带内/外标记等 19 条真歧义留 LLM/业务判别）
 │   ├── dci_adapter.py      动环 74 条策略名→alert_mappings（96% mapped；2 条 dict_gap=冷机运行百分比【压缩遗漏候选】/CDU 开关机【待定项】）
-│   └── dict_exam.py        闭卷考试（回归工具：字典是考生唯一输入，判别 adapter_gap/dict_gap；模型输出落 /tmp 不进 Git）
+│   ├── dict_exam.py        闭卷考试（回归工具：字典是考生唯一输入，判别 adapter_gap/dict_gap；模型输出落 /tmp 不进 Git）
+│   └── 闭卷考试报告-2026-11-23.md  考试结论（46 条确认→规则 v2、18 条 dict_gap 人工复核清单）
 ├── 故障字典-服务器.md            第二层：人工定稿的领域词汇表（264 码：动环 52 / 网络 66 / 服务器 146，2026-11-23 机器对账）
 ├── 故障字典-网络.md              stable_code + 名称 + 双等级 + 处置建议
 ├── 故障字典-动环.md

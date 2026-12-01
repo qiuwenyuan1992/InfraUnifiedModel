@@ -31,7 +31,10 @@ MAP_IN = os.path.join(KG, "raw/server/告警规则映射表.json")
 DICT_MD = os.path.join(KG, "故障字典-服务器.md")
 OUT = os.path.join(KG, "raw/server/alert_mappings.json")
 
-ADAPTER_VERSION = f"cloudbee-mechanical-v1:{date.today().isoformat()}"
+ADAPTER_VERSION = f"cloudbee-mechanical-v2:{date.today().isoformat()}"
+# v2（2026-11-23）：闭卷考试 46 条确认项转化为规则——路径形态归一（[:]. 族）、
+# lost 掉件族、SRAM/DRAM remap、overall_health/vd_fw 否定式、Power Draw throttle；
+# 考试判定的 18 条 dict_gap 形态按形态入桶（待人工复核）。
 
 # ---------- 字典码表（硬约束 #1 的判据） ----------
 def load_dict_codes():
@@ -67,21 +70,39 @@ RULES_METRIC = {
     "npu_chip_info_health_status": ("npu.health.degraded", "npu-health"),
     "npu_chip_info_network_status": ("npu.link.down", "npu-link"),
     "npu_chip_info_link_status": ("npu.link.down", "npu-link"),
+    # v2 考试确认：DCGM remapped rows 族 / MLU repair 族
+    "DCGM_FI_DEV_UNCORRECTABLE_REMAPPED_ROWS": ("gpu.ecc.vram.multi_bit", "dbe-remapped"),
+    "DCGM_FI_DEV_ROW_REMAP_FAILURE": ("gpu.ecc.vram.multi_bit", "row-remap-fail"),
+    "mlu_repair_failure": ("mlu.ecc.dram.dbe", "mlu-repair"),
+    "mlu_repair_pending": ("mlu.ecc.dram.dbe", "mlu-repair"),
+    "mlu_repair_retire_pending": ("mlu.ecc.dram.dbe", "mlu-repair"),
 }
 
-# $.path JSON 路径 → 码
+# $.path JSON 路径 → 码（v2：classify 已 normalize，规则用归一点路径形态）
 RULES_PATH = [
-    (r"^\$\.mem_ce_counter\[?\]?:?\.?ce_(delta|count)", "server.memory.ce", "mem-ce"),
+    (r"^\$\.mem_ce_counter\.ce_(delta|count)", "server.memory.ce", "mem-ce"),
     (r"^\$mem_ce_counter\.ce_delta", "server.memory.ce", "mem-ce"),
-    (r"^\$\.mem_ce\[", "server.memory.ce", "mem-ce"),
-    (r"^\$\.mem_ue\[", "server.memory.ue", "mem-ue"),
-    (r"^\$\.gpu_ue\[", "gpu.ecc.vram.multi_bit", "gpu-ue"),
+    (r"^\$\.mem_ce[\[\.]", "server.memory.ce", "mem-ce"),       # [:] 归一后为 .
+    (r"^\$\.mem_ue[\[\.]", "server.memory.ue", "mem-ue"),
+    (r"^\$\.gpu_ue[\[\.]", "gpu.ecc.vram.multi_bit", "gpu-ue"),
     (r"^\$\.gpu_temp", "gpu.temp.limit", "gpu-temp"),
-    (r"^\$\.gpu-temp-error\[", "gpu.temp.limit", "gpu-temp"),
-    (r"^\$\.disk_status\[?\]?:?\.?predictive_failure", "storage.disk.predictive_failure", "ds-pred"),
-    (r"^\$\.disk_status\[?\]?:?\.?media_error", "storage.disk.media_error", "ds-media"),
-    (r"^\$\.disk_smart\[?\]?:?\.?percentage_used", "storage.ssd.write_wear", "ssd-wear"),
-    (r"^\$\.disk_smart\[?\]?:?\.?available_spare", "storage.disk.predictive_failure", "ds-spare"),
+    (r"^\$\.gpu-temp-error[\[\.]", "gpu.temp.limit", "gpu-temp"),
+    # v2 考试确认：SRAM/DRAM remap 族（dbe→不可纠正 / correctable 高计数→ECC 反复）
+    (r"^\$\.sram_(pcie_source|uncorrectable)", "gpu.xid.149", "sram-ue"),
+    (r"^\$\.dram_uncorrectable_volatile", "mlu.ecc.dram.dbe", "dram-ue-vol"),
+    (r"^\$\.dram_uncorrectable_aggregate", "gpu.ecc.vram.multi_bit", "dram-ue-agg"),
+    (r"^\$\.dram_correctable_volatile", "gpu.xid.95", "dram-ce-vol"),
+    # v2 考试确认：Power Draw 达 Current Power Limit = 功耗 throttle（xid.43 语义）
+    (r"^\$\.gpu_power\..*Power Draw", "gpu.xid.43", "power-draw-limit"),
+    (r"^\$\.disk_status\.predictive_failure", "storage.disk.predictive_failure", "ds-pred"),
+    (r"^\$\.disk_status\.media_error", "storage.disk.media_error", "ds-media"),
+    (r"^\$\.disk_smart\.percentage_used", "storage.ssd.write_wear", "ssd-wear"),
+    (r"^\$\.disk_smart\.available_spare", "storage.disk.predictive_failure", "ds-spare"),
+    (r"^\$\.disk_smart\.critical_warning", "storage.disk.predictive_failure", "ds-critwarn"),
+    # v2 考试确认：overall_health 否定式（非 PASSED）→ 盘故障
+    (r"^\$\.disk_details\.overall_health", "storage.disk.fault", "overall-health"),
+    # v2 考试确认：固件版本否定式（非 OK/Optimal 族）→ VD 降级
+    (r"^\$\.vd_fw", "storage.vd.degraded", "vd-fw"),
     (r"^\$\.nvlink_state_all_down", "gpu.nvlink.p2p.error", "nvlink"),
 ]
 
@@ -97,6 +118,7 @@ DISK_STATE_MAP = {
     "UBUnsp": ("storage.disk.unconfigured_bad", "st-ubunsp"),
     "Foreign": ("storage.disk.foreign", "st-foreign"),
     "Cfgincompat": ("storage.disk.cfgincompat", "st-cfgin"),
+    "OffIn": ("storage.disk.fault", "st-offin"),
 }
 
 # SMART 属性编号 → 码
@@ -120,6 +142,15 @@ RULES_EXPR = [
     (r"\$\.raid_tools", "storage.vd.degraded", "vd-degraded"),  # arcconf/storcli64 vd_state != Optimal
     (r"\$\.raid_card\.", "storage.raid.bbu.depleted", "raid-bbu"),
     (r"\$\.increase_errors", "server.nic.crc_error", "nic-errors"),
+    # v2 考试确认：lost 掉件族——*_error == lost 是实体掉件语义（推翻 v1"采集通道"误判）
+    (r"^\$\.gpu_error\s*==\s*lost", "gpu.slot.drop", "lost-gpu"),
+    (r"^\$\.memory_error\s*==\s*lost", "server.memory.slot.drop", "lost-mem"),
+    (r"^\$\.power_error\s*==\s*lost", "server.psu.input_lost", "lost-psu"),
+    (r"^\$\.disk_error\s*==\s*lost", "storage.raid.pd.missing", "lost-disk"),
+    (r"^\$\.net_error\s*==\s*lost", "server.nic.link_down", "lost-nic"),
+    # v2 数据质量注记：2464/2465 原始表达式在映射表里即截断（network_optical_channel[1...），
+    # 考试判 rx 光功率——按截断形态匹配（normalize 点折叠后 [1... → [1.，模式取 [1\.）
+    (r"network_optical_channel\[1\.", "server.optical.rx_power.abnormal", "opt-rx-trunc"),
 ]
 
 # NPU 错误码：字典兜底码 npu.errcode.nonzero（§六待补：值域细分待昇腾内部文档）
@@ -128,9 +159,28 @@ NPU_ERRCODE_METRIC = "npu_chip_info_error_code"
 # XID 值别名（字典 §八 2026-11-17 评审：119/120 合并，处置一致）
 XID_ALIAS = {"120": "119"}
 
+def normalize(e):
+    """v2 路径形态归一（闭卷考试实证形态）：[:]. / []. / [?]. 等数组下标统一为点路径。
+    例：$.disk_smart.[:].percentage_used → $.disk_smart.percentage_used"""
+    e = re.sub(r"\[:\]\.?|\[\]\.?|\[\?\]\.?", ".", e)
+    return re.sub(r"\.{2,}", ".", e)
+
+# 闭卷考试（2026-11-23）判无对应码的 18 条——LLM 读完整字典亦无码，按形态入 dict_gap 待人工复核：
+# 真缺口候选（NVSwitch fatal / MLU link down）、寿命类非故障（SMART 9 / power_on_hours）、
+# 盘状态无码（CFShld/Configured-shielded/Unknown/Unsupport）、other_error 无码、sram_correctable 趋势信号
+EXAM_DICT_GAP = [
+    (r"NVSWITCH_FATAL", "NVSwitch 致命错误——真缺口候选（建议补码）"),
+    (r"mlu_mlulink_link_down", "MLU MLUlink 断链——真缺口候选（建议补码）"),
+    (r"^\$\.sram_correctable", "SRAM 可纠正——趋势信号，字典无码"),
+    (r"(smart_info|disk_smart)\.9\.", "SMART 9 通电时长——寿命类非故障（不建码方向）"),
+    (r"power_on_hours", "通电时长阈值——寿命类非故障（不建码方向）"),
+    (r"disk_status\.other_error", "other_error 计数——字典无码"),
+    (r"state == (CFShld|Configured - shielded|Unknown|Unsupport)", "盘状态无对应码（含受盾/未知/不支持）"),
+]
+
 def classify(expr, fault_type):
     """返回 (code, rule_id) 或 (None, bucket)——bucket ∈ parse_fail/adapter_gap/dict_gap。"""
-    e = expr.strip()
+    e = normalize(expr.strip())
 
     # 1) XID 值域分派（观测族 og:dcgm-xid / og:mtgpu-xid）
     m = re.match(r"^DCGM_FI_DEV_XID_ERRORS\s*==\s*(\d+)", e)
@@ -144,6 +194,11 @@ def classify(expr, fault_type):
         if code in DICT:
             return code, "xid-value"
         return None, ("dict_gap", f"XID {v} 无字典表行")
+
+    # 1.5) 闭卷考试判定的 dict_gap 形态（先于码族兜底，待人工复核）
+    for pat, why in EXAM_DICT_GAP:
+        if re.search(pat, e):
+            return None, ("dict_gap", why)
 
     # 2) 指标名精确规则
     m = re.match(r"^(?:delta\()?([A-Za-z_][A-Za-z0-9_]*)\s*(?:\)|)\s*(==|>=|<=|>|<|!=)", e)
@@ -187,11 +242,7 @@ def classify(expr, fault_type):
 
     # 8) 桶分派：按 fault_type 是否有码族判 adapter_gap / dict_gap
     has_family = any(c.startswith(("gpu.", "mtgpu.", "mlu.", "npu.", "storage.", "server.")) for c in DICT)
-    if fault_type == "电源故障" and re.search(r"power", e, re.I):
-        # $.power_error == lost 疑采集丢失语义，非服务器电源码族——诚实进 adapter_gap
-        return None, ("adapter_gap", "lost 语义疑采集通道，非故障码族")
-    if re.search(r"_error == lost|error == lost", e):
-        return None, ("adapter_gap", "lost 语义疑采集通道，非故障码族")
+    # v2 删除旧"lost 疑采集通道"兜底——闭卷考试判定 lost=掉件语义（RULES_EXPR 已建族）
     # 其余：GPU/内存/硬盘/网卡族存在，机械够不着
     family_exists = {
         "GPU故障": True, "内存故障": True, "硬盘故障": True,
