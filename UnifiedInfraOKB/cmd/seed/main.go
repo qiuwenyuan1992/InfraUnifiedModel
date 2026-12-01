@@ -60,12 +60,19 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("seed: %w", err)
 	}
+	// 字典 264 码全量入库（2026-11-23 落地，入库流程说明 §十→§二）：
+	// 经 svc.Ingest 正式通道（kind=alert_strategy），非 seeder 手编；
+	// 与演示种子同码幂等合并，等级按仲裁链（声明只补空位）。
+	drep, err := seeder.SeedDicts(store, envOr("OKB_KG_DIR", "docs/kg"))
+	if err != nil {
+		return fmt.Errorf("seed dicts: %w", err)
+	}
 	srep, err := seeder.RebuildScenarios(svc)
 	if err != nil {
 		return fmt.Errorf("rebuild scenarios: %w", err)
 	}
-	fmt.Printf("seed done (driver=%s): sources=%d new_anomalies=%d new_rules=%d new_mappings=%d scenarios=%d assigned=%d\n",
-		driver, rep.Sources, rep.Anomalies, rep.Rules, rep.Mappings, srep.Scenarios, srep.Assigned)
+	fmt.Printf("seed done (driver=%s): sources=%d new_anomalies=%d new_rules=%d new_mappings=%d scenarios=%d assigned=%d | dicts: sources=%d new_anomalies=%d\n",
+		driver, rep.Sources, rep.Anomalies, rep.Rules, rep.Mappings, srep.Scenarios, srep.Assigned, drep.Sources, drep.Anomalies)
 	return nil
 }
 
