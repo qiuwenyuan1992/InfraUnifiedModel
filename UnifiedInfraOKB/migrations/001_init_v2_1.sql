@@ -112,6 +112,8 @@ CREATE TABLE IF NOT EXISTS `alert_mappings` (
   `channel`            VARCHAR(32)  DEFAULT NULL COMMENT 'v2.1 agent_syslog/bmc_syslog/snmptrap/metric/dci_point/ufm/enms',
   `sig_key`            VARCHAR(512) DEFAULT NULL COMMENT 'v2.1 通道定形键值',
   `upgrade_ref`        VARCHAR(64)  DEFAULT NULL COMMENT 'v2.1 升级链关联策略 id',
+  `adapter_version`    VARCHAR(64)  DEFAULT NULL COMMENT '3b 产出该映射的 adapter 版本（换版可追溯）',
+  `strategy_ref`       VARCHAR(64)  DEFAULT NULL COMMENT '3b 源策略行 ID 回指（raw 池 id，非策略名）',
   `anomaly_id`         VARCHAR(36)  NOT NULL,
   `confidence`         DOUBLE       NOT NULL DEFAULT 0,
   `evidence_level`     VARCHAR(20)  NOT NULL,
@@ -124,6 +126,25 @@ CREATE TABLE IF NOT EXISTS `alert_mappings` (
   KEY `idx_map_structured` (`domain`, `channel`, `sig_key`(191)),
   KEY `idx_map_anomaly` (`anomaly_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='告警入口（v2.1 结构化 signature）';
+
+-- 3b（2026-11-23）unmapped 隔离队列：adapter 三桶落队待人工裁决（补字典/补 adapter）；
+-- excluded 不入队（字典 :178 已裁决排除）。
+CREATE TABLE IF NOT EXISTS `unmapped_signatures` (
+  `id`              VARCHAR(36)  NOT NULL PRIMARY KEY,
+  `domain`          VARCHAR(32)  NOT NULL,
+  `strategy_ref`    VARCHAR(64)  NOT NULL,
+  `signature`       VARCHAR(512) DEFAULT NULL,
+  `bucket`          VARCHAR(16)  NOT NULL COMMENT 'parse_fail / adapter_gap / dict_gap',
+  `reason`          VARCHAR(512) DEFAULT NULL,
+  `adapter_version` VARCHAR(64)  DEFAULT NULL,
+  `status`          VARCHAR(16)  NOT NULL DEFAULT 'pending' COMMENT 'pending / resolved',
+  `anomaly_id`      VARCHAR(36)  DEFAULT NULL COMMENT '人工裁决映射后回填',
+  `created_at`      DATETIME     NOT NULL,
+  `updated_at`      DATETIME     NOT NULL,
+  UNIQUE KEY `idx_unmapped_ref` (`domain`, `strategy_ref`),
+  KEY `idx_unmapped_bucket` (`bucket`),
+  KEY `idx_unmapped_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='3b unmapped 隔离队列（人工裁决入口）';
 
 -- ---------- 证据与修订层 ----------
 

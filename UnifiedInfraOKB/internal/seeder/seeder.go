@@ -23,6 +23,8 @@ type Report struct {
 	Mappings  int `json:"mappings"`
 	// Discriminators 本次回填的判别要点条数（数据源：观测族 YAML 块；只补空位幂等）
 	Discriminators int `json:"discriminators"`
+	// Unmapped 本次新入隔离队列的条数（3b：adapter 三桶，excluded 不入队）
+	Unmapped int `json:"unmapped"`
 }
 
 // Seed 灌入全部种子；返回新建统计（重复内容跳过）。

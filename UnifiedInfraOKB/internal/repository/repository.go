@@ -32,6 +32,7 @@ func New(db *gorm.DB, migrate bool) (*Store, error) {
 		if err := db.AutoMigrate(
 			&model.Source{}, &model.SourceVersion{}, &model.ParsedVersion{}, &model.Fragment{},
 			&model.AnomalyType{}, &model.AnomalyAlias{}, &model.CausalRule{}, &model.AlertMapping{},
+			&model.UnmappedSignature{},
 			&model.Evidence{}, &model.Revision{}, &model.Feedback{},
 			&model.Scenario{}, &model.ScenarioNode{},
 		); err != nil {
@@ -469,6 +470,43 @@ func (s *Store) GetOrCreateAlertMapping(m *model.AlertMapping) (bool, error) {
 func (s *Store) UpdateAlertMapping(m *model.AlertMapping) error {
 	m.UpdatedAt = now()
 	return s.DB.Save(m).Error
+}
+
+// GetOrCreateUnmapped 3b 隔离队列幂等入队（domain+strategy_ref 唯一）。
+func (s *Store) GetOrCreateUnmapped(u *model.UnmappedSignature) (bool, error) {
+	var exist model.UnmappedSignature
+	err := s.DB.Where("domain = ? AND strategy_ref = ?", u.Domain, u.StrategyRef).First(&exist).Error
+	if err == nil {
+		*u = exist
+		return false, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return false, err
+	}
+	u.ID = NewID()
+	ts := now()
+	u.CreatedAt, u.UpdatedAt = ts, ts
+	if u.Status == "" {
+		u.Status = "pending"
+	}
+	if err := s.DB.Create(u).Error; err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// MappingCount 映射总数（测试对账）。
+func (s *Store) MappingCount() (int64, error) {
+	var n int64
+	err := s.DB.Model(&model.AlertMapping{}).Count(&n).Error
+	return n, err
+}
+
+// UnmappedCount 隔离队列总数（测试对账）。
+func (s *Store) UnmappedCount() (int64, error) {
+	var n int64
+	err := s.DB.Model(&model.UnmappedSignature{}).Count(&n).Error
+	return n, err
 }
 
 // ListMappingsByAlert lookup 入口（旧式单串/拼接键）：signature → 候选异常映射。

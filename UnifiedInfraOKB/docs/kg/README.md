@@ -51,7 +51,7 @@ docs/kg/
 | raw 策略池 | 机器可读原始观测，**不可变原件** | alert_strategy source 的 fragments（证据锚）；alert_mappings 真值源 |
 | 故障字典 | 人工定稿词汇表（raw 的加工品） | anomaly_types 全量（draft）+ 双等级 + discriminator（成族码） |
 | 因果边清单 | 关系种子（demo 用，等工单实证替换） | causal_rules（现状维持） |
-| alert_mappings.json | adapter 产物（视图，可整表重灌） | 独立切片落库（挂 anomaly_id + adapter_version；不发明码，unmapped 进隔离队列） |
+| alert_mappings.json | adapter 产物（视图，可整表重灌） | **已落地（2026-11-23 3b）**：543 映射挂 anomaly_id + adapter_version 落库；unmapped 三桶 41 条进隔离队列 `unmapped_signatures`（excluded 不入队——字典 :178 已裁决）；私码硬约束整体报错 |
 | 工单/告警事件（未来） | 实证源 | 印证计数→curated 升级 + severity 仲裁 |
 
 ## 纪律

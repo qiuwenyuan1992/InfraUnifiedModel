@@ -67,12 +67,18 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("seed dicts: %w", err)
 	}
+	// 3b（2026-11-23）：三域 adapter 产物 alert_mappings.json 落库（Git 事实源→库投影）。
+	// 硬约束：私码整体报错不部分入库；unmapped 三桶进隔离队列（excluded 不入队）。
+	arep, err := seeder.SeedAlertMappings(store, envOr("OKB_KG_DIR", "docs/kg"))
+	if err != nil {
+		return fmt.Errorf("seed alert mappings: %w", err)
+	}
 	srep, err := seeder.RebuildScenarios(svc)
 	if err != nil {
 		return fmt.Errorf("rebuild scenarios: %w", err)
 	}
-	fmt.Printf("seed done (driver=%s): sources=%d new_anomalies=%d new_rules=%d new_mappings=%d scenarios=%d assigned=%d | dicts: sources=%d new_anomalies=%d discriminators=%d\n",
-		driver, rep.Sources, rep.Anomalies, rep.Rules, rep.Mappings, srep.Scenarios, srep.Assigned, drep.Sources, drep.Anomalies, drep.Discriminators)
+	fmt.Printf("seed done (driver=%s): sources=%d new_anomalies=%d new_rules=%d new_mappings=%d scenarios=%d assigned=%d | dicts: sources=%d new_anomalies=%d discriminators=%d | adapters: mappings=%d unmapped=%d\n",
+		driver, rep.Sources, rep.Anomalies, rep.Rules, rep.Mappings, srep.Scenarios, srep.Assigned, drep.Sources, drep.Anomalies, drep.Discriminators, arep.Mappings, arep.Unmapped)
 	return nil
 }
 
