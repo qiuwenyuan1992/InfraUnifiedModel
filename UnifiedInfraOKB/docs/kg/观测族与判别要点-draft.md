@@ -214,4 +214,14 @@ discriminators:
   - {code: gpu.xid.95, against: gpu.xid.48, text: "ECC 反复不收敛（持续性）；与 48 的分界在是否反复出现"}
   - {code: npu.ecc.hbm.dbe, against: npu.ecc.hbm.sbe_agg, text: "多比特不可纠正单事件；对标 gpu.xid.48"}
   - {code: npu.ecc.hbm.sbe_agg, against: npu.ecc.hbm.dbe, text: "单比特累积超阈（趋势信号）；对标 server.memory.ce"}
+  # 族内判别要点（2026-11-23 补全：正文有分界依据的族内对，不硬凑）
+  - {code: net.line.probe.fail, against: net.ping.inband.fail, text: "专线连通性失败——对象是线路（金融专线），非设备；设备探活失败不归本码"}
+  - {code: net.ping.inband.fail, against: net.line.probe.fail, text: "设备业务通道探活失败——对象是设备；专线线路中断不归本码"}
+  - {code: power.grid.mains.abnormal, against: power.grid.mains.breaker_open, text: "市电电压越限（质量问题，电还在）——开关未分断"}
+  - {code: power.grid.mains.breaker_open, against: power.grid.mains.abnormal, text: "市电进线开关分闸（物理断流）——电已断，非电压越限"}
+  - {code: power.rack.busbar.input_lost, against: power.grid.mains.abnormal, text: "列头柜级输入中断——靠近负载的下游断点；市电质量正常时仍可发生"}
+  - {code: net.port.drop, against: net.port.queue_drop, text: "端口总丢包（出/入方向）——含队列外丢弃（如尾部丢弃汇总态）"}
+  - {code: net.port.queue_drop, against: net.port.drop, text: "队列溢出丢弃——拥塞丢弃子集，总丢包的构成项之一"}
+  - {code: net.port.queue_drop, against: net.port.qos_drop, text: "队列溢出丢弃（被动，拥塞所致）——非策略性丢弃"}
+  - {code: net.port.qos_drop, against: net.port.queue_drop, text: "QoS 策略限速丢弃（主动，策略所致）——拥塞无关；与 queue_drop 合并与否 [?] 待评审"}
 ```

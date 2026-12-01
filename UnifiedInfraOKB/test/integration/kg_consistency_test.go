@@ -94,7 +94,7 @@ func TestDictCodeCountBaseline(t *testing.T) {
 		kgs = "../../docs/kg"
 	}
 	rowRe := regexp.MustCompile("(?m)^\\|\\s*`([a-z_0-9.]+)`")
-	want := map[string]int{"故障字典-动环.md": 52, "故障字典-网络.md": 66, "故障字典-服务器.md": 146}
+	want := map[string]int{"故障字典-动环.md": 52, "故障字典-网络.md": 66, "故障字典-服务器.md": 148}
 	total := 0
 	for f, w := range want {
 		b, err := os.ReadFile(kgs + "/" + f)
@@ -110,7 +110,7 @@ func TestDictCodeCountBaseline(t *testing.T) {
 		}
 		total += len(codes)
 	}
-	if total != 264 {
-		t.Errorf("三域唯一码合计 %d，基线 264（动环 52 / 网络 66 / 服务器 146）", total)
+	if total != 266 {
+		t.Errorf("三域唯一码合计 %d，基线 266（动环 52 / 网络 66 / 服务器 148）", total)
 	}
 }

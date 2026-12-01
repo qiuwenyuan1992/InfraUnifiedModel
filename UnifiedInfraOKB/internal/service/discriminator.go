@@ -36,10 +36,22 @@ func (s *Service) ApplyDiscriminators(kgDir string) (int, error) {
 		section = section[:end]
 	}
 
-	applied := 0
-	var unresolved []string
+	// 聚合同码多邻条目（一码可有多个判别对——如 queue_drop 区别于 drop 与 qos_drop——全部合并落库）
+	type discEntry struct{ against, text string }
+	byCode := map[string][]discEntry{}
+	var order []string
 	for _, m := range discEntryRe.FindAllStringSubmatch(section, -1) {
 		code, against, disc := m[1], m[2], m[3]
+		if _, seen := byCode[code]; !seen {
+			order = append(order, code)
+		}
+		byCode[code] = append(byCode[code], discEntry{against, disc})
+	}
+
+	applied := 0
+	var unresolved []string
+	for _, code := range order {
+		entries := byCode[code]
 		a, err := s.store.GetAnomalyByCode(code)
 		if err != nil {
 			unresolved = append(unresolved, code)
@@ -48,7 +60,11 @@ func (s *Service) ApplyDiscriminators(kgDir string) (int, error) {
 		if a.Discriminator != "" {
 			continue // 只补空位：已落值不改（仲裁纪律）
 		}
-		a.Discriminator = fmt.Sprintf("%s——区别于 %s", disc, against)
+		parts := make([]string, len(entries))
+		for i, e := range entries {
+			parts[i] = fmt.Sprintf("%s——区别于 %s", e.text, e.against)
+		}
+		a.Discriminator = strings.Join(parts, "；")
 		if err := s.store.UpdateAnomaly(a); err != nil {
 			return applied, fmt.Errorf("update discriminator %s: %w", code, err)
 		}

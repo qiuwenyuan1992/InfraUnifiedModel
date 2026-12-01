@@ -55,8 +55,8 @@ func candidates(t *testing.T, dictPath, domain string) map[string]AnomalyCandida
 
 func TestDictExtractServer(t *testing.T) {
 	m := candidates(t, "../../docs/kg/故障字典-服务器.md", "server")
-	if len(m) != 146 {
-		t.Errorf("服务器字典应提取 146 码，得 %d", len(m))
+	if len(m) != 148 {
+		t.Errorf("服务器字典应提取 148 码（2026-11-23 闭卷考试补 2：nvswitch.fatal/mlu.link.down），得 %d", len(m))
 	}
 	// 41 码（NPU 27 + mtgpu 14）线上等级无源留空（no_source_field）；
 	// 字典等级 2026-11-23 LLM draft 已补（用户拍板"直接落字典"，[~] 人审待定）

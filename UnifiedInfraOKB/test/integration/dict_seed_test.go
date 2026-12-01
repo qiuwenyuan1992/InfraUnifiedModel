@@ -39,8 +39,8 @@ func TestSeedDictsIngestsAll264(t *testing.T) {
 	if rep.Sources != 3 {
 		t.Errorf("应登记 3 个字典 source，得 %d", rep.Sources)
 	}
-	if rep.Anomalies != 264 {
-		t.Errorf("应新入 264 码（52+66+146），得 %d", rep.Anomalies)
+	if rep.Anomalies != 266 {
+		t.Errorf("应新入 266 码（52+66+148，2026-11-23 闭卷考试补 2），得 %d", rep.Anomalies)
 	}
 	// 幂等：重跑同内容不虚增
 	rep2, err := seeder.SeedDicts(store, "../../docs/kg")
