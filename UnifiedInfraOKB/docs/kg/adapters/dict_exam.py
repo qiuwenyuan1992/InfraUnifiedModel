@@ -21,7 +21,7 @@ KG = os.path.dirname(HERE)
 DICT_MD = os.path.join(KG, "故障字典-服务器.md")
 OG_MD = os.path.join(KG, "观测族与判别要点-draft.md")
 MAP_JSON = os.path.join(KG, "raw/server/alert_mappings.json")
-OUT = os.path.join(KG, "raw/server/exam_adapter_gap.json")
+OUT = os.environ.get("OKB_EXAM_OUT", "/tmp/exam_adapter_gap.json")  # 模型输出不进 Git（AGENTS.md）；消化后以人工分析报告入库
 
 LLM_URL = os.environ.get("OKB_LLM_BASE_URL", "http://llm-gw.jd.local/v1") + "/chat/completions"
 LLM_KEY = os.environ.get("OKB_LLM_API_KEY") or os.environ.get("OKB_LLM_KEY", "")

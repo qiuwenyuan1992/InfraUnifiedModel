@@ -118,3 +118,100 @@
 
 ### 12. `npu.ecc.hbm.dbe` ↔ `npu.ecc.hbm.sbe_agg`
 - dbe：多比特不可纠正单事件；sbe_agg：单比特累积超阈（趋势信号）——对标 gpu.xid.48 与 server.memory.ce 的关系
+
+## 机器可读块（seeder/adapter 只读本块；正文为人类解释）
+
+> 纪律：改成员/判别要点必须同步本块与正文，单改一处视为未改。
+> 用途：`anomaly_types.discriminator` 落库的数据源（跨族邻接对）；adapter 候选收窄与值域分派的依据（观测族）。
+
+```yaml
+# 观测族（本体事实：同观测面的不同变体；split_axis: value|prefix|region_copy|variant_sum）
+observation_groups:
+  - group_code: og:dcgm-xid
+    domain: server
+    shared_source: GPU XID 上报通道（DCGM_FI_DEV_XID_ERRORS，NVIDIA 值域）
+    split_axis: value
+    split_note: XID 十进制值 → gpu.xid.<值>；119 含别名 120；154 按 recovery_action 变体分级住条件边
+    members: [gpu.xid.13, gpu.xid.31, gpu.xid.43, gpu.xid.45, gpu.xid.48, gpu.xid.79, gpu.xid.95, gpu.xid.119, gpu.xid.149, gpu.xid.154]
+  - group_code: og:mtgpu-xid
+    domain: server
+    shared_source: 摩尔线程 GPU XID 上报通道（复用 DCGM 字段，错误值域与 NVIDIA 不同，不混编）
+    split_axis: value
+    split_note: 码名即十进制复合值；真值验证待摩尔线程官方错误码文档（勿按 NVIDIA 码表改名）
+    members: [mtgpu.xid.16777220, mtgpu.xid.16777222, mtgpu.xid.16777223, mtgpu.xid.16777224, mtgpu.xid.33554439, mtgpu.xid.83886081, mtgpu.xid.83886082, mtgpu.xid.83886083, mtgpu.xid.83886084, mtgpu.xid.100663297, mtgpu.xid.117440513, mtgpu.xid.117440515, mtgpu.xid.167772161]
+  - group_code: og:npu-ecc
+    domain: server
+    shared_source: 昇腾 MLU ECC 指标族
+    split_axis: prefix
+    split_note: 按出错模块拆分（HBM/AICore/HBMC/SDMA/RoCE/NIC/PCIe/TS/SRAM/VPC/DSA）× 比特形态（dbe/sbe_agg）
+    members: [npu.ecc.hbm.dbe, npu.ecc.hbm.sbe_agg, npu.ecc.aicore.dbe, npu.ecc.hbmc.dbe, npu.ecc.sdma.dbe, npu.ecc.roce.dbe, npu.ecc.nic.dbe, npu.ecc.pcie.dbe, npu.ecc.ts.dbe, npu.ecc.sram.l2t, npu.ecc.vpc.dbe, npu.ecc.dsa.dbe]
+  - group_code: og:smart
+    domain: server
+    shared_source: 硬盘 SMART 属性遥测
+    split_axis: value
+    split_note: SMART 属性编号 → 对应码（5=预测失败、184=端到端纠错）
+    members: [storage.disk.predictive_failure, storage.disk.media_error]
+  - group_code: og:mem-ras
+    domain: server
+    shared_source: 内存 RAS 指标（mem_ce/mem_ue）
+    split_axis: prefix
+    split_note: 按比特可纠正性拆分：ce=可纠正累积（趋势）/ ue=不可纠正（立即故障）
+    members: [server.memory.ce, server.memory.ue]
+  - group_code: og:port-state
+    domain: network
+    shared_source: 端口状态类策略（语义在策略名；机房/区域前缀是实例维度）
+    split_axis: prefix
+    split_note: down=持续中断 / flapping=窗口内反复 / crc_error=通但错包 / drop=通但丢包；queue_drop、qos_drop 为丢包近族细分（合并与否 [?] 待评审）
+    members: [net.port.down, net.port.flapping, net.port.crc_error, net.port.drop, net.port.queue_drop, net.port.qos_drop]
+  - group_code: og:device-liveness
+    domain: network
+    shared_source: 探活策略族（ping/NQA 探测）
+    split_axis: prefix
+    split_note: inband=业务通道 / outband=管理通道 / line.probe=专线连通性（对象是线路非设备）；带内+带外组合分辨"设备挂 vs 通道断"，本层不合并；snmp/nqa 自监控故障不进本族（node_kind=monitoring 语义，不进因果主图）
+    members: [net.ping.inband.fail, net.ping.outband.fail, net.line.probe.fail]
+  - group_code: og:pdu-lost
+    domain: dci
+    shared_source: PDU 掉电类策略（N 条 PDU 加和为变体，条数进实例属性）
+    split_axis: value
+    split_note: single=单路掉电（冗余丢失）/ dual=双路掉电（整柜断电）
+    members: [power.rack.pdu.output_lost_single, power.rack.pdu.output_lost_dual]
+  - group_code: og:cab-current
+    domain: dci
+    shared_source: 机柜电流峰值类策略（机房/条数/相序为实例维度）
+    split_axis: prefix
+    split_note: over_tech=供电安全上限（跳闸风险）/ over_business=容量规划上限（分配过载）
+    members: [power.rack.cabinet.over_tech, power.rack.cabinet.over_business]
+  - group_code: og:mains-power
+    domain: dci
+    shared_source: 市电输入连续性类策略
+    split_axis: prefix
+    split_note: abnormal=市电质量（电压越限，电还在）/ breaker_open=开关分断（物理断流）/ busbar.input_lost=列头柜级中断 / busbar.voltage_abnormal=列头柜电压异常
+    members: [power.grid.mains.abnormal, power.grid.mains.breaker_open, power.rack.busbar.input_lost, power.rack.busbar.voltage_abnormal]
+
+# 跨族邻接判别对（落 anomaly_types.discriminator 的数据源；互指纪律：A 提 B 则 B 必提 A）
+discriminators:
+  - {code: gpu.perf.degrade, against: gpu.xid.43, text: "未达预期性能（真降级，需外部干预排查）；区别于 xid.43：非设计内行为"}
+  - {code: gpu.xid.43, against: gpu.perf.degrade, text: "温度/功耗触发的主动降频保护（设计内、可自恢复，收录排除用——正常保护动作不是故障）"}
+  - {code: power.ups.input_lost, against: power.battery.discharge, text: "UPS 输入侧市电中断（事件源点；触发条件=全部输入相中断 AND 未切旁路/ECO AND 无自检放电）"}
+  - {code: power.battery.discharge, against: power.ups.input_lost, text: "电池放电是市电中断的下游信号（放电≠必然市电断：电池自检也放电）"}
+  - {code: power.rack.pdu.output_lost_single, against: power.rack.pdu.output_lost_dual, text: "单路掉电：负载仍在、冗余丢失；判别在电路数（dual=整柜断电）"}
+  - {code: power.rack.pdu.output_lost_dual, against: power.rack.pdu.output_lost_single, text: "双路掉电=整柜断电；判别在电路数（single=冗余丢失但负载仍在）"}
+  - {code: power.rack.cabinet.over_tech, against: power.rack.cabinet.over_business, text: "超技术峰=供电安全上限（跳闸风险）"}
+  - {code: power.rack.cabinet.over_business, against: power.rack.cabinet.over_tech, text: "超业务峰=容量规划上限（分配过载）"}
+  - {code: server.psu.input_lost, against: server.psu.redundancy_lost, text: "电源输入全断（服务器断电风险）"}
+  - {code: server.psu.redundancy_lost, against: server.psu.input_lost, text: "冗余丢失但仍在供电（单路故障）"}
+  - {code: net.ping.inband.fail, against: net.ping.outband.fail, text: "业务通道探活失败；与带外组合可分辨设备挂 vs 通道断"}
+  - {code: net.ping.outband.fail, against: net.ping.inband.fail, text: "管理通道探活失败；与带内组合可分辨设备挂 vs 通道断"}
+  - {code: net.port.down, against: net.port.flapping, text: "持续物理链路中断（对端失联）；分界在持续 vs 反复"}
+  - {code: net.port.flapping, against: net.port.down, text: "窗口内反复 up/down（非持续、多因汇总态）；分界在反复 vs 持续"}
+  - {code: net.port.crc_error, against: net.port.drop, text: "链路通但错包（CRC 计数超阈，链路质量问题非中断）"}
+  - {code: net.port.drop, against: net.port.crc_error, text: "链路通但丢包（出/入方向队列）"}
+  - {code: storage.disk.predictive_failure, against: storage.disk.media_error, text: "SMART 5 预测失败（趋势信号，盘未坏）"}
+  - {code: storage.disk.media_error, against: storage.disk.predictive_failure, text: "SMART 184 端到端纠错（介质已在错）"}
+  - {code: server.memory.ce, against: server.memory.ue, text: "可纠正累积（趋势信号）；分界在比特可纠正性"}
+  - {code: server.memory.ue, against: server.memory.ce, text: "不可纠正（立即故障）；分界在比特可纠正性"}
+  - {code: gpu.xid.48, against: gpu.xid.95, text: "DBE 不可纠正单次；持续性差异"}
+  - {code: gpu.xid.95, against: gpu.xid.48, text: "ECC 反复不收敛（持续性）；与 48 的分界在是否反复出现"}
+  - {code: npu.ecc.hbm.dbe, against: npu.ecc.hbm.sbe_agg, text: "多比特不可纠正单事件；对标 gpu.xid.48"}
+  - {code: npu.ecc.hbm.sbe_agg, against: npu.ecc.hbm.dbe, text: "单比特累积超阈（趋势信号）；对标 server.memory.ce"}
+```

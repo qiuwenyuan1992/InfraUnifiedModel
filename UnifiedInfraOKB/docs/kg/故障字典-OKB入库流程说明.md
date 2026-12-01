@@ -62,6 +62,7 @@ NetworkLevel: A1→P0  A3→P1  A5→P2  A7→P3  A9→P4
 | 名称 | `anomaly_types.name` | 中文名 |
 | 线上等级（A/L/S 档） | `anomaly_types.severity_online` | **声明值**（换算后） |
 | 严重度 P1-P3 | `anomaly_types.severity_dict` | 服务器族直抄；动环/网络按换算推 |
+| 判别要点（成族码） | `anomaly_types.discriminator`（**2026-11-23 拍板新增，唯一新列**） | 数据源：《观测族与判别要点》机器可读 YAML 块的 `discriminators`（跨族邻接对，互指纪律）；独立码留空；observation_group 不建表不加列（族结构由该文件承载） |
 | 处置建议 | `fragments.summary` | 不进 anomaly_types |
 | 因果关系 | **不落库** | 字典只定义类型不定义传播；边必须有实证源 |
 
@@ -92,7 +93,7 @@ NetworkLevel: A1→P0  A3→P1  A5→P2  A7→P3  A9→P4
 
 | 表 | 关键字段 | 说明 |
 |---|---|---|
-| `anomaly_types` | stable_code（唯一）、name、category、domain（server/network/dci）、severity_online（P0-P4）、severity_dict（P1-P3）、node_kind（atomic/aggregate/placeholder/event）、clock_hint、status（draft/curated） | 故障类型节点，字典入库落点 |
+| `anomaly_types` | stable_code（唯一）、name、category、domain（server/network/dci）、severity_online（P0-P4）、severity_dict（P1-P3）、discriminator（成族码判别要点，2026-11-23 新增）、node_kind（atomic/aggregate/placeholder/event）、clock_hint、status（draft/curated） | 故障类型节点，字典入库落点 |
 | `causal_rules` | source/target_anomaly_id、edge_kind（**causal / same_event / same_family**）、edge_type（trigger/indicate/mitigate/prevent）、conditions（JSON 条件子句）、time_constraints、evidence_level、confidence、case_support_count | 因果边；仅 causal 参与遍历 |
 | `anomaly_aliases` | anomaly_id、alias、vendor、confirmed | 厂商别名，人工确认才生效 |
 | `alert_mappings` | anomaly_id、signature 四域（domain/channel/sig_key） | 告警入口映射 |
