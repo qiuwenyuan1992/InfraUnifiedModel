@@ -212,6 +212,16 @@ func (h *Handler) handleLookup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, res)
 }
 
+func queryFacts(r *http.Request) (map[string]interface{}, error) {
+	var facts map[string]interface{}
+	if raw := r.URL.Query().Get("facts"); raw != "" {
+		if err := json.Unmarshal([]byte(raw), &facts); err != nil || facts == nil {
+			return nil, errors.New("facts must be a JSON object")
+		}
+	}
+	return facts, nil
+}
+
 // handleTrace GET /api/v1/trace?anomaly_code=<code>&max_hops=3&top_k=5&facts=<json>
 func (h *Handler) handleTrace(w http.ResponseWriter, r *http.Request) {
 	code := r.URL.Query().Get("anomaly_code")
@@ -221,12 +231,10 @@ func (h *Handler) handleTrace(w http.ResponseWriter, r *http.Request) {
 	}
 	maxHops, _ := strconv.Atoi(r.URL.Query().Get("max_hops"))
 	topK, _ := strconv.Atoi(r.URL.Query().Get("top_k"))
-	facts := map[string]interface{}{}
-	if raw := r.URL.Query().Get("facts"); raw != "" {
-		if err := json.Unmarshal([]byte(raw), &facts); err != nil {
-			writeErr(w, http.StatusBadRequest, "facts must be a JSON object")
-			return
-		}
+	facts, err := queryFacts(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
 	}
 	includeDraft := r.URL.Query().Get("include_draft") == "true"
 	res, err := h.svc.Trace(code, maxHops, topK, facts, includeDraft)
@@ -294,7 +302,12 @@ func (h *Handler) handleIndications(w http.ResponseWriter, r *http.Request) {
 		direction = "incoming" // 诊断反查是主消费场景，作缺省
 	}
 	includeDraft := r.URL.Query().Get("include_draft") == "true"
-	rows, err := h.svc.Indications(code, direction, includeDraft)
+	facts, err := queryFacts(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	rows, err := h.svc.Indications(code, direction, includeDraft, facts)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			writeErr(w, http.StatusNotFound, "anomaly not found")

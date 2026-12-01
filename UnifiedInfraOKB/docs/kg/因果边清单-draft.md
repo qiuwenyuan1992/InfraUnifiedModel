@@ -13,7 +13,6 @@
 | `server.nic.link_down` ↔ `net.port.down` | 同链路（对端匹配） | infer | 全景对齐 #1 |
 | `server.psu.input_lost` ↔ `power.rack.pdu.output_lost_dual` | 同机柜 | infer（物理供配电决定） | 全景 #6 |
 | `server.psu.redundancy_lost` ↔ `power.rack.pdu.output_lost_single` | 同机柜 | infer | 全景 #9 |
-| `net.device.psu.fault` ↔ `power.rack.pdu.output_lost_dual` | 同机柜（TOR） | infer | 全景 #10 |
 | `server.nic.ib.fabric` ↔ `net.ib.link.down` | 同 UFM 集群（cluster_id） | runtime | 全景 #5 + IB 样本 |
 
 ## 二、same_family 边（机理同族对比，trace 不遍历）
@@ -68,11 +67,24 @@
 | source → target | conditions | time | evidence | 出处 |
 |---|---|---|---|---|
 | `net.device.psu.fault` → `net.port.down` | 本机下联口批量 | seconds | infer | 网络字典硬件族 |
-| `net.protocol.bfd.down` → `net.protocol.bgp.peer_down` | BFD 快速检测先行 | seconds | infer | 协议族语义（BFD=第一现场） |
+| `net.protocol.bfd.down` → `net.protocol.bgp.peer_down` | 对应该邻居的 BFD 会话，且 `bgp_peer_bfd=enabled`；明确未启用则排除，配置未知则待核验 | seconds | infer | BGP 邻居中断场景 |
 | `net.port.flapping` → `net.port.down` | 劣化累积终态 | minutes | infer | 端口族语义 |
 | `net.port.down` → `net.traffic.sudden_drop` | 承载业务流量 | seconds | infer | 性能族 |
 | `net.port.down` → `net.traffic.zero` | 单上联/全部承载口断 | seconds | infer | 性能族 |
 | `net.device.psu.fault`（MGT 角色） → `server.sys.bmc.unreachable`（预留） | device_role=MGT 批量 | seconds | infer | 场景 J 管理面 |
+
+### 网络设备 Ping 失败：从症状反查候选（indicate，不进入传播链）
+
+下表是结构推断草稿，不是运行实证。每项分别指向 `net.ping.inband.fail`、`net.ping.outband.fail`；须对齐目标设备和时间窗，并核对失败的那条探测通道。缺一路结果不妨碍排查另一路。
+
+| 候选原因 | 需要核实的事实 |
+|---|---|
+| `net.port.down` | 中断的端口在实际探测路径上，且没有可用替代路径。 |
+| `net.protocol.route.fault` | 异常路由影响该探测往返路径的前缀及 VRF，且无替代路由。 |
+| `net.device.engine.switchover` | 目标设备确有主控切换，且切换影响该通道响应；仅同期发生不足以判因。 |
+| `power.rack.pdu.output_lost_dual` | 该 PDU 覆盖目标全部实际供电输入，无冗余供电；解释带外失败时还须确认同一受电域。 |
+
+探针自身异常和 ICMP 过滤／限速仍是排查项，不冒充已建故障码。前者对照同探针多目标及独立探针结果；后者核对同期其他协议以及适用策略的命中计数。
 
 ## 七、causal 边——服务器域内（字典已标注因果对）
 

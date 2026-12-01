@@ -646,11 +646,18 @@ func (s *Store) ListReviewFlagged(limit int) ([]model.CausalRule, error) {
 
 // ---------- 场景 ----------
 
-// GetOrCreateScenario 按 code 幂等建场景。
-func (s *Store) GetOrCreateScenario(sc *model.Scenario) (bool, error) {
+// UpsertScenario 保留场景 ID 和成员；只有元数据变化才更新。
+func (s *Store) UpsertScenario(sc *model.Scenario) (bool, error) {
 	var exist model.Scenario
 	err := s.DB.Where("code = ?", sc.Code).First(&exist).Error
 	if err == nil {
+		if sc.Name != exist.Name || sc.Domain != exist.Domain || sc.Description != exist.Description {
+			exist.Name, exist.Domain, exist.Description = sc.Name, sc.Domain, sc.Description
+			exist.UpdatedAt = now()
+			if err := s.DB.Model(&exist).Select("Name", "Domain", "Description", "UpdatedAt").Updates(&exist).Error; err != nil {
+				return false, err
+			}
+		}
 		*sc = exist
 		return false, nil
 	}

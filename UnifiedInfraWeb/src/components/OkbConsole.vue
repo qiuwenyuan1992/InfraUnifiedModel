@@ -47,7 +47,7 @@
                 <span><b>{{ card.alert_count }}</b> 告警入口</span>
                 <span v-if="card.mitigation_count > 0"><b>{{ card.mitigation_count }}</b> 处置</span>
               </div>
-              <div class="okb-card-health">
+              <div v-if="card.edge_count > 0" class="okb-card-health">
                 <el-progress :percentage="edgeHealth(card)" :stroke-width="6"
                   :color="edgeHealth(card) === 100 ? '#38a078' : '#d79b35'" />
                 <span class="muted">{{ card.curated_edges }}/{{ card.edge_count }} 边已核</span>
@@ -203,14 +203,14 @@
             <div class="okb-explain-answer">{{ explainAnswer }}<span v-if="explainLoading" class="okb-explain-cursor" /></div>
           </div>
           <el-alert v-if="explainError" :title="explainError" type="warning" :closable="false" style="margin:8px 0" />
-          <!-- v2.1 场景关系图：场景内全部断言按"条件全通过"绘制的完整传播图（draft+curated 全收） -->
-          <div class="okb-section-name" style="margin:12px 0 6px">
-            节点关系图（{{ scenarioDetail.edges.length }} 条边 · 条件视为全通过的完整传播图）
-          </div>
-          <div ref="scenarioGraphEl" class="okb-scenario-graph" />
-          <div class="muted okb-scenario-graph-legend">
-            实线箭头 = 因果传播 · 紫虚线双向 = 同事件（两侧观测）· 橙点线 = 同族对比 · 节点大小 = 线上等级 · 半透明 = 草稿
-          </div>
+          <template v-if="scenarioDetail.edges.length">
+            <div class="okb-section-name" style="margin:12px 0 6px">节点关系图（{{ scenarioDetail.edges.length }} 条关系）</div>
+            <div ref="scenarioGraphEl" class="okb-scenario-graph" />
+            <div class="muted okb-scenario-graph-legend">
+              展示已收录的规则，不代表本次故障满足条件。症状表现指候选可能出现的现象，并非因果传播 · 紫虚线 = 同事件 · 橙点线 = 同族对比 · 半透明 = 草稿
+            </div>
+          </template>
+          <p v-else class="muted">场景内没有已建关系。可查看下方节点；同属一个场景不表示彼此存在因果。</p>
           <div class="okb-section-name" style="margin:12px 0 6px">异常节点（{{ scenarioDetail.nodes.length }}）</div>
           <el-table :data="scenarioDetail.nodes" size="small" class="task-table" row-key="id">
             <el-table-column prop="stable_code" label="异常编码" min-width="220" show-overflow-tooltip />
@@ -225,10 +225,27 @@
               </template>
             </el-table-column>
           </el-table>
-          <div class="okb-section-name" style="margin:14px 0 6px">场景内因果边（{{ scenarioDetail.edges.length }}）</div>
-          <el-table :data="scenarioDetail.edges" size="small" class="task-table" row-key="id">
-            <el-table-column label="因果（源 → 目标）" min-width="260">
-              <template #default="{ row }"><span class="mono">{{ row.source_code }}</span><el-icon class="okb-arrow"><ArrowRight /></el-icon><span class="mono">{{ row.target_code }}</span></template>
+          <div v-if="scenarioDetail.edges.length" class="okb-section-name" style="margin:14px 0 6px">场景内关系（{{ scenarioDetail.edges.length }}）</div>
+          <el-table v-if="scenarioDetail.edges.length" :data="scenarioDetail.edges" size="small" class="task-table" row-key="id">
+            <el-table-column label="关系与待验证条件" min-width="310">
+              <template #default="{ row }">
+                <div>
+                  {{ scenarioNodeNames.get(row.source_code) || row.source_code }}
+                  <span class="muted">{{ scenarioRelation(row.edge_kind, row.edge_type) }}</span>
+                  {{ scenarioNodeNames.get(row.target_code) || row.target_code }}
+                </div>
+                <details class="okb-rule-checks">
+                  <summary>待验证条件（{{ row.conditions?.length ?? 0 }}）</summary>
+                  <div class="mono muted">{{ row.source_code }} · {{ row.target_code }}</div>
+                  <ul v-if="row.conditions?.length">
+                    <li v-for="(condition, i) in row.conditions" :key="i">
+                      {{ formatRuleCondition(condition) }}
+                      <code v-if="pingFactLabels.has(condition.fact_key)" class="muted">{{ condition.fact_key }}</code>
+                    </li>
+                  </ul>
+                  <span v-else class="muted">规则未列出验证条件</span>
+                </details>
+              </template>
             </el-table-column>
             <el-table-column label="类型" width="95">
               <template #default="{ row }">
@@ -572,7 +589,7 @@ import {
   okbApi, type LookupResult, type TraceResult, type TraceChain, type EvidenceView,
   type IngestOutput, type ReportResult, type SourceKind, type Verdict, type GraphView,
   type KnowledgeList, type KnowledgeRow, type MitigationRow, type ScenarioCard, type ScenarioDetail,
-  type IndicationRow, type AnomalyTypeRow,
+  type IndicationRow, type AnomalyTypeRow, type RuleCondition,
 } from '../api/okb'
 
 // page 由 App.vue 侧边栏驱动（okb:list / okb:graph / okb:query / okb:review / okb:ingest / okb:report）
@@ -729,6 +746,31 @@ const listView = ref<'scenarios' | 'groups'>('scenarios')
 const scenarioCards = ref<ScenarioCard[] | null>(null)
 const scenarioVisible = ref(false)
 const scenarioDetail = ref<ScenarioDetail | null>(null)
+const scenarioNodeNames = computed(() => new Map(scenarioDetail.value?.nodes.map(n => [n.stable_code, n.name])))
+
+const pingFactLabels = new Map(Object.entries({
+  same_target_device_window: '同一目标设备、同一时间窗',
+  failed_ping_channel: '失败的 Ping 通道',
+  port_on_probe_path: '端口位于探测路径',
+  no_alternate_probe_path: '无备用探测路径',
+  route_matches_probe_prefix_vrf: '路由匹配探测前缀和 VRF',
+  no_alternate_probe_route: '无备用探测路由',
+  switchover_impairs_channel_response: '引擎切换影响该通道应答',
+  pdu_feeds_all_target_inputs: 'PDU 为目标全部电源输入供电',
+  no_redundant_power: '无冗余供电',
+  outband_shares_target_power_domain: '带外通道与目标共用供电域',
+}))
+
+function formatRuleCondition({ fact_key, op, value }: RuleCondition): string {
+  let expected = typeof value === 'string' ? value : JSON.stringify(value)
+  if (fact_key === 'failed_ping_channel') {
+    if (value === 'inband') expected = '带内（inband）'
+    if (value === 'outband') expected = '带外（outband）'
+  } else if (pingFactLabels.has(fact_key) && value === 'yes') {
+    expected = '是'
+  }
+  return `${pingFactLabels.get(fact_key) ?? fact_key} ${op === 'eq' ? '=' : op} ${expected}`
+}
 
 function edgeHealth(card: ScenarioCard): number {
   return card.edge_count === 0 ? 0 : Math.round((card.curated_edges / card.edge_count) * 100)
@@ -783,10 +825,15 @@ async function runScenarioExplain() {
   }
 }
 
-// v2.1 场景关系图：场景内全部断言按"条件全通过"绘制（draft+curated 全收），
+// 场景关系图展示已收录的规则（draft + curated），不对条件求值；
 // 非因果边（same_event/same_family）以关联样式画出不入传播方向。
 const scenarioGraphEl = ref<HTMLDivElement | null>(null)
 let scenarioChart: echarts.ECharts | null = null
+
+function scenarioRelation(kind?: string, type?: string): string {
+  if (kind === 'same_family' || kind === 'same_event') return '↔'
+  return type === 'indicate' ? '可能表现为' : '→'
+}
 
 function edgeKindLabel(kind?: string): string {
   return ({ same_event: '同事件', same_family: '同族' } as Record<string, string>)[kind ?? ''] ?? kind ?? ''
@@ -850,7 +897,8 @@ function renderScenarioGraph() {
         if (params.dataType === 'edge') {
           const kind = d.edge_kind === 'same_event' ? '同事件（两侧观测）'
             : d.edge_kind === 'same_family' ? '同族对比' : edgeTypeLabel(d.edge_type as string)
-          return `<b>${d.source} ↔ ${d.target}</b><br/>关系：${kind} · 证据：${d.evidence_level} · 置信度 ${Number(d.confidence).toFixed(2)}<br/>状态：${d.status}`
+          const relation = scenarioRelation(d.edge_kind as string, d.edge_type as string)
+          return `<b>${d.source} ${relation} ${d.target}</b><br/>关系：${kind} · 证据：${d.evidence_level} · 置信度 ${Number(d.confidence).toFixed(2)}<br/>状态：${d.status}`
         }
         const sev = d.severity_online ? ` · 线上等级 ${d.severity_online}` : ''
         const clock = d.clock_hint ? ` · 处置时钟 ${d.clock_hint}` : ''
@@ -1282,6 +1330,10 @@ onBeforeUnmount(() => { chart?.dispose(); chart = null })
 @keyframes okb-explain-blink { 50% { opacity: 0; } }
 .okb-scenario-graph { height: 400px; width: 100%; border: 1px solid #e4e9f0; border-radius: 8px; background: #fafbfd; }
 .okb-scenario-graph-legend { font-size: 12px; margin: 6px 0 2px; }
+.okb-rule-checks { overflow-wrap: anywhere; }
+.okb-rule-checks summary { cursor: pointer; }
+.okb-rule-checks ul { margin: 4px 0; padding-left: 18px; }
+.okb-rule-checks code { display: block; font-size: 11px; }
 .okb-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 18px; }
 .okb-card { --domain-color: #a0aec0; border: 1px solid #e5ebf2; border-top: 3px solid var(--domain-color); border-radius: 10px; padding: 14px 16px; cursor: pointer; background: #fbfcff; transition: box-shadow .15s, transform .15s; }
 .okb-card:hover { box-shadow: 0 4px 14px #3479df1a; transform: translateY(-2px); }

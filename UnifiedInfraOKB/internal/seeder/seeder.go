@@ -8,6 +8,7 @@ package seeder
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -65,6 +66,46 @@ func Seed(svc *service.Service) (*Report, error) {
 		return nil, fmt.Errorf("vendor doc evidence: %w", err)
 	}
 	return rep, nil
+}
+
+// seedPingIndications 在场景成员均已解析后摄取，不在 Seed 中重定义字典节点。
+func seedPingIndications(svc *service.Service) error {
+	var fragments []string
+	for _, channel := range []string{"inband", "outband"} {
+		for _, candidate := range []struct {
+			cause string
+			facts []string
+		}{
+			{"net.port.down", []string{"port_on_probe_path", "no_alternate_probe_path"}},
+			{"net.protocol.route.fault", []string{"route_matches_probe_prefix_vrf", "no_alternate_probe_route"}},
+			{"net.device.engine.switchover", []string{"switchover_impairs_channel_response"}},
+			{"power.rack.pdu.output_lost_dual", []string{"pdu_feeds_all_target_inputs", "no_redundant_power"}},
+		} {
+			conditions := []model.ConditionClause{
+				{FactKey: "same_target_device_window", Op: "eq", Value: "yes"},
+				{FactKey: "failed_ping_channel", Op: "eq", Value: channel},
+			}
+			if candidate.cause == "power.rack.pdu.output_lost_dual" && channel == "outband" {
+				candidate.facts = append(candidate.facts, "outband_shares_target_power_domain")
+			}
+			for _, key := range candidate.facts {
+				conditions = append(conditions, model.ConditionClause{FactKey: key, Op: "eq", Value: "yes"})
+			}
+			fragment, err := json.Marshal(map[string]any{
+				"source": candidate.cause, "target": "net.ping." + channel + ".fail",
+				"rel": model.EdgeIndicate, "conditions": conditions,
+			})
+			if err != nil {
+				return err
+			}
+			fragments = append(fragments, string(fragment))
+		}
+	}
+	_, err := svc.Ingest(context.Background(), service.IngestInput{
+		Title: "网络设备 Ping 失败：按通道区分的结构推断草稿", OperatorID: "seeder",
+		Content: strings.Join(fragments, "\n\n"),
+	})
+	return err
 }
 
 // ---------- infer 组：节点定义 + 结构推断边（清单 §一 infer 行 + §三—§七 infer 行） ----------
@@ -138,7 +179,7 @@ func inferFragments() []string {
 		`{"source": "server.nic.link_down", "target": "net.port.down", "edge_kind": "same_event"}`,
 		`{"source": "server.psu.input_lost", "target": "power.rack.pdu.output_lost_dual", "edge_kind": "same_event"}`,
 		`{"source": "server.psu.redundancy_lost", "target": "power.rack.pdu.output_lost_single", "edge_kind": "same_event"}`,
-		`{"source": "net.device.psu.fault", "target": "power.rack.pdu.output_lost_dual", "edge_kind": "same_event"}`,
+		// 交换机 PSU 自身故障与上游 PDU 双路失电须分别鉴别，不能当作同一事件。
 		// §二 same_family（infer 行）
 		`{"source": "server.optical.rx_power.abnormal", "target": "net.port.optical_power.abnormal", "edge_kind": "same_family"}`,
 		`{"source": "server.nic.crc_error", "target": "net.port.crc_error", "edge_kind": "same_family"}`,
@@ -169,7 +210,7 @@ func inferFragments() []string {
 		`{"source": "power.cdu.supply_temp.abnormal_secondary", "target": "server.thermal.temp.critical", "conditions": [{"fact_key": "air_cooling_backup", "op": "eq", "value": "no"}], "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
 		// §六 网络域（秒级）
 		`{"source": "net.device.psu.fault", "target": "net.port.down", "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
-		`{"source": "net.protocol.bfd.down", "target": "net.protocol.bgp.peer_down", "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
+		`{"source": "net.protocol.bfd.down", "target": "net.protocol.bgp.peer_down", "conditions": [{"fact_key": "bgp_peer_bfd", "op": "eq", "value": "enabled"}], "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
 		`{"source": "net.port.flapping", "target": "net.port.down", "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
 		`{"source": "net.port.down", "target": "net.traffic.sudden_drop", "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
 		`{"source": "net.port.down", "target": "net.traffic.zero", "conditions": [{"fact_key": "single_uplink", "op": "eq", "value": "yes"}], "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,

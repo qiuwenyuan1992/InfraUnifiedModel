@@ -49,6 +49,12 @@ export interface LookupResult {
   candidates: LookupCandidate[]
 }
 
+export interface RuleCondition {
+  fact_key: string
+  op: string
+  value: unknown
+}
+
 export interface ConditionEval {
   fact_key: string
   op: string
@@ -60,7 +66,7 @@ export interface TraceHop {
   target_anomaly_id: string
   target_stable_code: string
   target_name: string
-  conditions?: Array<{ fact_key: string; op: string; value: unknown }>
+  conditions?: RuleCondition[]
   evaluations?: ConditionEval[]
   time_constraints?: string
   evidence_level: EvidenceLevel
@@ -226,7 +232,7 @@ export interface ScenarioCard {
 export interface ScenarioDetail {
   scenario: ScenarioCard
   nodes: KnowledgeRow[]
-  edges: KnowledgeRow[]
+  edges: Array<KnowledgeRow & { conditions: RuleCondition[] }>
 }
 
 // AnomalyTypeRow 故障类型行（GET /api/v1/anomalies）：v2.1 全字段暴露。
