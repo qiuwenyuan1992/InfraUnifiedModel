@@ -58,11 +58,18 @@ func TestDictExtractServer(t *testing.T) {
 	if len(m) != 146 {
 		t.Errorf("服务器字典应提取 146 码，得 %d", len(m))
 	}
-	// 41 码（NPU 27 + mtgpu 14）表头无等级列 → 双刻度留空（宁缺勿错，sev=no_source_field）
+	// 41 码（NPU 27 + mtgpu 14）线上等级无源留空（no_source_field）；
+	// 字典等级 2026-11-23 LLM draft 已补（用户拍板"直接落字典"，[~] 人审待定）
 	for _, code := range []string{"npu.ecc.hbm.dbe", "mtgpu.xid.16777220"} {
-		if got := m[code]; got.SeverityOnline != "" || got.SeverityDict != "" {
-			t.Errorf("%s 应双刻度留空（no_source_field），得 online=%q dict=%q", code, got.SeverityOnline, got.SeverityDict)
+		if got := m[code]; got.SeverityOnline != "" {
+			t.Errorf("%s 应线上留空（no_source_field），得 online=%q", code, got.SeverityOnline)
 		}
+	}
+	if got := m["npu.ecc.hbm.dbe"]; got.SeverityDict != "P1" {
+		t.Errorf("npu.ecc.hbm.dbe severity_dict 应 P1（LLM draft），得 %q", got.SeverityDict)
+	}
+	if got := m["mtgpu.xid.16777220"]; got.SeverityDict != "P2" {
+		t.Errorf("mtgpu.xid.16777220 severity_dict 应 P2（LLM draft），得 %q", got.SeverityDict)
 	}
 	// 服务器 2.1 节严重度列 P1-P3 直抄；xid.154 为 P2/P1 变体分级 → 不落节点单值
 	if got := m["gpu.xid.43"]; got.SeverityDict != "P3" {

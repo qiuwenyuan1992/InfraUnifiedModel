@@ -166,5 +166,5 @@ causal_rules ──1─N── feedbacks
 - **实现**：`extractor.DictExtract`（markdown 正文表解析，按表头列名索引）+ `seeder.SeedDicts`（每域一个提取器实例）+ `cmd/seed` 接线（`OKB_KG_DIR` 可覆盖）
 - **范围**：仅 anomaly_types + fragments + evidences；**不加因果边**（边需实证源）；全部 draft
 - **入库结果**（MySQL，OKB_RESET 全量重灌）：266 码 = 264 字典全量 + 2 个演示专用合成码（与字典不重叠）；同码幂等合并 55（等级按仲裁链：声明只补空位）
-- **等级纪律**（测试断言把守，`test/integration/dict_seed_test.go`）：WDM"（将调整）"留空；41 码（NPU 27+mtgpu 14）无等级列留空；变体分级（P2/P1）不落节点单值；A/L/S 档换算按《等级映射-三域汇总》权威表
+- **等级纪律**（测试断言把守，`test/integration/dict_seed_test.go`）：WDM"（将调整）"留空；41 码（NPU 27+mtgpu 14）线上等级无源留空，**字典等级 2026-11-23 LLM draft 已补**（dbe/复位失败/掉卡→P1、趋势/降级/超时→P2、兜底/管理→P3，[~] 待人审，直接落字典走 Git PR 人审通道）；变体分级（P2/P1）不落节点单值；A/L/S 档换算按《等级映射-三域汇总》权威表
 - ~~待评估问题~~（均已裁定）：kind=alert_strategy 维持（字典是策略池的声明源）；一次全入+前置修正生效；改版=新 content_hash 新版本，已升 curated 码由仲裁链保护（声明不覆盖实测）；双刻度并存维持（语义不同不可互校，API 文档标注跨域不可比）
