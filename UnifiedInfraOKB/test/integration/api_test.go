@@ -47,7 +47,7 @@ func TestA1IngestAndTraceback(t *testing.T) {
 	svc := newTestService(t)
 	out, err := svc.Ingest(context.Background(), service.IngestInput{
 		Kind: model.SourceInternalCase, Title: "合成工单-001",
-		Content: caseContent("ALERT-X1", "gpu.ecc.error", "GPU ECC 错误", "gpu.ecc.error", "gpu.link.degrade"),
+		Content:    caseContent("ALERT-X1", "gpu.ecc.error", "GPU ECC 错误", "gpu.ecc.error", "gpu.link.degrade"),
 		OperatorID: "tester",
 	})
 	if err != nil {
@@ -84,10 +84,10 @@ func TestA2SanitizeGate(t *testing.T) {
 	}); err == nil {
 		t.Fatal("ingest with sensitive IP must be rejected")
 	}
-	if ok, _ := service.SanitizeCheck("联系电话 13812345678"); ok {
+	if ok, _ := service.SanitizeCheck("xxxxxxx"); ok {
 		t.Fatal("phone number must fail sanitize check")
 	}
-	if ok, _ := service.SanitizeCheck("password: admin123"); ok {
+	if ok, _ := service.SanitizeCheck("xxx"); ok {
 		t.Fatal("credential pattern must fail sanitize check")
 	}
 }

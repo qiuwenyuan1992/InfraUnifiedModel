@@ -2,6 +2,8 @@
 package seeder
 
 import (
+	"slices"
+
 	"UnifiedInfraOKB/internal/model"
 	"UnifiedInfraOKB/internal/service"
 )
@@ -17,90 +19,78 @@ type scenarioDef struct {
 	Name        string
 	Domain      string
 	Description string
-	Members     []string
+	Members     []string // 除候选规则端点外保留的上下游；Ping 维持原成员清单。
 }
 
 var scenarioDefs = []scenarioDef{
 	{
-		Code: "scenario.power.rack", Name: "机柜掉电", Domain: "power",
-		Description: "同柜多台设备是否失去共同供电？核对供电支路、PDU 输出和各设备失电时间；单台服务器失去电源冗余不足以判定整柜掉电。",
+		Code: "scenario.power.rack", Name: "服务器 PSU 输入丢失：机柜供电", Domain: "power",
+		Description: "从服务器 PSU 输入丢失反查机柜 PDU。按实际布线比对同柜多设备各路输入：失电是否仅限一路，还是两路输出均已中断？单路失电不能推为整柜掉电。",
 		Members: []string{
 			"power.grid.mains.abnormal", "power.ups.input_lost", "power.battery.discharge",
 			"power.genset.fuel_low", "power.genset.start_fail", "power.ups.output_lost",
-			"power.rack.busbar.input_lost", "power.rack.pdu.output_lost_dual", "power.rack.pdu.output_lost_single",
-			"power.rack.cabinet.over_tech",
-			"server.psu.input_lost", "server.psu.redundancy_lost", "server.sys.crash.unexpected",
-			"net.port.down", "net.device.psu.fault",
+			"power.rack.busbar.input_lost", "power.rack.cabinet.over_tech", "server.psu.redundancy_lost",
+			"server.sys.crash.unexpected", "net.port.down", "net.device.psu.fault",
 		},
 	},
 	{
-		Code: "scenario.cooling.chiller", Name: "制冷失效", Domain: "dci",
-		Description: "机房升温是否源于冷站制冷中断？对照服务区域内水泵、冷机状态与室温趋势；单台设备过温不能定位冷站故障。",
+		Code: "scenario.cooling.chiller", Name: "冷机故障：冷冻侧与冷却侧", Domain: "dci",
+		Description: "核对故障冷机的实际回路、流量和保护记录。冷冻侧查泵故障后的水流联锁；冷却侧失流可触发本侧水流联锁或相关高压保护。判断 GPU 影响须核对供冷区域、目标卡进风和卡温、热限频位，再按作业基线判断性能是否下降。",
 		Members: []string{
-			"cooling.chilled_water.pump_fault", "cooling.cooling_water.pump_fault", "cooling.chiller.fault",
+			"gpu.clock.throttled", "gpu.perf.degrade",
 			"cooling.it_room.temp_mid", "cooling.it_room.temp_high", "cooling.it_room.temp_critical",
 			"server.thermal.temp.critical", "net.device.thermal.alarm", "env.room.smoke",
-			"gpu.perf.degrade", "server.fan.underspeed",
+			"server.fan.underspeed",
 		},
 	},
 	{
-		Code: "scenario.cooling.cdu", Name: "液冷 CDU 失效", Domain: "dci",
-		Description: "液冷异常位于 CDU 还是服务器侧？核对同一回路的二次泵、供液温度与漏液位置；服务器漏液不能单独证明 CDU 失效。",
-		Members: []string{
-			"power.cdu.power.abnormal", "power.cdu.pump.fault_secondary", "power.cdu.supply_temp.abnormal_secondary",
-			"power.cdu.leak", "server.liquid.leakage", "server.thermal.temp.critical",
-		},
+		Code: "scenario.cooling.cdu", Name: "CDU 二次供液温度异常", Domain: "dci",
+		Description: "CDU 二次供液温度异常时，对照同回路二次泵和实测流量，或沿同一换热器核对一次供液温度是否先行偏离。服务器漏液不能单独证明 CDU 故障。",
+		Members:     []string{"power.cdu.power.abnormal", "power.cdu.leak", "server.liquid.leakage", "server.thermal.temp.critical"},
 	},
 	{
-		Code: "scenario.net.link.port", Name: "网络链路与端口", Domain: "network",
-		Description: "故障是否位于这条链路？对照两端端口状态、光功率与 CRC 增量；仅有流量下降不能判定物理链路中断。",
-		Members: []string{
-			"net.port.down", "net.port.flapping", "net.port.crc_error", "net.port.optical_power.abnormal",
-			"server.nic.link_down", "server.nic.crc_error", "server.optical.rx_power.abnormal",
-			"net.traffic.sudden_drop", "net.traffic.zero",
-		},
+		Code: "scenario.net.link.port", Name: "网络端口 Down：链路侧排查", Domain: "network",
+		Description: "核对 CRC 越限是否触发端口保护关断。光路解释须有目标物理端口本端 RX LOS，并由在先时序或 PHY 原因记录支持；仅对端 LOS、本端功率预警或关断后失光都不足为据。",
+		Members:     []string{"net.port.flapping", "server.nic.link_down", "server.nic.crc_error", "server.optical.rx_power.abnormal", "net.traffic.sudden_drop", "net.traffic.zero"},
 	},
 	{
-		Code: "scenario.net.ib", Name: "IB 网络中断", Domain: "network",
-		Description: "IB 异常是否涉及主机连接的链路？按端口核对主机与对端链路状态；单点告警不能推出整个 IB 网络中断。",
-		Members:     []string{"server.nic.ib.fabric", "net.ib.link.down"},
+		Code: "scenario.net.ib", Name: "IB 链路中断", Domain: "network",
+		Description: "按双端 GUID 和端口号定位中断链路。端口或交换机故障须在中断前影响该端点，或有设备日志明确说明其导致端点退出服务；恢复期才出现的独立告警不是原因。",
+		Members:     []string{"server.nic.ib.fabric"},
 	},
 	{
 		Code: "scenario.net.protocol", Name: "BGP 邻居中断", Domain: "network",
-		Description: "该 BGP 邻居为何中断？核对邻居状态和承载端口；仅在确认该邻居启用 BFD 时对照其会话记录，缺少配置或记录即未知。单次 Down 不等于震荡。",
-		Members:     []string{"net.protocol.bfd.down", "net.protocol.bgp.peer_down", "net.port.down"},
+		Description: "先由指定邻居会话的状态或转换记录确认中断，泛称邻居异常不算。端口中断可能是共同上游；绑定且已 Down 的 BFD 会话只提示可能后果，事后归因须由邻居记录确认该次 BFD Down 直接触发。",
 	},
 	{
-		Code: "scenario.server.thermal", Name: "服务器过温", Domain: "server",
-		Description: "单机过温来自本机风扇还是环境升温？对照该机温度、风扇转速与同期机房温度；GPU 性能下降不能单独证明过温。",
-		Members:     []string{"server.fan.underspeed", "server.thermal.temp.critical", "gpu.perf.degrade", "cooling.it_room.temp_critical"},
+		Code: "scenario.server.thermal", Name: "服务器温度临界：成因与可能的 GPU 影响", Domain: "server",
+		Description: "先定位临界测点：芯片升温查同散热区风扇与剩余风量，进风升温查同期局部环境。判断下游 GPU 影响时，须核对该卡实际散热路径、器件温升时序与同期热限频原因位；仅机箱过温或功率封顶不足以判定。降频是否影响作业性能仍须独立核验。",
+		Members:     []string{"gpu.clock.throttled", "gpu.perf.degrade"},
 	},
 	{
-		Code: "scenario.gpu.xid", Name: "GPU Xid 故障", Domain: "gpu",
-		Description: "Xid 154 与本次 GPU 异常是否相关？核对同一卡的驱动日志及主机重启时间；同时出现性能下降不能证明 Xid 导致重启。",
-		Members:     []string{"gpu.xid.154", "server.sys.reboot.unexpected", "gpu.perf.degrade"},
+		Code: "scenario.gpu.xid", Name: "GPU 恢复要求变更（Xid 154）", Domain: "gpu",
+		Description: "按同一卡、同一故障时段查驱动关联的其他 Xid，例如不可纠正 ECC（48）或 PCIe 不可达（79），不限于这两类。154 记录所需恢复动作的变化，不证明动作已执行。",
 	},
 	{
-		Code: "scenario.storage.vd", Name: "存储链故障", Domain: "server",
-		Description: "虚拟盘降级涉及哪块成员盘或背板？核对阵列成员、槽位及控制器事件；仅凭虚拟盘状态不能定位故障部件。",
-		Members:     []string{"server.board.backplane.fault", "storage.disk.fault", "storage.vd.degraded"},
+		Code: "scenario.gpu.clock.throttled", Name: "GPU 降频", Domain: "gpu",
+		Description: "按同一卡同一时段核对热限频和功率封顶；二者可同时生效。降频是否影响作业，要看可比负载下的吞吐或时延，以及受限时钟是否影响关键路径。服务器过温、空闲低时钟或 Xid 43 不能证明降频。",
 	},
 	{
-		Code: "scenario.server.power", Name: "服务器电源冗余", Domain: "server",
-		Description: "这台服务器是失去一路冗余，还是所有供电输入均中断？逐路核对 PSU 输入、对应 PDU 输出和主机电源状态；冗余丢失不等于主机或整柜掉电。",
-		Members:     []string{"server.psu.input_lost", "server.psu.redundancy_lost", "server.sys.crash.unexpected", "power.rack.pdu.output_lost_dual", "power.rack.pdu.output_lost_single"},
+		Code: "scenario.storage.vd", Name: "虚拟盘降级", Domain: "server",
+		Description: "从虚拟盘降级核对阵列成员：区分单盘自身故障与共享背板故障导致的成员不可达。多盘失联不能证明介质损坏，也不能代替背板故障记录。",
 	},
 	{
-		Code: "scenario.net.device.psu", Name: "交换机电源故障", Domain: "network",
-		Description: "异常来自交换机 PSU 本体还是上游机柜 PDU？两者是竞争假设，分别核对该 PSU 状态与所接 PDU 输出；同期告警不代表同一事件。",
-		Members:     []string{"net.device.psu.fault", "net.port.down", "power.rack.pdu.output_lost_dual", "server.sys.bmc.unreachable"},
+		Code: "scenario.server.power", Name: "服务器 PSU 冗余丢失", Domain: "server",
+		Description: "先核实主机失冗余记录，或按实际负载验证剩余 PSU 不满足原冗余级别。核对槽位、接线和剩余容量，区分模块掉件与在位 PSU 的上游支路失电；同柜 PDU 告警不等于该机失冗余。",
+		Members:     []string{"server.psu.input_lost", "server.sys.crash.unexpected", "power.rack.pdu.output_lost_dual"},
 	},
 	{
-		Code: "scenario.recovery.storm", Name: "上电风暴（恢复期）", Domain: "power",
-		Description: "恢复供电后的再次失电是否与集中上电有关？核对送电顺序、支路电流与保护动作记录；重复掉电本身不能证明存在涌流。",
-		// 涌流损伤对象是 IT 设备电源而非动环 PSU 告警（行业资料查证 2026-11-21），
-		// power.psu.fault 不属于该链，移出；原始链为 pdu_dual↔over_tech 恢复涌流循环。
-		Members: []string{"power.rack.pdu.output_lost_dual", "power.rack.cabinet.over_tech"},
+		Code: "scenario.net.device.psu", Name: "网络端口 Down：设备供电", Domain: "network",
+		Description: "从端口 Down 反查所属交换机是否实际失电：上游正常但本机 PSU 故障且冗余不足，还是 PDU 双路失电覆盖全部实际输入？单个 PSU 告警不足以解释端口中断。",
+	},
+	{
+		Code: "scenario.recovery.storm", Name: "PDU 双路失电：恢复期排查", Domain: "power",
+		Description: "只解释同一 PDU 的 A/B 输出恢复后的第二次失电。核对集中上电、机柜实测总电流超技术限值、保护跳闸和两路再次失电的先后及接线；也可能是恢复后共同上游母线先断。总电流越限本身不证明涌流。",
 	},
 	{
 		Code: "scenario.net.device.reachability", Name: "网络设备 Ping 失败", Domain: "network",
@@ -109,7 +99,23 @@ var scenarioDefs = []scenarioDef{
 	},
 }
 
-// RebuildScenarios 在种子和字典就绪后指派成员，再摄取独立的 Ping 结构推断来源。
+func (d scenarioDef) memberCodes() []string {
+	groups, ok := indicationsByScenario[d.Code]
+	if !ok {
+		return d.Members
+	}
+	codes := slices.Clone(d.Members)
+	for _, s := range groups {
+		codes = append(codes, s.symptom)
+		for _, c := range s.candidates {
+			codes = append(codes, c.cause)
+		}
+	}
+	slices.Sort(codes)
+	return slices.Compact(codes)
+}
+
+// RebuildScenarios 在种子和字典就绪后指派成员，再按场景摄取结构推断来源。
 // 成员码不存在会报错不静默跳过（与 service.AssignScenarioNodes 同语义）。
 func RebuildScenarios(svc *service.Service) (*ScenarioRebuildReport, error) {
 	for _, d := range scenarioDefs {
@@ -119,12 +125,19 @@ func RebuildScenarios(svc *service.Service) (*ScenarioRebuildReport, error) {
 	}
 	rep := &ScenarioRebuildReport{}
 	for _, d := range scenarioDefs {
-		n, err := svc.AssignScenarioNodes(d.Code, d.Members, "seeder")
+		n, err := svc.AssignScenarioNodes(d.Code, d.memberCodes(), "seeder")
 		if err != nil {
 			return nil, err
 		}
 		rep.Scenarios++
 		rep.Assigned += n
+	}
+	for _, d := range scenarioDefs {
+		if groups, ok := indicationsByScenario[d.Code]; ok {
+			if err := ingestScenarioIndications(svc, d, groups); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if err := seedPingIndications(svc); err != nil {
 		return nil, err

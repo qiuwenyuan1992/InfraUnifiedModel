@@ -23,6 +23,7 @@ var (
 	rowRe  = regexp.MustCompile(`^[|][ ]*` + "`" + `([a-z_0-9.]+)` + "`" + `[ ]*[|](.*)$`)
 	headRe = regexp.MustCompile(`^[|][ ]*stable_code[ ]*[|](.*)$`)
 	sevRe  = regexp.MustCompile(`^P[0-9]$`)
+	kindRe = regexp.MustCompile(`\bnode_kind\s*=\s*(atomic|aggregate|placeholder|event)\b`)
 	// levelTokenRe 从含注记的等级单元格提取档位 token（如 **L1**（修正：…）→ L1、A5/A9 → A5）
 	levelTokenRe = regexp.MustCompile(`[SALP][0-9]`)
 )
@@ -134,6 +135,9 @@ func parseRow(cells, headers []string) *AnomalyCandidate {
 	}
 	// 线上等级：S/A/L 档归一 → severity_online；多档取首值；
 	// 含"将调整"（WDM 已知等级错配）整体留空——宁缺勿错（等级映射文档）。
+	if m := kindRe.FindStringSubmatch(get("状态")); m != nil {
+		a.NodeKind = m[1]
+	}
 	online := get("线上等级")
 	if !strings.Contains(online, "将调整") {
 		if p := levelToP(online); p != "" {

@@ -32,7 +32,18 @@ func pingConditionService(t *testing.T) *service.Service {
 func TestPingIndicationConditionsService(t *testing.T) {
 	svc := pingConditionService(t)
 	const cause = "power.rack.pdu.output_lost_dual"
-	rows, err := svc.Indications(cause, "outgoing", true)
+	// 供电故障也可能表现为其他症状。这里仅比较两种 Ping 入口。
+	pingRows := func(facts ...map[string]any) ([]service.IndicationRow, error) {
+		all, err := svc.Indications(cause, "outgoing", true, facts...)
+		var ping []service.IndicationRow
+		for _, row := range all {
+			if row.OtherCode == "net.ping.inband.fail" || row.OtherCode == "net.ping.outband.fail" {
+				ping = append(ping, row)
+			}
+		}
+		return ping, err
+	}
+	rows, err := pingRows()
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("legacy three-argument lookup: rows=%v err=%v", rows, err)
 	}
@@ -46,7 +57,7 @@ func TestPingIndicationConditionsService(t *testing.T) {
 		t.Fatal("missing seeded outband PDU indication")
 	}
 	t.Run("optional-facts", func(t *testing.T) {
-		rows, err := svc.Indications(cause, "outgoing", true, map[string]any{"outband_shares_target_power_domain": "no"})
+		rows, err := pingRows(map[string]any{"outband_shares_target_power_domain": "no"})
 		if err != nil || len(rows) != 1 || rows[0].OtherCode != "net.ping.inband.fail" {
 			t.Fatalf("independent power must exclude only outband: rows=%v err=%v", rows, err)
 		}
@@ -57,7 +68,7 @@ func TestPingIndicationConditionsService(t *testing.T) {
 			if err := svc.Store().DB.Model(&model.CausalRule{}).Where("id = ?", edgeID).Update("conditions", bad).Error; err != nil {
 				t.Fatal(err)
 			}
-			rows, err := svc.Indications(cause, "outgoing", true)
+			rows, err := pingRows()
 			if err != nil || len(rows) != 1 || rows[0].OtherCode != "net.ping.inband.fail" {
 				t.Errorf("corrupt condition %q: rows=%v err=%v", bad, rows, err)
 			}

@@ -11,7 +11,7 @@
 
 ### og:dcgm-xid（NVIDIA XID 值域族）
 - **成员**：`gpu.xid.13/31/43/45/48/79/95/119(含120别名)/149/154`（10 码）
-- **观测面**：同一 XID 指标，按 XID 编号拆分；`gpu.xid.154` 进一步按 recovery_action（0x1/0x2）分 severity（纪律：变体分级住条件边）
+- **观测面**：按实际 Xid 编号匹配。43 表示 GPU 停止处理该应用的工作，与应用终止相关；154 表示驱动的恢复动作要求变更，不是动作执行结果或根因。应结合同卡同期的原始 Xid 与日志解释，不限于 48/79
 - **判别要点**：见字典定义列（每行已写明）——如 48=DBE 不可纠正 / 95=ECC 反复不收敛 / 79=掉总线 / 149=SRAM ECC
 - **值域拆分**：XID 十进制值 ∈ {13,31,43,45,48,79,95,119,120,149,154} → `gpu.xid.<值>`
 
@@ -57,7 +57,7 @@
 
 ### og:pdu-lost（PDU 掉电路数族）
 - **成员**：`power.rack.pdu.output_lost_single` / `power.rack.pdu.output_lost_dual`
-- **判别要点**：single=**单路**掉电（负载仍在、冗余丢失，L3）；dual=**双路**（整柜断电，L2）
+- **判别要点**：single=该 PDU 单路输出失电（L3）；dual=该 PDU 双路输出失电（L2）。主机冗余及整柜负载状态另行核实。
 - **变体**（实例属性不进码）：4/6/8 条 PDU 条数、"改电机柜"前缀——同一物理事件按机柜 PDU 配置的实例维度
 - **值域拆分**：策略名"PDU 单路/双路掉电（N条PDU）"→ 剥条数括注归 single/dual
 
@@ -81,16 +81,18 @@
 > 观测族回答"同通道怎么拆"；本节回答**最近邻在族外**的分界——因果链上紧邻、AI 映射时最容易混淆的概念对。靶子来源：same_event 边（§一去重后剩 5 对）、same_family 边、待定问题清单、同前缀近族。
 > 硬性要求：写纯物理分界，不引用观测面（【电力】/【托管区】等前缀是 adapter 的事）。A 提 B 则 B 必提 A（互指，防单向描述）。
 
-### 1. `gpu.perf.degrade` ↔ `gpu.xid.43`（2026-11-23 裁定不合并）
-- perf.degrade 区别于 xid.43：**未达预期性能**（真降级，需外部干预排查）
-- xid.43 区别于 perf.degrade：**温度/功耗触发的主动降频保护**（设计内行为、可自恢复，收录排除用——正常保护动作不是故障）
+### 1. GPU 时钟受限与相邻观测
+- `gpu.clock.throttled`：GPU 明确报告有效限频原因。DCGM 原因按位判别：`0x04` 功率封顶，`0x08` 通用硬件减速（不能定位热或供电），`0x20` / `0x40` 分别为软件 / 硬件热减速，`0x80` 外部电源制动。无上述位时，不能仅凭零值、空闲或应用时钟设置映射限频。
+- `server.thermal.temp.critical` 是机箱或进风温度达到临界值；`gpu.temp.limit` 是 GPU 自身温度越限。两者都不是时钟受限的证据，反之亦然。
+- `gpu.perf.degrade` 是同等负载下性能低于基线，但缺少具体机制证据；低吞吐本身既不能证明限频，也不能证明发生 Xid 43。
+- `gpu.xid.43` 要求实际 Xid 43 上报：GPU 停止处理该应用的工作，与应用终止相关，不是降频。
 
 ### 2. `power.ups.input_lost` ↔ `power.battery.discharge`
 - input_lost 区别于 discharge：**UPS 输入侧市电中断**（事件源点；触发条件=全部输入相中断 AND 未切旁路/ECO AND 无自检放电——因果边清单 §二）
 - discharge 区别于 input_lost：**电池放电**是市电中断的下游信号（放电≠必然市电断：电池自检也放电）
 
 ### 3. `power.rack.pdu.output_lost_single` ↔ `power.rack.pdu.output_lost_dual`
-- single：单路掉电，负载仍在、冗余丢失；dual：双路=整柜断电（判别在电路数，处置分级不同）
+- single 与 dual 按失电输出路数判别；主机是否失冗余、整柜是否掉电不参与此码判定。
 
 ### 4. `power.rack.cabinet.over_tech` ↔ `power.rack.cabinet.over_business`
 - 技术峰=供电安全上限（跳闸风险）；业务峰=容量规划上限（分配过载）
@@ -131,7 +133,7 @@ observation_groups:
     domain: server
     shared_source: GPU XID 上报通道（DCGM_FI_DEV_XID_ERRORS，NVIDIA 值域）
     split_axis: value
-    split_note: XID 十进制值 → gpu.xid.<值>；119 含别名 120；154 按 recovery_action 变体分级住条件边
+    split_note: XID 十进制值 → gpu.xid.<值>；119 含别名 120；43 为 GPU 停止处理应用；154 为 GPU_RECOVERY_ACTION_CHANGED 事件，非根因或动作结果，须结合同卡同期原始日志，不限 48/79
     members: [gpu.xid.13, gpu.xid.31, gpu.xid.43, gpu.xid.45, gpu.xid.48, gpu.xid.79, gpu.xid.95, gpu.xid.119, gpu.xid.149, gpu.xid.154]
   - group_code: og:mtgpu-xid
     domain: server
@@ -173,7 +175,7 @@ observation_groups:
     domain: dci
     shared_source: PDU 掉电类策略（N 条 PDU 加和为变体，条数进实例属性）
     split_axis: value
-    split_note: single=单路掉电（冗余丢失）/ dual=双路掉电（整柜断电）
+    split_note: single=该 PDU 单路输出失电 / dual=该 PDU 双路输出失电
     members: [power.rack.pdu.output_lost_single, power.rack.pdu.output_lost_dual]
   - group_code: og:cab-current
     domain: dci
@@ -190,12 +192,18 @@ observation_groups:
 
 # 跨族邻接判别对（落 anomaly_types.discriminator 的数据源；互指纪律：A 提 B 则 B 必提 A）
 discriminators:
-  - {code: gpu.perf.degrade, against: gpu.xid.43, text: "未达预期性能（真降级，需外部干预排查）；设计内的主动降频保护不归本码"}
-  - {code: gpu.xid.43, against: gpu.perf.degrade, text: "温度/功耗触发的主动降频保护（设计内、可自恢复，收录排除用——正常保护动作不是故障）"}
+  - {code: gpu.perf.degrade, against: gpu.clock.throttled, text: "同负载性能低于基线，但缺少具体机制证据；低吞吐不证明时钟受限"}
+  - {code: gpu.clock.throttled, against: gpu.perf.degrade, text: "按有效原因掩码逐位匹配：0x04 软件功率封顶，0x08 通用硬件减速（原因未分），0x20/0x40 软件/硬件热减速，0x80 外部电源制动；0、仅 0x01 或仅 0x02 均不足"}
+  - {code: server.thermal.temp.critical, against: gpu.clock.throttled, text: "机箱或进风温度达到临界值，不表示 GPU 时钟已受限"}
+  - {code: gpu.clock.throttled, against: server.thermal.temp.critical, text: "GPU 明确报告限频，不能反推机箱或进风温度超限"}
+  - {code: gpu.temp.limit, against: gpu.clock.throttled, text: "GPU 自身温度越限，不证明已经限频"}
+  - {code: gpu.clock.throttled, against: gpu.temp.limit, text: "时钟受限也可由功率封顶等非热原因触发，不等于 GPU 温度越限"}
+  - {code: gpu.xid.43, against: gpu.clock.throttled, text: "实际 Xid 43 表示 GPU 停止处理该应用的工作，与应用终止相关，不是限频"}
+  - {code: gpu.clock.throttled, against: gpu.xid.43, text: "限频依据是 GPU 时钟限制原因，而非应用终止或 Xid 43"}
   - {code: power.ups.input_lost, against: power.battery.discharge, text: "UPS 输入侧市电中断（事件源点；触发条件=全部输入相中断 AND 未切旁路/ECO AND 无自检放电）"}
   - {code: power.battery.discharge, against: power.ups.input_lost, text: "电池放电是市电中断的下游信号（放电≠必然市电断：电池自检也放电）"}
-  - {code: power.rack.pdu.output_lost_single, against: power.rack.pdu.output_lost_dual, text: "单路掉电：负载仍在、冗余丢失；判别在电路数（dual=整柜断电）"}
-  - {code: power.rack.pdu.output_lost_dual, against: power.rack.pdu.output_lost_single, text: "双路掉电=整柜断电；判别在电路数（single=冗余丢失但负载仍在）"}
+  - {code: power.rack.pdu.output_lost_single, against: power.rack.pdu.output_lost_dual, text: "单路输出失电；主机是否失去冗余，须核对接线、主机输入和剩余容量"}
+  - {code: power.rack.pdu.output_lost_dual, against: power.rack.pdu.output_lost_single, text: "双路输出失电；是否覆盖整柜，须核对实际供电范围及备用支路"}
   - {code: power.rack.cabinet.over_tech, against: power.rack.cabinet.over_business, text: "超技术峰=供电安全上限（跳闸风险）"}
   - {code: power.rack.cabinet.over_business, against: power.rack.cabinet.over_tech, text: "超业务峰=容量规划上限（分配过载）"}
   - {code: server.psu.input_lost, against: server.psu.redundancy_lost, text: "电源输入全断（服务器断电风险）"}

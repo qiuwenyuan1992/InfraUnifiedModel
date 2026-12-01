@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""netops adapter（机械版 v1）：312 条网络策略 → alert_mappings。
+"""netops adapter（机械版 v2）：312 条网络策略 → alert_mappings。
 
 signature 源：strategyName（语义在策略名——表达式 path 全空、event 空，2026-11-23 摸底定性）。
 规则依据：故障字典-网络.md 观测面列（其中直接引用策略名原文）+ §挖掘判定记录的排除规则。
@@ -17,7 +17,6 @@ import json
 import os
 import re
 import sys
-from datetime import date
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KG = os.path.dirname(HERE)
@@ -25,7 +24,7 @@ POOL = os.path.join(KG, "raw/network/netops_strategies.json")
 DICT_MD = os.path.join(KG, "故障字典-网络.md")
 OUT = os.path.join(KG, "raw/network/alert_mappings.json")
 
-ADAPTER_VERSION = f"netops-mechanical-v1:{date.today().isoformat()}"
+ADAPTER_VERSION = "netops-mechanical-v2:2026-12-01"
 
 
 def load_dict_codes():
@@ -109,7 +108,8 @@ RULES = [
     ("port-up", r"端口UP", "net.port.up"),
     ("port-down", r"端口DOWN|端口状态异常|端口异常", "net.port.down"),
     # 协议族（字典 §三）
-    ("bgp", r"BGP", "net.protocol.bgp.peer_down"),
+    # 完整匹配：邻居数下降、恢复通知或仅有协议族名称，都不是单个会话中断。
+    ("bgp-peer-down", r"^(?:设备)?BGP[\s_-]*(?:邻居|对等体|会话|peer|session)[\s_-]*(?:down|中断|断开)(?:告警)?$", "net.protocol.bgp.peer_down"),
     ("ospf", r"OSPF", "net.protocol.ospf.peer_down"),
     ("isis", r"ISIS", "net.protocol.isis.peer_down"),
     ("bfd", r"BFD", "net.protocol.bfd.down"),
@@ -192,7 +192,8 @@ def main():
             # 未命中：字典由本池压缩而来，缺码概率低——机械够不着的进 adapter_gap
             buckets["adapter_gap"].append({
                 "strategy_id": r["id"], "signature": name,
-                "reason": "无机械规则命中", "fault_type": None,
+                "reason": ("待判别：策略未明确单个 BGP 邻居会话离开 Established"
+                           if "bgp" in name.lower() else "无机械规则命中"), "fault_type": None,
             })
 
     out = {

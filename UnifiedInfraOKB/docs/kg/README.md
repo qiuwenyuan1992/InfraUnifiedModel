@@ -28,20 +28,22 @@ docs/kg/
 │   ├── dci/     dci_strategies.json（74 条，L1-L4）+ alert_mappings.json（dci adapter 产物）
 │   └── <域>/fetch_meta.json + 抓取脚本 + 分析报告   元数据（来源/时间/方式）
 ├── adapters/ 三域 adapter（本体是资产、策略是视图；机械规则+unmapped 三桶+excluded）
-│   ├── cloudbee_adapter.py 服务器 232 条表达式→alert_mappings（v3 93% mapped；补码 NVSwitch/MLUlink 转规则；寿命/盘保护态 14 条 excluded）
+│   ├── cloudbee_adapter.py 服务器 232 条表达式→alert_mappings（v3 214 条 mapped，92%；寿命/盘保护态 14 条 excluded）
 │   ├── netops_adapter.py   网络 312 条策略名→alert_mappings（84% mapped；探活 7+IB 1 真歧义留隔离，专线观察类 8 条 excluded——2026-12-01 拍板不建码）
 │   ├── dci_adapter.py      动环 74 条策略名→alert_mappings（96% mapped；2 条 dict_gap=冷机运行百分比【压缩遗漏候选】/CDU 开关机【待定项】）
 │   ├── dict_exam.py        闭卷考试（回归工具：字典是考生唯一输入，判别 adapter_gap/dict_gap；模型输出落 /tmp 不进 Git）
-│   └── 映射结论与待办.md    三域映射终态、已裁定事项、隔离队列 14 条待办明细（2026-12-01 定稿；旧考试报告与入库流程说明已并入，历史见 git log）
-├── 故障字典-服务器.md            第二层：人工定稿的领域词汇表（266 码：动环 52 / 网络 66 / 服务器 148，2026-11-23 机器对账+闭卷考试补 2）
+│   └── 映射结论与待办.md    三域映射、已裁定事项和隔离队列 22 条待办明细
+├── 故障字典-服务器.md            第二层：领域词汇表（269 码：动环 52 / 网络 66 / 服务器 151）
 ├── 故障字典-网络.md              stable_code + 名称 + 双等级 + 处置建议
 ├── 故障字典-动环.md
 ├── 等级映射-三域汇总.md          S/L/A→P 权威映射 + §三换算（勿改）
 │
-├── 因果边清单-draft.md           第三层：关系种子；当前 13 个场景由 seeder 定义；网络设备 Ping 失败按带内、带外反查有条件的候选原因（indicate），不把两路探活互连为因果
+├── 因果边清单-draft.md           第三层：关系种子；网络设备 Ping 失败按带内、带外反查有条件的候选原因（indicate），不把两路探活互连为因果
 ├── 观测族与判别要点-draft.md      观测族分组+值域拆分+判别要点（adapter 匹配的自描述依据；含 YAML 块供 seeder 机器读取）
 └── 跨域关联全景.md                判定序叙述版（诊断 graphs/ 的知识出处）
 ```
+
+14 个场景的入口症状、候选解释和判别依据见[场景诊断结论](场景诊断结论.md)。GPU 降频和 Xid 154 恢复要求变更是两个独立入口。
 
 ## 各层职责（谁进 OKB 什么）
 
@@ -50,7 +52,7 @@ docs/kg/
 | raw 策略池 | 机器可读原始观测，**不可变原件** | alert_strategy source 的 fragments（证据锚）；alert_mappings 真值源 |
 | 故障字典 | 人工定稿词汇表（raw 的加工品） | anomaly_types 全量（draft）+ 双等级 + discriminator（成族码） |
 | 因果边清单 | 关系种子（demo 用，等工单实证替换） | causal_rules（现状维持） |
-| alert_mappings.json | adapter 产物（视图，可整表重灌） | **已落地（2026-11-23 3b）**：548 映射挂 anomaly_id + adapter_version 落库；unmapped 三桶 14 条进隔离队列 `unmapped_signatures`（excluded 不入队；2026-12-01 拍板处置 24 条出队：补码转规则 2+寿命/保护态/专线观察 excluded 22，队列对账镜像产物）；私码硬约束整体报错 |
+| alert_mappings.json | adapter 产物（视图，可整表重灌） | 当前文件含 540 条映射；入库时关联 anomaly_id、记录 adapter_version。另有 22 条待复核，进入 `unmapped_signatures`；56 条 excluded 不入队。计数来自文件，不代表运行库状态 |
 | 工单/告警事件（未来） | 实证源 | 印证计数→curated 升级 + severity 仲裁 |
 
 ## 纪律

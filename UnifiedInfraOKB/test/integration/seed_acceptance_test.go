@@ -1,7 +1,7 @@
 // 种子验收演练：因果边清单-draft.md 的结构化种子灌入后，
 // 四原语回答此前设计讨论定下的真实诊断问题（验收试金石）：
 // 1. T30 告警 lookup → 电池放电异常（含 severity/时钟）+ 同柜对端提示
-// 2. 掉电链反向 trace → 从服务器 input_lost 走到动环 rack 级
+// 2. 掉电链正向 trace → 从服务器 input_lost 可达宕机，但不等同于机柜双路掉电
 // 3. 制冷失效正向 trace → 5-6 跳级联（max_hops 场景建议的依据）
 // 4. same_event 分流语义：双侧同时告 ⇒ 链路本体（net.port.down 对端）
 package integration
@@ -59,7 +59,7 @@ func TestOpticalDegradationChain(t *testing.T) {
 // 华为 CloudEngine 配置指南"配置接收的CRC错误报文超过阈值触发接口Error-Down"
 // （trap-threshold crc-statistics 缺省 3 个/10 秒 + port crc-statistics trigger error-down）。
 // 该保护机制缺省未使能——Down 是配置了阈值保护时的保护性关闭，非无条件物理必然，
-// 故为条件边：conditions crc_error_down_protection=enabled。
+// 故须核对同一端口、已启用保护且 CRC 错包超过阈值。
 // 验证条件边三态语义：unknown 可走（待验证检查项）/ passed 可走 / failed 不可走。
 func TestCRCToPortDownConditional(t *testing.T) {
 	svc := newTestService(t)
@@ -91,8 +91,10 @@ func TestCRCToPortDownConditional(t *testing.T) {
 	if !hasUnknownCheck {
 		t.Fatal("condition must be returned as unknown check item (evidence-driven)")
 	}
-	// 2. facts 已配置保护：passed，可走
-	tr2, err := svc.Trace("net.port.crc_error", 3, 5, map[string]interface{}{"crc_error_down_protection": "enabled"}, true)
+	// 2. 同一端口启用保护且错包已过阈：passed，可走
+	tr2, err := svc.Trace("net.port.crc_error", 3, 5, map[string]interface{}{
+		"crc_error_down_protection": "enabled", "same_port_window": "yes", "crc_error_down_threshold_exceeded": "yes",
+	}, true)
 	if err != nil {
 		t.Fatalf("trace passed: %v", err)
 	}
@@ -145,7 +147,7 @@ func TestSeedAcceptance(t *testing.T) {
 		t.Fatalf("battery discharge candidate must carry runtime severity P3 + minutes clock: %+v", cand)
 	}
 
-	// --- 用例 2：服务器掉电 trace——causal 链向前可达宕机；rack 掉电以 same_event 对端在 relations 标注 ---
+	// --- 用例 2：服务器掉电可致宕机，但不代表机柜双路掉电 ---
 	tr, err := svc.Trace("server.psu.input_lost", 6, 5, nil, true)
 	if err != nil {
 		t.Fatalf("trace: %v", err)
@@ -167,15 +169,15 @@ func TestSeedAcceptance(t *testing.T) {
 	if !reachedCrash {
 		t.Fatal("causal chain must reach server.sys.crash.unexpected")
 	}
-	// same_event 对端（同柜 rack 掉电）以关联标注返回，供 Agent 跨域取证
+	// 不能把局部 PSU 观测标为 PDU 双路掉电的同一事件。
 	hasRackPeer := false
 	for _, r := range tr.Relations {
 		if r.EdgeKind == "same_event" && r.OtherCode == "power.rack.pdu.output_lost_dual" {
 			hasRackPeer = true
 		}
 	}
-	if !hasRackPeer {
-		t.Fatalf("trace relations must carry same_event peer power.rack.pdu.output_lost_dual: %+v", tr.Relations)
+	if hasRackPeer {
+		t.Fatalf("PSU input loss must not be presented as the same event as dual PDU loss: %+v", tr.Relations)
 	}
 
 	// --- 用例 3：制冷失效 → 正向级联需 5 跳（max_hops=6 建议依据）---

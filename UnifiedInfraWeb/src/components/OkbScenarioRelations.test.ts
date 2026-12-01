@@ -58,6 +58,12 @@ it('按服务端节点名和方向展示 indicate，保留待验证条件、中�
   for (const part of ['待验证', '失败的 Ping 通道', '带外', 'failed_ping_channel', 'source.key', 'target.key']) expect(text).toContain(part)
 })
 
+it('其他场景直接展示知识返回的核验说明，不需要前端另建条件表', async () => {
+  const text = await relationText({ conditions: [{ fact_key: 'drive_is_member', label: '故障盘是在役成员盘', op: 'eq', value: 'yes' }] })
+  expect(text).toContain('故障盘是在役成员盘 = 是')
+  expect(text).toContain('drive_is_member')
+})
+
 it('没有节点名或条件词典条目时保留编码、未知条件键、运算符和值', async () => {
   const text = await relationText({ target_code: 'unlisted.target', conditions: [{ fact_key: 'future.probe', op: 'gte', value: 37 }] })
   expect(text).toMatch(/服务端原因名称\s*可能表现为\s*unlisted\.target/)

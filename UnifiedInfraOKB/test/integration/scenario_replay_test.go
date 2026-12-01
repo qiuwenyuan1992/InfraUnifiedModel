@@ -70,8 +70,8 @@ func TestFullResetRebuild(t *testing.T) {
 			Scenarios []service.ScenarioCard `json:"scenarios"`
 		}
 		get("/api/v1/scenarios", &list)
-		if rep.Scenarios != 13 || len(list.Scenarios) != 13 {
-			t.Fatalf("round %d: rebuilt %d, API returned %d; want 13", round, rep.Scenarios, len(list.Scenarios))
+		if rep.Scenarios != 14 || len(list.Scenarios) != 14 {
+			t.Fatalf("round %d: rebuilt %d, API returned %d; want 14", round, rep.Scenarios, len(list.Scenarios))
 		}
 		for _, card := range list.Scenarios {
 			var d service.ScenarioDetail

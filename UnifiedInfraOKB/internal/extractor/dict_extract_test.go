@@ -55,8 +55,14 @@ func candidates(t *testing.T, dictPath, domain string) map[string]AnomalyCandida
 
 func TestDictExtractServer(t *testing.T) {
 	m := candidates(t, "../../docs/kg/故障字典-服务器.md", "server")
-	if len(m) != 148 {
-		t.Errorf("服务器字典应提取 148 码（2026-11-23 闭卷考试补 2：nvswitch.fatal/mlu.link.down），得 %d", len(m))
+	if len(m) != 151 {
+		t.Errorf("服务器字典应提取 151 码，得 %d", len(m))
+	}
+	for _, code := range []string{"gpu.clock.throttled", "gpu.clock.limit.thermal", "gpu.clock.limit.power"} {
+		a, ok := m[code]
+		if !ok || a.Domain != "server" || a.FragmentID == "" || a.SeverityOnline != "" || a.SeverityDict != "" {
+			t.Errorf("%s 应独立提取到服务器域、回链字典且不赋予等级，得 %+v", code, a)
+		}
 	}
 	// 41 码（NPU 27 + mtgpu 14）线上等级无源留空（no_source_field）；
 	// 字典等级 2026-11-23 LLM draft 已补（用户拍板"直接落字典"，[~] 人审待定）
@@ -71,12 +77,15 @@ func TestDictExtractServer(t *testing.T) {
 	if got := m["mtgpu.xid.16777220"]; got.SeverityDict != "P2" {
 		t.Errorf("mtgpu.xid.16777220 severity_dict 应 P2（LLM draft），得 %q", got.SeverityDict)
 	}
-	// 服务器 2.1 节严重度列 P1-P3 直抄；xid.154 为 P2/P1 变体分级 → 不落节点单值
+	// Xid 43 停止处理应用工作；Xid 154 仅表示恢复动作要求变更，不按动作值定级。
 	if got := m["gpu.xid.43"]; got.SeverityDict != "P3" {
 		t.Errorf("gpu.xid.43 severity_dict 应 P3，得 %q", got.SeverityDict)
 	}
-	if got := m["gpu.xid.154"]; got.SeverityDict != "" {
-		t.Errorf("gpu.xid.154 变体分级（P2/P1）应留空（纪律：变体住条件边），得 %q", got.SeverityDict)
+	if got := m["gpu.xid.154"]; !strings.Contains(got.Name, "事件") || got.SeverityDict != "" {
+		t.Errorf("gpu.xid.154 应为无固定等级的恢复要求变更事件，得 %+v", got)
+	}
+	if got := m["gpu.xid.48"]; !strings.Contains(got.Name, "ECC") || strings.Contains(got.Name, "显存") {
+		t.Errorf("gpu.xid.48 应表示 ECC 错误，不限定显存，得 %q", got.Name)
 	}
 	// 服务器字典无线上等级列 → severity_online 全空；domain 显式 server；fragment 回链非空
 	if got := m["gpu.xid.48"]; got.SeverityOnline != "" || got.Domain != "server" || got.FragmentID == "" {

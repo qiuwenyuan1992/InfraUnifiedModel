@@ -51,6 +51,7 @@ export interface LookupResult {
 
 export interface RuleCondition {
   fact_key: string
+  label?: string
   op: string
   value: unknown
 }

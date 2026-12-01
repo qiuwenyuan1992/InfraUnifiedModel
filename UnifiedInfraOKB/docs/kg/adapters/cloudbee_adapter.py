@@ -24,7 +24,6 @@ import json
 import os
 import re
 import sys
-from datetime import date
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KG = os.path.dirname(HERE)
@@ -32,10 +31,9 @@ MAP_IN = os.path.join(KG, "raw/server/告警规则映射表.json")
 DICT_MD = os.path.join(KG, "故障字典-服务器.md")
 OUT = os.path.join(KG, "raw/server/alert_mappings.json")
 
-ADAPTER_VERSION = f"cloudbee-mechanical-v2:{date.today().isoformat()}"
-# v2（2026-11-23）：闭卷考试 46 条确认项转化为规则——路径形态归一（[:]. 族）、
-# lost 掉件族、SRAM/DRAM remap、overall_health/vd_fw 否定式、Power Draw throttle；
-# 考试判定的 18 条 dict_gap 形态按形态入桶（待人工复核）。
+ADAPTER_VERSION = "cloudbee-mechanical-v4:2026-12-01"
+# v4：区分确证卷状态与否定筛选。
+# v3：时钟限制按 DCGM 位值识别，不再把功耗读数或时钟事件当作 Xid。
 
 # ---------- 字典码表（硬约束 #1 的判据） ----------
 def load_dict_codes():
@@ -51,7 +49,6 @@ RULES_METRIC = {
     "DCGM_FI_DEV_ECC_DBE_VOL_TOTAL": ("gpu.ecc.vram.multi_bit", "dbe-vol"),
     "DCGM_FI_DEV_ECC_DBE_AGG_TOTAL": ("gpu.ecc.vram.multi_bit", "dbe-agg"),
     "DCGM_FI_DEV_MEMORY_STATUS": ("mtgpu.mem.status", "mem-status"),  # 字典 mtgpu.mem.status 观测值即 MEMORY_STATUS==1
-    "DCGM_FI_DEV_CLOCK_THROTTLE_REASONS": ("gpu.xid.43", "throttle"),  # 字典 xid.43 定义=温度/功耗触发 throttle
     # MLU 寒武纪
     "mlu_aggr_dram_ecc_dbe_count": ("mlu.ecc.dram.dbe", "mlu-dram-dbe"),
     "mlu_aggr_sram_ecc_threshold_exceed": ("mlu.ecc.sram.agg", "mlu-sram-agg"),
@@ -96,8 +93,6 @@ RULES_PATH = [
     (r"^\$\.dram_uncorrectable_volatile", "mlu.ecc.dram.dbe", "dram-ue-vol"),
     (r"^\$\.dram_uncorrectable_aggregate", "gpu.ecc.vram.multi_bit", "dram-ue-agg"),
     (r"^\$\.dram_correctable_volatile", "gpu.xid.95", "dram-ce-vol"),
-    # v2 考试确认：Power Draw 达 Current Power Limit = 功耗 throttle（xid.43 语义）
-    (r"^\$\.gpu_power\..*Power Draw", "gpu.xid.43", "power-draw-limit"),
     (r"^\$\.disk_status\.predictive_failure", "storage.disk.predictive_failure", "ds-pred"),
     (r"^\$\.disk_status\.media_error", "storage.disk.media_error", "ds-media"),
     (r"^\$\.disk_smart\.percentage_used", "storage.ssd.write_wear", "ssd-wear"),
@@ -105,8 +100,6 @@ RULES_PATH = [
     (r"^\$\.disk_smart\.critical_warning", "storage.disk.predictive_failure", "ds-critwarn"),
     # v2 考试确认：overall_health 否定式（非 PASSED）→ 盘故障
     (r"^\$\.disk_details\.overall_health", "storage.disk.fault", "overall-health"),
-    # v2 考试确认：固件版本否定式（非 OK/Optimal 族）→ VD 降级
-    (r"^\$\.vd_fw", "storage.vd.degraded", "vd-fw"),
     (r"^\$\.nvlink_state_all_down", "gpu.nvlink.p2p.error", "nvlink"),
 ]
 
@@ -142,8 +135,6 @@ RULES_EXPR = [
     (r"abs\(delta\(machine_npu_nums", "npu.offline", "npu-drop"),
     (r"count by \(instance, modelName\) \(DCGM_FI_DEV_GPU_UTIL\)|count by \(instance\) \(DCGM_FI_DEV_GPU_UTIL\)", "gpu.slot.drop", "gpu-count-drop"),
     (r"max_over_time\(npu_chip_link_up_num", "npu.link.down", "npu-link-flap"),
-    (r"\$\.raid_tools == ssacli AND \$\.vd_state\[?\]?:?\.?state == Interim", "storage.vd.rebuilding", "vd-rebuild"),
-    (r"\$\.raid_tools", "storage.vd.degraded", "vd-degraded"),  # arcconf/storcli64 vd_state != Optimal
     (r"\$\.raid_card\.", "storage.raid.bbu.depleted", "raid-bbu"),
     (r"\$\.increase_errors", "server.nic.crc_error", "nic-errors"),
     # v2 考试确认：lost 掉件族——*_error == lost 是实体掉件语义（推翻 v1"采集通道"误判）
@@ -184,9 +175,33 @@ EXCLUDED = [
     (r"state == (CFShld|Configured - shielded|Unknown|Unsupport)", "excl-disk-protected", "盘保护/未知态——非故障语义（受盾/未知/不支持）"),
 ]
 
+# DCGM v4.7.0 dcgm_fields.h：只编码有明确限频语义的位；同步/时钟配置等不单独报异常。
+CLOCK_BITS = {0x04: "sw-power-cap", 0x08: "hw-slowdown", 0x20: "sw-thermal",
+              0x40: "hw-thermal", 0x80: "hw-power-brake"}
+CLOCK_METRIC = r"DCGM_FI_DEV_(?:CLOCK_THROTTLE|CLOCKS_EVENT)_REASONS"
+
+
 def classify(expr, fault_type):
     """返回 (code, rule_id) 或 (None, bucket)——bucket ∈ parse_fail/adapter_gap/dict_gap。"""
     e = normalize(expr.strip())
+
+    # 卷状态先于通用规则：只接收完整等式，可带单个工具条件；不从 OR 或排除列表推定状态。
+    if re.search(r"\$\.(?:vd_state|vd_fw|raid_tools)\b", e):
+        m = re.fullmatch(r"(?:\$\.raid_tools\s*==\s*(\w+)\s+AND\s+)?"
+                         r"\$\.vd_state\.state\s*==\s*(Degraded|Failed|Interim Recovery)", e)
+        if m:
+            tool, state = m.groups()
+            if state == "Degraded":
+                return "storage.vd.degraded", "vd-degraded"
+            if state == "Failed":
+                return None, ("dict_gap", "虚拟盘确证 Failed，字典无卷失败码")
+            if tool == "ssacli":
+                return "storage.vd.rebuilding", "vd-rebuild"
+        if "$.vd_fw" in e:
+            return None, ("adapter_gap", "vd_fw 筛选未确证虚拟盘状态")
+        if re.search(r"\$\.vd_state\.state\s*!=\s*Optimal\b", e):
+            return None, ("adapter_gap", "排除 Optimal 不能确定具体虚拟盘状态")
+        return None, ("adapter_gap", "表达式未确证单一可映射的虚拟盘状态")
 
     # 1) XID 值域分派（观测族 og:dcgm-xid / og:mtgpu-xid）
     m = re.match(r"^DCGM_FI_DEV_XID_ERRORS\s*==\s*(\d+)", e)
@@ -200,6 +215,22 @@ def classify(expr, fault_type):
         if code in DICT:
             return code, "xid-value"
         return None, ("dict_gap", f"XID {v} 无字典表行")
+
+    if re.search(rf"\b{CLOCK_METRIC}\b", e):
+        m = re.fullmatch(rf"{CLOCK_METRIC}\s*==\s*(0[xX][A-Fa-f0-9]+|[0-9]+)", e)
+        if m:
+            literal = m.group(1)
+            mask = int(literal, 16 if literal.lower().startswith('0x') else 10)
+            # 字段 112 只接受已知位，避免将 DCGM 空值/未知掩码当成置位。
+            if mask <= 0x1ff:
+                active = [name for bit, name in CLOCK_BITS.items() if mask & bit]
+                if active:
+                    return "gpu.clock.throttled", "clock-reasons:" + "+".join(active)
+                return None, ("excluded", "无异常限频位：无置位、空闲、配置或同步状态")
+        return None, ("adapter_gap", "表达式未筛明确切的 DCGM 限频位")
+
+    if re.match(r"^\$\.gpu_power\..*?Power Draw\s*(?:>=|>)", e):
+        return None, ("dict_gap", "GPU 功耗读数过阈：字典无对应码，不能证明限频或 POWER_CAP 置位")
 
     # 1.5) 闭卷考试判定的 dict_gap 形态（先于码族兜底，待人工复核）
     for pat, why in EXAM_DICT_GAP:
@@ -298,7 +329,7 @@ def main():
         "adapter": "cloudbee",
         "adapter_version": ADAPTER_VERSION,
         "source": "raw/server/告警规则映射表.json（232 条，id⊆cloudbee 926 策略池）",
-        "dict_baseline": "故障字典-服务器.md（148 码，2026-12-01 补码 NVSwitch/MLUlink 后对账）",
+        "dict_baseline": f"故障字典-服务器.md（{len(DICT)} 码，含独立 GPU 时钟限制观测）",
         "counts": {
             "total": len(src), "mapped": len(mappings),
             "parse_fail": len(buckets["parse_fail"]),

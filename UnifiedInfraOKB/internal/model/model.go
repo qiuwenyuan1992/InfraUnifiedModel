@@ -196,7 +196,8 @@ type AnomalyAlias struct {
 // FactKey 为观测事实键；Op 仅支持受控枚举，不执行任意脚本。
 type ConditionClause struct {
 	FactKey string      `json:"fact_key"`
-	Op      string      `json:"op"` // eq/ne/gt/lt/gte/lte/exists
+	Label   string      `json:"label,omitempty"` // 给核验人的事实说明，不参与求值
+	Op      string      `json:"op"`              // eq/ne/gt/lt/gte/lte/exists
 	Value   interface{} `json:"value"`
 }
 
@@ -281,7 +282,7 @@ type UnmappedSignature struct {
 	Reason         string `gorm:"size:512"`
 	AdapterVersion string `gorm:"size:64"`
 	Status         string `gorm:"size:16;default:pending;index"` // pending / resolved（裁决后回填 anomaly_id）
-	AnomalyID      string `gorm:"size:36"`                      // 人工裁决映射后回填
+	AnomalyID      string `gorm:"size:36"`                       // 人工裁决映射后回填
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 }

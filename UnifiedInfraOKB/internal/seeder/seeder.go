@@ -127,7 +127,7 @@ func inferFragments() []string {
 		`{"anomaly": "power.rack.busbar.input_lost", "code": "power.rack.busbar.input_lost", "name": "机柜母线掉电", "severity_online": "P0", "severity_dict": "P1"}`,
 		`{"anomaly": "power.rack.pdu.output_lost_dual", "code": "power.rack.pdu.output_lost_dual", "name": "PDU 双路掉电", "severity_online": "P1", "severity_dict": "P2"}`,
 		`{"anomaly": "power.rack.pdu.output_lost_single", "code": "power.rack.pdu.output_lost_single", "name": "PDU 单路掉电", "severity_online": "P2", "severity_dict": "P2"}`,
-		`{"anomaly": "power.rack.cabinet.over_tech", "code": "power.rack.cabinet.over_tech", "name": "机柜超技术规格（上电涌流）", "severity_online": "P2", "severity_dict": "P2"}`,
+		`{"anomaly": "power.rack.cabinet.over_tech", "code": "power.rack.cabinet.over_tech", "name": "机柜总电流超过技术限值", "severity_online": "P2", "severity_dict": "P2"}`,
 		`{"anomaly": "power.psu.fault", "code": "power.psu.fault", "name": "动环电源故障", "severity_online": "P4"}`,
 		`{"anomaly": "server.psu.input_lost", "code": "server.psu.input_lost", "name": "服务器电源输入丢失", "severity_online": "P2", "severity_dict": "P1", "clock_hint": "seconds"}`,
 		`{"anomaly": "server.psu.redundancy_lost", "code": "server.psu.redundancy_lost", "name": "服务器电源冗余丢失", "severity_dict": "P2"}`,
@@ -156,10 +156,10 @@ func inferFragments() []string {
 		`{"anomaly": "server.thermal.temp.critical", "code": "server.thermal.temp.critical", "name": "服务器过温严重告警", "severity_dict": "P2", "clock_hint": "seconds"}`,
 		`{"anomaly": "env.room.smoke", "code": "env.room.smoke", "name": "机房烟雾（预留）", "node_kind": "placeholder", "severity_online": "P0", "severity_dict": "P1", "clock_hint": "hours"}`,
 		`{"anomaly": "net.device.thermal.alarm", "code": "net.device.thermal.alarm", "name": "交换机温度告警", "severity_online": "P2", "severity_dict": "P2"}`,
-		`{"anomaly": "gpu.perf.degrade", "code": "gpu.perf.degrade", "name": "GPU 降频", "severity_dict": "P3"}`,
+		`{"anomaly": "gpu.perf.degrade", "code": "gpu.perf.degrade", "name": "GPU 性能降级", "severity_dict": "P3"}`,
 		`{"anomaly": "power.cdu.power.abnormal", "code": "power.cdu.power.abnormal", "name": "CDU 供电异常", "severity_online": "P1", "severity_dict": "P2"}`,
 		`{"anomaly": "power.cdu.pump.fault_secondary", "code": "power.cdu.pump.fault_secondary", "name": "CDU 二次泵故障", "severity_online": "P1", "severity_dict": "P2"}`,
-		`{"anomaly": "power.cdu.supply_temp.abnormal_secondary", "code": "power.cdu.supply_temp.abnormal_secondary", "name": "CDU 一次侧供液温度异常", "severity_online": "P1", "severity_dict": "P2"}`,
+		`{"anomaly": "power.cdu.supply_temp.abnormal_secondary", "code": "power.cdu.supply_temp.abnormal_secondary", "name": "CDU 二次侧供液温度异常", "severity_online": "P1", "severity_dict": "P2"}`,
 		`{"anomaly": "net.protocol.bfd.down", "code": "net.protocol.bfd.down", "name": "BFD Down", "severity_online": "P2", "severity_dict": "P2"}`,
 		`{"anomaly": "net.protocol.bgp.peer_down", "code": "net.protocol.bgp.peer_down", "name": "BGP 邻居 Down", "severity_online": "P2", "severity_dict": "P2"}`,
 		`{"anomaly": "net.port.flapping", "code": "net.port.flapping", "name": "端口震荡", "severity_online": "P1", "severity_dict": "P2"}`,
@@ -172,13 +172,11 @@ func inferFragments() []string {
 		`{"anomaly": "storage.vd.degraded", "code": "storage.vd.degraded", "name": "虚拟盘降级", "severity_dict": "P1"}`,
 		`{"anomaly": "server.board.backplane.fault", "code": "server.board.backplane.fault", "name": "背板故障", "severity_dict": "P1"}`,
 		`{"anomaly": "server.fan.underspeed", "code": "server.fan.underspeed", "name": "风扇转速低", "severity_dict": "P2"}`,
-		`{"anomaly": "gpu.xid.154", "code": "gpu.xid.154", "name": "GPU Xid 154（需恢复动作）", "note": "处置建议：0x1 复位后未恢复 → 按换卡处理（复位失败是实例状态位不建码——2026-11-23 拍板）"}`, // 字典变体分级（0x1→P2/0x2→P1）住条件边上，节点不落单值
+		`{"anomaly": "gpu.xid.154", "code": "gpu.xid.154", "name": "GPU 恢复要求变更（Xid 154）", "node_kind": "event"}`,
 		`{"anomaly": "server.sys.reboot.unexpected", "code": "server.sys.reboot.unexpected", "name": "服务器非计划重启"}`,
 
 		// §一 same_event（infer 行）
 		`{"source": "server.nic.link_down", "target": "net.port.down", "edge_kind": "same_event"}`,
-		`{"source": "server.psu.input_lost", "target": "power.rack.pdu.output_lost_dual", "edge_kind": "same_event"}`,
-		`{"source": "server.psu.redundancy_lost", "target": "power.rack.pdu.output_lost_single", "edge_kind": "same_event"}`,
 		// 交换机 PSU 自身故障与上游 PDU 双路失电须分别鉴别，不能当作同一事件。
 		// §二 same_family（infer 行）
 		`{"source": "server.optical.rx_power.abnormal", "target": "net.port.optical_power.abnormal", "edge_kind": "same_family"}`,
@@ -195,31 +193,27 @@ func inferFragments() []string {
 		`{"source": "power.genset.start_fail", "target": "power.ups.output_lost", "conditions": [{"fact_key": "mains_abnormal", "op": "eq", "value": "yes"}], "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
 		`{"source": "power.ups.output_lost", "target": "power.rack.busbar.input_lost", "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
 		`{"source": "power.rack.busbar.input_lost", "target": "power.rack.pdu.output_lost_dual", "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
-		`{"source": "power.rack.pdu.output_lost_dual", "target": "net.port.down", "conditions": [{"fact_key": "same_rack_tor_batch", "op": "eq", "value": "yes"}], "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
-		`{"source": "power.rack.pdu.output_lost_dual", "target": "power.rack.cabinet.over_tech", "conditions": [{"fact_key": "power_restore_window", "op": "eq", "value": "yes"}], "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
+		`{"source": "power.rack.pdu.output_lost_dual", "target": "net.port.down", "conditions": [{"fact_key": "same_rack_tor_batch", "op": "eq", "value": "yes"}, {"fact_key": "pdu_feeds_all_target_inputs", "op": "eq", "value": "yes"}, {"fact_key": "no_redundant_power", "op": "eq", "value": "yes"}], "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
+		`{"source": "power.rack.pdu.output_lost_dual", "target": "power.rack.cabinet.over_tech", "conditions": [{"fact_key": "power_restore_window", "op": "eq", "value": "yes"}, {"fact_key": "same_cabinet_power_domain", "op": "eq", "value": "yes"}, {"fact_key": "simultaneous_start_exceeds_cabinet_rating", "op": "eq", "value": "yes"}], "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
 		// §四 制冷链（ind 行在 industryFragments；此处为 infer 行）
-		`{"source": "cooling.chilled_water.pump_fault", "target": "cooling.chiller.fault", "conditions": [{"fact_key": "chilled_water_interlock", "op": "eq", "value": "tripped"}], "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
-		`{"source": "cooling.cooling_water.pump_fault", "target": "cooling.chiller.fault", "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
+		`{"source": "cooling.chilled_water.pump_fault", "target": "cooling.chiller.fault", "conditions": [{"fact_key": "pump_serves_target_chiller", "op": "eq", "value": "yes"}, {"fact_key": "chilled_water_interlock", "op": "eq", "value": "tripped"}], "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
+		`{"source": "cooling.cooling_water.pump_fault", "target": "cooling.chiller.fault", "conditions": [{"fact_key": "pump_serves_target_chiller", "op": "eq", "value": "yes"}, {"fact_key": "cooling_water_interlock", "op": "eq", "value": "tripped"}], "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
 		`{"source": "cooling.it_room.temp_mid", "target": "cooling.it_room.temp_high", "conditions": [{"fact_key": "no_intervention", "op": "eq", "value": "yes"}], "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
 		`{"source": "cooling.it_room.temp_high", "target": "cooling.it_room.temp_critical", "conditions": [{"fact_key": "no_intervention", "op": "eq", "value": "yes"}]}`,
-		`{"source": "cooling.it_room.temp_critical", "target": "server.thermal.temp.critical", "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
-		`{"source": "cooling.it_room.temp_critical", "target": "net.device.thermal.alarm", "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
+		`{"source": "cooling.it_room.temp_critical", "target": "server.thermal.temp.critical", "conditions": [{"fact_key": "device_in_affected_thermal_zone", "op": "eq", "value": "yes"}, {"fact_key": "device_inlet_heat_sustained", "op": "eq", "value": "yes"}], "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
+		`{"source": "cooling.it_room.temp_critical", "target": "net.device.thermal.alarm", "conditions": [{"fact_key": "device_in_affected_thermal_zone", "op": "eq", "value": "yes"}, {"fact_key": "device_inlet_heat_sustained", "op": "eq", "value": "yes"}], "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
 		// §五 液冷链（分钟级）
 		`{"source": "power.cdu.power.abnormal", "target": "power.cdu.pump.fault_secondary", "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
-		`{"source": "power.cdu.pump.fault_secondary", "target": "power.cdu.supply_temp.abnormal_secondary", "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
 		`{"source": "power.cdu.supply_temp.abnormal_secondary", "target": "server.thermal.temp.critical", "conditions": [{"fact_key": "air_cooling_backup", "op": "eq", "value": "no"}], "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
 		// §六 网络域（秒级）
-		`{"source": "net.device.psu.fault", "target": "net.port.down", "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
-		`{"source": "net.protocol.bfd.down", "target": "net.protocol.bgp.peer_down", "conditions": [{"fact_key": "bgp_peer_bfd", "op": "eq", "value": "enabled"}], "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
+		`{"source": "net.device.psu.fault", "target": "net.port.down", "conditions": [{"fact_key": "same_target_device_window", "op": "eq", "value": "yes"}, {"fact_key": "no_redundant_power", "op": "eq", "value": "yes"}], "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
+		`{"source": "net.protocol.bfd.down", "target": "net.protocol.bgp.peer_down", "conditions": [{"fact_key": "bgp_peer_bfd", "op": "eq", "value": "enabled", "label": "目标邻居启用并绑定该 BFD 会话"}, {"fact_key": "bfd_session_down", "op": "eq", "value": "yes", "label": "绑定会话有实际 BFD Down 记录；仅预测可能后果，不证明 BGP 已中断"}], "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
 		`{"source": "net.port.flapping", "target": "net.port.down", "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
-		`{"source": "net.port.down", "target": "net.traffic.sudden_drop", "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
+		`{"source": "net.port.down", "target": "net.traffic.sudden_drop", "conditions": [{"fact_key": "same_port_window", "op": "eq", "value": "yes"}, {"fact_key": "port_carried_significant_traffic", "op": "eq", "value": "yes"}], "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
 		`{"source": "net.port.down", "target": "net.traffic.zero", "conditions": [{"fact_key": "single_uplink", "op": "eq", "value": "yes"}], "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
 		`{"source": "net.device.psu.fault", "target": "server.sys.bmc.unreachable", "conditions": [{"fact_key": "device_role", "op": "eq", "value": "MGT"}], "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
 		// §七 服务器域（infer 行）
-		`{"source": "server.board.backplane.fault", "target": "storage.disk.fault", "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
-		`{"source": "server.fan.underspeed", "target": "server.thermal.temp.critical", "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
-		// gpu.xid.154 → gpu.reset.fail 边已删（2026-11-23 拍板）：复位失败是处置结果状态位不建码，
-		// 语义转处置建议（节点 note + 服务器字典 gpu.xid.154 行）。
+		`{"source": "server.fan.underspeed", "target": "server.thermal.temp.critical", "conditions": [{"fact_key": "same_target_device_window", "op": "eq", "value": "yes"}, {"fact_key": "remaining_airflow_insufficient", "op": "eq", "value": "yes"}], "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
 		// 告警入口（infer 级）
 		`{"anomaly": "net.port.down", "alert": "ALERT-LINK-DOWN"}`,
 		`{"anomaly": "net.port.flapping", "alert": "ALERT-PORT-FLAPPING"}`,
@@ -240,23 +234,18 @@ func runtimeFragments() []string {
 		`{"anomaly": "power.psu.fault", "code": "power.psu.fault", "name": "动环电源故障", "severity_online": "P3", "clock_hint": "minutes", "alert": "T30alertPsuFault"}`,
 		// 电池放电：字典实证修正（策略池记 L4 不合理——放电中=系统靠电池续命）→ L1/P0；样本优先仲裁
 		`{"anomaly": "power.battery.discharge", "code": "power.battery.discharge", "name": "电池放电", "severity_online": "P0", "clock_hint": "minutes", "alert": "T30alertUpsBatteryDischarge"}`,
-		// §一 same_event（runtime 行）：事件同窗实证
-		// 2026-11-23 删：power.battery.discharge → power.ups.input_lost（放电是市电中断的下游信号，
-		// 因果边清单 §一已裁定该 same_event 不成立——"同一事实两侧观测"不涵盖因果链；因果方向由 §二 :143 承载）
-		`{"source": "server.nic.ib.fabric", "target": "net.ib.link.down", "edge_kind": "same_event"}`,
 		// §二 same_family（runtime 行）：CDU 漏液样本
 		`{"source": "power.cdu.leak", "target": "server.liquid.leakage", "edge_kind": "same_family"}`,
 		// 掉电聚合实证：双路失 → 宕机（秒级）
 		`{"source": "server.psu.input_lost", "target": "server.sys.crash.unexpected", "conditions": [{"fact_key": "psu_redundancy", "op": "eq", "value": "lost"}], "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
 		// 服务器掉电告警入口（金路径起点：诊断编排消费）
 		`{"anomaly": "server.psu.input_lost", "alert": "SERVER-PSU-INPUT-LOST"}`,
-		// GPU Xid 154 样本实证：恢复动作 0x2 → 节点重启（分钟级）
-		`{"anomaly": "gpu.xid.154", "code": "gpu.xid.154", "name": "GPU Xid 154（需恢复动作）", "alert": "GPU_XID_154"}`,
-		`{"source": "gpu.xid.154", "target": "server.sys.reboot.unexpected", "conditions": [{"fact_key": "recovery_action", "op": "eq", "value": "0x2"}], "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
+		// GPU Xid 154 的恢复动作是建议，不表示节点已经重启。
+		`{"anomaly": "gpu.xid.154", "code": "gpu.xid.154", "name": "GPU 恢复要求变更（Xid 154）", "node_kind": "event", "alert": "GPU_XID_154"}`,
 		// CPU 字典因果对（秒级）
 		`{"source": "server.cpu.tsc", "target": "server.cpu.clock.switch.hpet", "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
 		// 存储状态机实证：PD → VD（秒级）
-		`{"source": "storage.disk.fault", "target": "storage.vd.degraded", "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
+		`{"source": "storage.disk.fault", "target": "storage.vd.degraded", "conditions": [{"fact_key": "failed_disk_is_active_vd_member", "op": "eq", "value": "yes"}, {"fact_key": "vd_within_fault_tolerance", "op": "eq", "value": "yes"}], "time_constraints": "{\"delay_tier\":\"seconds\"}"}`,
 	}
 }
 
@@ -276,7 +265,7 @@ func vendorDocFragments() []string {
 		// CRC 错包超阈值触发 Error-Down（华为 CloudEngine 配置指南：
 		// trap-threshold crc-statistics 缺省 3 个/10 秒 + port crc-statistics trigger error-down，
 		// 该保护缺省未使能——条件边：配置了保护时才成立，防止可能性被放大成必然性）
-		`{"source": "net.port.crc_error", "target": "net.port.down", "conditions": [{"fact_key": "crc_error_down_protection", "op": "eq", "value": "enabled"}], "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
+		`{"source": "net.port.crc_error", "target": "net.port.down", "conditions": [{"fact_key": "same_port_window", "op": "eq", "value": "yes"}, {"fact_key": "crc_error_down_protection", "op": "eq", "value": "enabled"}, {"fact_key": "crc_error_down_threshold_exceeded", "op": "eq", "value": "yes"}], "time_constraints": "{\"delay_tier\":\"minutes\"}"}`,
 	}
 }
 

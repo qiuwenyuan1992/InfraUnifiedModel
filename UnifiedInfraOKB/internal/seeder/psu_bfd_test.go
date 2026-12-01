@@ -53,11 +53,20 @@ func TestSeedPSUAndPeerBFD(t *testing.T) {
 			t.Fatalf("PSU/PDU 间存在 %d 条无依据的边", n)
 		}
 	})
-	for _, tc := range []struct{ fact, want string }{{"", "unknown"}, {"enabled", "passed"}, {"disabled", ""}} {
-		t.Run("邻居BFD_"+tc.fact, func(t *testing.T) {
-			facts := map[string]interface{}{}
-			if tc.fact != "" {
-				facts["bgp_peer_bfd"] = tc.fact
+	// 前向预测不要求 BGP 已中断，但策略名和绑定本身不能证明源 BFD 事件。
+	for _, tc := range []struct {
+		name, binding, down string
+		want                []string
+	}{
+		{"仅策略及绑定", "enabled", "", []string{"passed", "unknown"}},
+		{"实际BFD已断可预测后果", "enabled", "yes", []string{"passed", "passed"}},
+		{"实际BFD仍在线", "enabled", "no", nil},
+		{"未绑定", "disabled", "yes", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			facts := map[string]interface{}{"policy_name": "BFD异常", "bgp_peer_bfd": tc.binding}
+			if tc.down != "" {
+				facts["bfd_session_down"] = tc.down
 			}
 			result, err := svc.Trace("net.protocol.bfd.down", 1, 5, facts, true)
 			if err != nil {
@@ -67,19 +76,14 @@ func TestSeedPSUAndPeerBFD(t *testing.T) {
 			for _, chain := range result.Chains {
 				for _, h := range chain.Hops {
 					if h.TargetCode == "net.protocol.bgp.peer_down" {
-						if len(h.Evaluations) != 1 || h.Evaluations[0].FactKey != "bgp_peer_bfd" {
-							t.Fatalf("BGP 边缺少该邻居的 BFD 配置条件: %+v", h.Evaluations)
+						for _, ev := range h.Evaluations {
+							got = append(got, string(ev.Result))
 						}
-						got = append(got, string(h.Evaluations[0].Result))
 					}
 				}
 			}
-			var want []string
-			if tc.want != "" {
-				want = []string{tc.want}
-			}
-			if !reflect.DeepEqual(got, want) {
-				t.Fatalf("BGP 边评估=%v，希望 %v", got, want)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("BGP 边评估=%v，希望 %v", got, tc.want)
 			}
 		})
 	}

@@ -1,6 +1,6 @@
 package integration
 
-// 字典 264 码全量入库集成测试（测试先行）：三份字典经 svc.Ingest 正式通道灌入 sqlite。
+// 三域字典全量入库集成测试：三份字典经 svc.Ingest 正式通道灌入临时 sqlite。
 // 依据：docs/kg/README.md 各层职责表（路径：字典提取 → svc.Ingest，kind=alert_strategy）。
 
 import (
@@ -30,7 +30,7 @@ func newTestStore(t *testing.T) *repository.Store {
 	return store
 }
 
-func TestSeedDictsIngestsAll264(t *testing.T) {
+func TestSeedDictsIngestsAllCodes(t *testing.T) {
 	store := newTestStore(t)
 	rep, err := seeder.SeedDicts(store, "../../docs/kg")
 	if err != nil {
@@ -39,8 +39,8 @@ func TestSeedDictsIngestsAll264(t *testing.T) {
 	if rep.Sources != 3 {
 		t.Errorf("应登记 3 个字典 source，得 %d", rep.Sources)
 	}
-	if rep.Anomalies != 266 {
-		t.Errorf("应新入 266 码（52+66+148，2026-11-23 闭卷考试补 2），得 %d", rep.Anomalies)
+	if rep.Anomalies != 269 {
+		t.Errorf("应新入 269 码（动环 52、网络 66、服务器 151），得 %d", rep.Anomalies)
 	}
 	// 幂等：重跑同内容不虚增
 	rep2, err := seeder.SeedDicts(store, "../../docs/kg")
@@ -82,8 +82,8 @@ func TestSeedDictsIngestsAll264(t *testing.T) {
 		t.Errorf("net.port.down discriminator 应点名 net.port.flapping，得 %q", pd.Discriminator)
 	}
 	x43d, _ := store.GetAnomalyByCode("gpu.xid.43")
-	if !strings.Contains(x43d.Discriminator, "gpu.perf.degrade") {
-		t.Errorf("gpu.xid.43 discriminator 应点名 gpu.perf.degrade，得 %q", x43d.Discriminator)
+	if !strings.Contains(x43d.Discriminator, "gpu.clock.throttled") {
+		t.Errorf("gpu.xid.43 discriminator 应区别于 gpu.clock.throttled，得 %q", x43d.Discriminator)
 	}
 	wdmOther, _ := store.GetAnomalyByCode("net.wdm.other")
 	if wdmOther.Discriminator != "" {
@@ -102,9 +102,9 @@ func TestSeedDictsAfterDemoData(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SeedDicts: %v", err)
 	}
-	// 264 减去与演示种子重叠的码数——具体值不硬编码，只验证 <264 且 >0
-	if rep.Anomalies == 0 || rep.Anomalies >= 264 {
-		t.Errorf("演示种子先入后字典应只新增未重叠码（0<new<264），得 %d", rep.Anomalies)
+	// 与演示种子重叠的码不重复新增。
+	if rep.Anomalies == 0 || rep.Anomalies >= 269 {
+		t.Errorf("演示种子先入后字典应只新增未重叠码（0<new<269），得 %d", rep.Anomalies)
 	}
 	// 演示种子的人工定稿等级不被字典声明清空（仲裁链：声明只补空位；
 	// server.nic.link_down 种子只有 severity_dict=P2 无 online——断言 dict 保留）

@@ -240,7 +240,7 @@
                   <ul v-if="row.conditions?.length">
                     <li v-for="(condition, i) in row.conditions" :key="i">
                       {{ formatRuleCondition(condition) }}
-                      <code v-if="pingFactLabels.has(condition.fact_key)" class="muted">{{ condition.fact_key }}</code>
+                      <code v-if="condition.label || pingFactLabels.has(condition.fact_key)" class="muted">{{ condition.fact_key }}</code>
                     </li>
                   </ul>
                   <span v-else class="muted">规则未列出验证条件</span>
@@ -761,15 +761,16 @@ const pingFactLabels = new Map(Object.entries({
   outband_shares_target_power_domain: '带外通道与目标共用供电域',
 }))
 
-function formatRuleCondition({ fact_key, op, value }: RuleCondition): string {
+function formatRuleCondition({ fact_key, label, op, value }: RuleCondition): string {
+  const displayName = label || pingFactLabels.get(fact_key)
   let expected = typeof value === 'string' ? value : JSON.stringify(value)
   if (fact_key === 'failed_ping_channel') {
     if (value === 'inband') expected = '带内（inband）'
     if (value === 'outband') expected = '带外（outband）'
-  } else if (pingFactLabels.has(fact_key) && value === 'yes') {
+  } else if (displayName && value === 'yes') {
     expected = '是'
   }
-  return `${pingFactLabels.get(fact_key) ?? fact_key} ${op === 'eq' ? '=' : op} ${expected}`
+  return `${displayName ?? fact_key} ${op === 'eq' ? '=' : op} ${expected}`
 }
 
 function edgeHealth(card: ScenarioCard): number {
