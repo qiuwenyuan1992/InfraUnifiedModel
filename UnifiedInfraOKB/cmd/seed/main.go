@@ -60,7 +60,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("seed: %w", err)
 	}
-	// 字典 264 码全量入库（2026-11-23 落地，入库流程说明 §十→§二）：
+	// 字典 264 码全量入库（2026-11-23 落地，路径见 docs/kg/README.md 各层职责表）：
 	// 经 svc.Ingest 正式通道（kind=alert_strategy），非 seeder 手编；
 	// 与演示种子同码幂等合并，等级按仲裁链（声明只补空位）。
 	drep, err := seeder.SeedDicts(store, envOr("OKB_KG_DIR", "docs/kg"))

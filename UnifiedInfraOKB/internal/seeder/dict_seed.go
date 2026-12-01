@@ -1,4 +1,4 @@
-// 字典 264 码全量入库（入库流程说明 §十 的落地）：三份故障字典经 svc.Ingest
+// 字典 264 码全量入库（路径见 docs/kg/README.md 各层职责表）：三份故障字典经 svc.Ingest
 // 正式通道摄取（kind=alert_strategy），提取器为 extractor.DictExtract——非 seeder 手编。
 // 纪律：字典只入 anomaly_types + fragments + evidences，不加因果边（边需实证源）；
 // 等级仲裁链由 service 层执行（声明只补空位，实测不被覆盖）。

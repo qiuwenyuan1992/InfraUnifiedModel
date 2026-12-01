@@ -28,7 +28,7 @@ var (
 )
 
 // levelToP 等级归一（权威：docs/kg/等级映射-三域汇总.md）。
-// 线上 S/L 四档、A 五档 → P0-P4；P 档输入按字典刻度推导（入库流程说明 §三：
+// 线上 S/L 四档、A 五档 → P0-P4；P 档输入按字典刻度推导（等级映射-三域汇总.md §三：
 // P0→P1；P1/P2→P2；P3/P4→P3）。输入先提取档位 token（容忍 **粗体**/注记/多档取首值），
 // 未识别返回空（宁缺勿错）。
 func levelToP(l string) string {
@@ -54,7 +54,7 @@ func levelToP(l string) string {
 	return ""
 }
 
-// dictPFromOnline 字典等级自线上等级推导（入库流程说明 §三）：
+// dictPFromOnline 字典等级自线上等级推导（等级映射-三域汇总.md §三）：
 // P0→P1；P1/P2→P2；P3/P4→P3。字典刻度 P1 最高。
 func dictPFromOnline(p string) string {
 	switch p {

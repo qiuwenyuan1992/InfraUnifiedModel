@@ -1,7 +1,7 @@
 package integration
 
 // 字典 264 码全量入库集成测试（测试先行）：三份字典经 svc.Ingest 正式通道灌入 sqlite。
-// 依据：docs/kg/故障字典-OKB入库流程说明.md §十（路径：字典提取 → svc.Ingest，kind=alert_strategy）。
+// 依据：docs/kg/README.md 各层职责表（路径：字典提取 → svc.Ingest，kind=alert_strategy）。
 
 import (
 	"path/filepath"
