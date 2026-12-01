@@ -1,0 +1,2121 @@
+{
+ "adapter": "netops",
+ "adapter_version": "netops-mechanical-v1:2026-12-01",
+ "source": "raw/network/netops_strategies.json（312 条，2026-11-30 重抓对账批次一致）",
+ "dict_baseline": "故障字典-网络.md（66 码，2026-11-23 对账）",
+ "counts": {
+  "total": 312,
+  "mapped": 259,
+  "parse_fail": 0,
+  "adapter_gap": 19,
+  "dict_gap": 0,
+  "excluded": 34
+ },
+ "mappings": [
+  {
+   "strategy_id": 20,
+   "signature": "【故障】端口CRC默认策略",
+   "stable_code": "net.port.crc_error",
+   "rule_id": "port-crc",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 26,
+   "signature": "【故障】出口75%默认策略",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 28,
+   "signature": "设备端口FLAPING策略",
+   "stable_code": "net.port.flapping",
+   "rule_id": "port-flap",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 32,
+   "signature": "【故障】专线流量超75%默认策略",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 36,
+   "signature": "【故障】设备板卡重启",
+   "stable_code": "net.device.card.reset",
+   "rule_id": "card-reset",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 37,
+   "signature": "【故障】设备主控板切换",
+   "stable_code": "net.device.engine.switchover",
+   "rule_id": "engine-sw",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 38,
+   "signature": "设备电源异常",
+   "stable_code": "net.device.psu.fault",
+   "rule_id": "psu",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 39,
+   "signature": "设备风扇异常",
+   "stable_code": "net.device.fan.fault",
+   "rule_id": "fan",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 41,
+   "signature": "设备堆叠异常",
+   "stable_code": "net.protocol.stack.fault",
+   "rule_id": "stack",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 42,
+   "signature": "【故障】设备板卡异常",
+   "stable_code": "net.device.card.fault",
+   "rule_id": "card-fault",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 60,
+   "signature": "设备端口状态异常【T1以上】",
+   "stable_code": "net.port.down",
+   "rule_id": "port-down",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 92,
+   "signature": "T0及T1设备探活[带内]",
+   "stable_code": "net.ping.inband.fail",
+   "rule_id": "ping-inband",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 111,
+   "signature": "【故障】设备探活[带外]",
+   "stable_code": "net.ping.outband.fail",
+   "rule_id": "ping-outband",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 142,
+   "signature": "设备MAC地址表异常",
+   "stable_code": "net.device.mac_table.fault",
+   "rule_id": "mac-table",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 148,
+   "signature": "设备ISIS邻居异常",
+   "stable_code": "net.protocol.isis.peer_down",
+   "rule_id": "isis",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 240,
+   "signature": "[专线接入区]端口CRC默认告警策略",
+   "stable_code": "net.port.crc_error",
+   "rule_id": "port-crc",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 242,
+   "signature": "[专线接入区]端口状态异常",
+   "stable_code": "net.port.down",
+   "rule_id": "port-down",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 243,
+   "signature": "[专线接入区]板卡重启策略",
+   "stable_code": "net.device.card.reset",
+   "rule_id": "card-reset",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 244,
+   "signature": "[专线接入区]板卡异常策略",
+   "stable_code": "net.device.card.fault",
+   "rule_id": "card-fault",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 245,
+   "signature": "[专线接入区]电源异常策略",
+   "stable_code": "net.device.psu.fault",
+   "rule_id": "psu",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 246,
+   "signature": "[专线接入区]风扇异常策略",
+   "stable_code": "net.device.fan.fault",
+   "rule_id": "fan",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 248,
+   "signature": "[专线接入区]设备探活带外",
+   "stable_code": "net.ping.outband.fail",
+   "rule_id": "ping-outband",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 254,
+   "signature": "设备BGP邻居异常",
+   "stable_code": "net.protocol.bgp.peer_down",
+   "rule_id": "bgp",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 258,
+   "signature": "商城核心机房端口drop出方向策略",
+   "stable_code": "net.port.drop",
+   "rule_id": "port-drop",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 259,
+   "signature": "设备ECC异常",
+   "stable_code": "net.device.ecc.error",
+   "rule_id": "ecc",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 260,
+   "signature": "托管区万国VIVO出口带宽",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 261,
+   "signature": "托管区中云信端口CRC",
+   "stable_code": "net.port.crc_error",
+   "rule_id": "port-crc",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 263,
+   "signature": "托管区万国机房CRC",
+   "stable_code": "net.port.crc_error",
+   "rule_id": "port-crc",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 276,
+   "signature": "【不包含T0】CPU默认超过85%告警",
+   "stable_code": "net.device.cpu.high",
+   "rule_id": "cpu",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 282,
+   "signature": "QOS丢包告警",
+   "stable_code": "net.port.qos_drop",
+   "rule_id": "port-qos",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 284,
+   "signature": "T1以上端口drop出方向默认策略",
+   "stable_code": "net.port.drop",
+   "rule_id": "port-drop",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 328,
+   "signature": "端口入流量10s采集默认策略[Telemetry]",
+   "stable_code": "net.traffic.burst",
+   "rule_id": "burst-10s",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 329,
+   "signature": "端口出流量10s采集默认策略(Telemetry)",
+   "stable_code": "net.traffic.burst",
+   "rule_id": "burst-10s",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 331,
+   "signature": "端口入流量毫秒采集默认策略",
+   "stable_code": "net.traffic.burst",
+   "rule_id": "burst-ms",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 332,
+   "signature": "端口出流量毫秒采集默认策略",
+   "stable_code": "net.traffic.burst",
+   "rule_id": "burst-ms",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 333,
+   "signature": "出口环比下降80%策略",
+   "stable_code": "net.traffic.sudden_drop",
+   "rule_id": "traffic-sudden-drop",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 337,
+   "signature": "5分钟设备端口DOWN策略【T0，T1】",
+   "stable_code": "net.port.down",
+   "rule_id": "port-down",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 371,
+   "signature": "CDN出口98%策略",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 414,
+   "signature": "1分钟-大数据-业务线-IN",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 415,
+   "signature": "5分钟-大数据-业务线-IN",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 416,
+   "signature": "1分钟-大数据-业务线-OUT",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 417,
+   "signature": "5分钟-大数据-业务线-OUT",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 418,
+   "signature": "1分钟-业务线-IN",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 419,
+   "signature": "5分钟-业务线-IN",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 420,
+   "signature": "1分钟-业务线-OUT",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 421,
+   "signature": "5分钟-业务线-OUT",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 422,
+   "signature": "1分钟-CDN-IN",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 423,
+   "signature": "5分钟-CDN-IN",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 424,
+   "signature": "1分钟-CDN-OUT",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 426,
+   "signature": "5分钟-CDN-OUT",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 427,
+   "signature": "宿迁五星专线-200M",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 430,
+   "signature": "【T0】CPU报警",
+   "stable_code": "net.device.cpu.high",
+   "rule_id": "cpu",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 431,
+   "signature": "默认超过80%",
+   "stable_code": "net.device.mem.high",
+   "rule_id": "mem-default",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 434,
+   "signature": "设备系统异常",
+   "stable_code": "net.device.system.fault",
+   "rule_id": "sys-fault",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 440,
+   "signature": "网络SYSLOG-Level(0-3)",
+   "stable_code": "net.syslog.severe",
+   "rule_id": "syslog-severe",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 450,
+   "signature": "自研交换机进程监控异常",
+   "stable_code": "net.device.process.fault",
+   "rule_id": "process",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 526,
+   "signature": "专线流量陡降80%报警",
+   "stable_code": "net.traffic.sudden_drop",
+   "rule_id": "traffic-sudden-drop",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 529,
+   "signature": "专线流量掉零报警",
+   "stable_code": "net.traffic.zero",
+   "rule_id": "traffic-zero",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 530,
+   "signature": "【故障】出口掉零策略",
+   "stable_code": "net.traffic.zero",
+   "rule_id": "traffic-zero",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 664,
+   "signature": "商业化客户云产品研发部-武汉金融港移动出口告警",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 665,
+   "signature": "商业化客户云产品研发部-武汉金融港联通出口告警",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 666,
+   "signature": "商业化客户云产品研发部-武汉金融港电信出口告警",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 777,
+   "signature": "【故障】荷兰出口75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 805,
+   "signature": "【故障】硬件资源异常",
+   "stable_code": "net.device.hw_resource.fault",
+   "rule_id": "hw-resource",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 807,
+   "signature": "锐捷端口updown异常延迟",
+   "stable_code": "net.port.up",
+   "rule_id": "port-up",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 808,
+   "signature": "【故障】香港骨干到谷歌云专线超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 815,
+   "signature": "设备BGP邻居异常-DE",
+   "stable_code": "net.protocol.bgp.peer_down",
+   "rule_id": "bgp",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 821,
+   "signature": "1分钟-HST-IN",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 827,
+   "signature": "1分钟-HST-OUT",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 828,
+   "signature": "1分钟-边缘计算-IN",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 829,
+   "signature": "1分钟-边缘计算-OUT",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 830,
+   "signature": "5分钟-HST-IN",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 832,
+   "signature": "5分钟-HST-OUT",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 833,
+   "signature": "5分钟-边缘计算-IN",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 834,
+   "signature": "5分钟-边缘计算-OUT",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 835,
+   "signature": "【故障】马驹桥出口超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 836,
+   "signature": "【故障】商城亦庄移动出口超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 871,
+   "signature": "包守恒监控策略[PR设备]",
+   "stable_code": "net.pkg.conservation",
+   "rule_id": "pkg-conservation",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 876,
+   "signature": "【故障】廊坊联通出口超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 886,
+   "signature": "包守恒监控默认策略",
+   "stable_code": "net.pkg.conservation",
+   "rule_id": "pkg-conservation",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 889,
+   "signature": "包守恒监控策略[LE设备]",
+   "stable_code": "net.pkg.conservation",
+   "rule_id": "pkg-conservation",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 890,
+   "signature": "包守恒监控策略[CISCO设备]",
+   "stable_code": "net.pkg.conservation",
+   "rule_id": "pkg-conservation",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 893,
+   "signature": "包守恒监控策略[马驹桥设备]",
+   "stable_code": "net.pkg.conservation",
+   "rule_id": "pkg-conservation",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 906,
+   "signature": "【故障】设备温度异常",
+   "stable_code": "net.device.thermal.alarm",
+   "rule_id": "thermal",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 940,
+   "signature": "设备端口状态异常【T1】",
+   "stable_code": "net.port.down",
+   "rule_id": "port-down",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 961,
+   "signature": "设备OSPF邻居异常",
+   "stable_code": "net.protocol.ospf.peer_down",
+   "rule_id": "ospf",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 962,
+   "signature": "设备CPU异常",
+   "stable_code": "net.device.cpu.high",
+   "rule_id": "cpu",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 963,
+   "signature": "Juniper设备攻击异常",
+   "stable_code": "net.security.attack",
+   "rule_id": "attack",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 964,
+   "signature": "设备NAT服务异常",
+   "stable_code": "net.device.nat.fault",
+   "rule_id": "nat",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 965,
+   "signature": "设备内存异常",
+   "stable_code": "net.device.mem.high",
+   "rule_id": "mem",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 966,
+   "signature": "防火墙HA状态异常",
+   "stable_code": "net.fw.ha.fault",
+   "rule_id": "fw-ha",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 967,
+   "signature": "设备时钟异常",
+   "stable_code": "net.protocol.clock.fault",
+   "rule_id": "clock",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 968,
+   "signature": "设备BFD异常",
+   "stable_code": "net.protocol.bfd.down",
+   "rule_id": "bfd",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 969,
+   "signature": "设备路由表异常",
+   "stable_code": "net.protocol.route.fault",
+   "rule_id": "route",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 970,
+   "signature": "设备M-LAG异常",
+   "stable_code": "net.protocol.mlag.fault",
+   "rule_id": "mlag",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 971,
+   "signature": "防火墙隧道异常",
+   "stable_code": "net.fw.tunnel.fault",
+   "rule_id": "fw-tunnel",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 972,
+   "signature": "设备地址冲突",
+   "stable_code": "net.protocol.ip.conflict",
+   "rule_id": "ip-conflict",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 973,
+   "signature": "设备组播异常",
+   "stable_code": "net.protocol.multicast.fault",
+   "rule_id": "multicast",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 974,
+   "signature": "设备STP异常",
+   "stable_code": "net.protocol.stp.fault",
+   "rule_id": "stp",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 975,
+   "signature": "设备登陆扫描异常",
+   "stable_code": "net.device.loginscan",
+   "rule_id": "loginscan",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 976,
+   "signature": "设备SNMP异常",
+   "stable_code": "net.device.snmp.fault",
+   "rule_id": "snmp",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1579,
+   "signature": "防火墙新建会话数",
+   "stable_code": "net.fw.concurrency.high",
+   "rule_id": "fw-conc",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1580,
+   "signature": "防火墙总会话数超过50%",
+   "stable_code": "net.fw.session.exhausted",
+   "rule_id": "fw-session",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1581,
+   "signature": "腾讯云出口70%超限",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1582,
+   "signature": "将军澳出口超5G",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1583,
+   "signature": "科技SLB超限50%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-generic",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1589,
+   "signature": "高阈值90%",
+   "stable_code": "net.device.mem.high",
+   "rule_id": "mem-high",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1590,
+   "signature": "锐捷cpu巡检",
+   "stable_code": "net.device.cpu.high",
+   "rule_id": "cpu",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1605,
+   "signature": "商业化安利出口带宽-云泰-广州IDC",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1607,
+   "signature": "【故障】商城中云信移动出口超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1609,
+   "signature": "测试区限速1G",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-generic",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1610,
+   "signature": "设备配置异常",
+   "stable_code": "net.device.config.fault",
+   "rule_id": "config",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1611,
+   "signature": "海口人行端口UP告警",
+   "stable_code": "net.port.up",
+   "rule_id": "port-up",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1612,
+   "signature": "海口人行端口异常告警",
+   "stable_code": "net.port.down",
+   "rule_id": "port-down",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1615,
+   "signature": "VPN状态异常",
+   "stable_code": "net.vpn.state.fault",
+   "rule_id": "vpn",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1616,
+   "signature": "【故障】金融专线流量超75%默认策略",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1617,
+   "signature": "【故障】金融专线丢包超90%默认策略",
+   "stable_code": "net.traffic.loss",
+   "rule_id": "traffic-loss",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1618,
+   "signature": "VPN具体实例流量超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-objpct",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1619,
+   "signature": "金融专线延迟异常",
+   "stable_code": "net.traffic.latency",
+   "rule_id": "traffic-latency",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1620,
+   "signature": "设备ACL资源异常",
+   "stable_code": "net.device.acl.exhausted",
+   "rule_id": "acl",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1621,
+   "signature": "酒仙桥VPN流量75%(300M)",
+   "stable_code": "net.vpn.state.fault",
+   "rule_id": "vpn",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1624,
+   "signature": "重庆南岸出口75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1625,
+   "signature": "【故障】出口75%默认策略(10s)",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1628,
+   "signature": "专线流量超75%(10s)",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1653,
+   "signature": "波分其他告警",
+   "stable_code": "net.wdm.other",
+   "rule_id": "wdm-other",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1654,
+   "signature": "波分业务告警",
+   "stable_code": "net.wdm.service.alarm",
+   "rule_id": "wdm-svc",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1655,
+   "signature": "波分倒换故障",
+   "stable_code": "net.wdm.switch.fault",
+   "rule_id": "wdm-switch",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1656,
+   "signature": "波分线路故障",
+   "stable_code": "net.wdm.line.fault",
+   "rule_id": "wdm-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1657,
+   "signature": "波分硬件故障",
+   "stable_code": "net.wdm.hw.fault",
+   "rule_id": "wdm-hw",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1660,
+   "signature": "金融重要专线流量超75%默认策略",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1668,
+   "signature": "【故障】金融专线丢包超90%重要专线",
+   "stable_code": "net.traffic.loss",
+   "rule_id": "traffic-loss",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1669,
+   "signature": "北京交行POS物联网专线中断",
+   "stable_code": "net.line.probe.fail",
+   "rule_id": "line-probe",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1670,
+   "signature": "北京农行POS物联网专线中断",
+   "stable_code": "net.line.probe.fail",
+   "rule_id": "line-probe",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1671,
+   "signature": "北京建行POS物联网专线中断",
+   "stable_code": "net.line.probe.fail",
+   "rule_id": "line-probe",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1672,
+   "signature": "上海银联商务电信专线中断",
+   "stable_code": "net.line.probe.fail",
+   "rule_id": "line-probe",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1673,
+   "signature": "上海银联商务联通专线中断",
+   "stable_code": "net.line.probe.fail",
+   "rule_id": "line-probe",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1674,
+   "signature": "网联-BJ10专线中断",
+   "stable_code": "net.line.probe.fail",
+   "rule_id": "line-probe",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1675,
+   "signature": "网联-BJ11专线中断",
+   "stable_code": "net.line.probe.fail",
+   "rule_id": "line-probe",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1676,
+   "signature": "网联-SH20专线中断",
+   "stable_code": "net.line.probe.fail",
+   "rule_id": "line-probe",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1677,
+   "signature": "网联-SZ30专线中断",
+   "stable_code": "net.line.probe.fail",
+   "rule_id": "line-probe",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1678,
+   "signature": "重庆人行专线中断",
+   "stable_code": "net.line.probe.fail",
+   "rule_id": "line-probe",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1679,
+   "signature": "上海人行专线中断",
+   "stable_code": "net.line.probe.fail",
+   "rule_id": "line-probe",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1680,
+   "signature": "海口人行专线中断",
+   "stable_code": "net.line.probe.fail",
+   "rule_id": "line-probe",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1681,
+   "signature": "联通POS物联网专线中断",
+   "stable_code": "net.line.probe.fail",
+   "rule_id": "line-probe",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1682,
+   "signature": "移动POS物联网专线中断",
+   "stable_code": "net.line.probe.fail",
+   "rule_id": "line-probe",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1709,
+   "signature": "金融重要专线流量90%高阈值",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1716,
+   "signature": "crc连续告警",
+   "stable_code": "net.port.crc_error",
+   "rule_id": "port-crc",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1718,
+   "signature": "工商银行专线流量超75%告警",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1719,
+   "signature": "民生银行专线流量超75%告警",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1721,
+   "signature": "浙商专线流量超75%告警",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1724,
+   "signature": "上海黄金交易所专线流量超75%告警",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1729,
+   "signature": "设备NQA检测异常",
+   "stable_code": "net.nqa.fault",
+   "rule_id": "nqa",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1730,
+   "signature": "固安布拉格出口500M",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1731,
+   "signature": "T0及T1金融带外探活[带外]",
+   "stable_code": "net.ping.outband.fail",
+   "rule_id": "ping-outband",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1732,
+   "signature": "中云信集团上云高阈值",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1734,
+   "signature": "零售T2及以上0和4队列DROP(900秒2次)",
+   "stable_code": "net.port.queue_drop",
+   "rule_id": "port-qdrop",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1736,
+   "signature": "零售T2及以上0和4队列DROP(600秒2次)",
+   "stable_code": "net.port.queue_drop",
+   "rule_id": "port-qdrop",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1737,
+   "signature": "香港-荷兰专线20G告警",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1738,
+   "signature": "【故障】金融专线丢包超90%默认策略-业务线",
+   "stable_code": "net.traffic.loss",
+   "rule_id": "traffic-loss",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1739,
+   "signature": "端口drop出方向默认策略-HST",
+   "stable_code": "net.port.drop",
+   "rule_id": "port-drop",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1742,
+   "signature": "混布专线策略(90%)",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1743,
+   "signature": "【故障】CKG60-LFG21流量超80%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-objpct",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1744,
+   "signature": "【故障】零售永丰电信超限",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-generic",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1745,
+   "signature": "【故障】华北代播电信超限",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-generic",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1756,
+   "signature": "T2及以上设备探活[带内]",
+   "stable_code": "net.ping.inband.fail",
+   "rule_id": "ping-inband",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1757,
+   "signature": "金融T2及以上设备探活[带外]",
+   "stable_code": "net.ping.outband.fail",
+   "rule_id": "ping-outband",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1758,
+   "signature": "A5-出口75%默认策略10s",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1762,
+   "signature": "A5-设备板卡异常",
+   "stable_code": "net.device.card.fault",
+   "rule_id": "card-fault",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1766,
+   "signature": "HST-设备端口状态异常【T1以上】",
+   "stable_code": "net.port.down",
+   "rule_id": "port-down",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1771,
+   "signature": "A5-专线流量陡降80%报警",
+   "stable_code": "net.traffic.sudden_drop",
+   "rule_id": "traffic-sudden-drop",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1774,
+   "signature": "光模块性能异常",
+   "stable_code": "net.optical.perf.degrade",
+   "rule_id": "optical",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1775,
+   "signature": "【故障】固安电信商城出口超限",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1779,
+   "signature": "荷兰AWS专线超限",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-generic",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1780,
+   "signature": "设备BGP邻居异常-仅供订阅",
+   "stable_code": "net.protocol.bgp.peer_down",
+   "rule_id": "bgp",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1786,
+   "signature": "端口组专线流量徒降80%报警",
+   "stable_code": "net.traffic.sudden_drop",
+   "rule_id": "traffic-sudden-drop",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1787,
+   "signature": "[故障]SZX53_CLD_CM(深圳移动50M)超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-objpct",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1790,
+   "signature": "端口组出口流量徒降80%报警",
+   "stable_code": "net.traffic.sudden_drop",
+   "rule_id": "traffic-sudden-drop",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1791,
+   "signature": "端口组出口流量掉零报警",
+   "stable_code": "net.traffic.zero",
+   "rule_id": "traffic-zero",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1793,
+   "signature": "端口组专线流量掉零",
+   "stable_code": "net.traffic.zero",
+   "rule_id": "traffic-zero",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1794,
+   "signature": "荷兰-香港掉0",
+   "stable_code": "net.traffic.zero",
+   "rule_id": "traffic-zero",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1795,
+   "signature": "专线90%超限",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1797,
+   "signature": "【故障】金融世纪互联超限",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-generic",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1798,
+   "signature": "端口组-商城亦庄移动出口超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1799,
+   "signature": "端口组-金融世纪互联超限",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-generic",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1800,
+   "signature": "端口组-SZX53_CLD_CM(深圳移动50M)超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-objpct",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1801,
+   "signature": "端口组-荷兰AWS专线超限",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-generic",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1804,
+   "signature": "端口组-商城固安电信出口超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1805,
+   "signature": "端口组-A5-出口75%默认策略10s",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1806,
+   "signature": "端口组-华北代播电信超限",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-generic",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1807,
+   "signature": "端口组-商城永丰电信出口流量超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1808,
+   "signature": "端口组-中云信集团上云高阈值",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1809,
+   "signature": "端口组-固安布拉格出口1G",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1810,
+   "signature": "端口组-重庆南岸出口75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1811,
+   "signature": "端口组-测试区限速1G",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-generic",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1812,
+   "signature": "端口组-商城中云信移动出口超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1813,
+   "signature": "端口组-科技SLB超限50%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-generic",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1814,
+   "signature": "端口组-将军澳出口超5G",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1815,
+   "signature": "端口组-腾讯云出口70%超限",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1817,
+   "signature": "端口组-商城廊坊联通出口超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1818,
+   "signature": "端口组-商城马驹桥电信出口超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1819,
+   "signature": "端口组-香港骨干到谷歌云专线超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1820,
+   "signature": "端口组-荷兰出口75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1821,
+   "signature": "端口组-宿迁五星专线-200M",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1822,
+   "signature": "端口组-CDN出口98%策略",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1823,
+   "signature": "端口组-托管区万国VIVO出口带宽",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1824,
+   "signature": "端口组-出口75%默认策略",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1825,
+   "signature": "端口组-专线90%超限",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1826,
+   "signature": "端口组-A5-专线流量陡降80%报警",
+   "stable_code": "net.traffic.sudden_drop",
+   "rule_id": "traffic-sudden-drop",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1827,
+   "signature": "端口组-CKG60-LFG21流量超80%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-objpct",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1829,
+   "signature": "端口组-混布专线策略(90%)",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1830,
+   "signature": "端口组-香港-荷兰专线20G告警",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1831,
+   "signature": "端口组-大数据业务专线策略(高静态阈值)",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1832,
+   "signature": "端口组-专线流量陡降80%报警",
+   "stable_code": "net.traffic.sudden_drop",
+   "rule_id": "traffic-sudden-drop",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1833,
+   "signature": "端口组-专线流量掉零报警",
+   "stable_code": "net.traffic.zero",
+   "rule_id": "traffic-zero",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1834,
+   "signature": "端口组-专线流量陡降80%报警-alarm",
+   "stable_code": "net.traffic.sudden_drop",
+   "rule_id": "traffic-sudden-drop",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1835,
+   "signature": "端口组-北京-荷兰专线(300M)",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1838,
+   "signature": "端口组-大数据业务专线策略(高静态阈值)-alarm",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1839,
+   "signature": "端口组-专线流量超75%默认策略",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1840,
+   "signature": "默认超过80%(1分钟)",
+   "stable_code": "net.device.mem.high",
+   "rule_id": "mem-default",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1841,
+   "signature": "高阈值90%(1分钟)",
+   "stable_code": "net.device.mem.high",
+   "rule_id": "mem-high",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1842,
+   "signature": "【T0】CPU报警(1分钟)",
+   "stable_code": "net.device.cpu.high",
+   "rule_id": "cpu",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1843,
+   "signature": "【不包含T0】CPU默认超过85%告警(1分钟)",
+   "stable_code": "net.device.cpu.high",
+   "rule_id": "cpu",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1846,
+   "signature": "[故障]NKG11_CLD_CM(50M)南京移动超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-objpct",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1847,
+   "signature": "[故障]BJS32_CLD_CM(100M)华章移动超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-objpct",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1848,
+   "signature": "[故障]SQV57_CLD_CM(1G)宿迁边缘移动超85%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-objpct",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1849,
+   "signature": "[故障]XYC56_CLD_CT(2G)襄阳电信超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-objpct",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1850,
+   "signature": "固安128G2智算出口超限",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1859,
+   "signature": "北京-荷兰专线掉0",
+   "stable_code": "net.traffic.zero",
+   "rule_id": "traffic-zero",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1867,
+   "signature": "crc连续告警(10s)",
+   "stable_code": "net.port.crc_error",
+   "rule_id": "port-crc",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1868,
+   "signature": "托管区万国机房CRC(10s)",
+   "stable_code": "net.port.crc_error",
+   "rule_id": "port-crc",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1869,
+   "signature": "托管区中云信端口CRC(10s)",
+   "stable_code": "net.port.crc_error",
+   "rule_id": "port-crc",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1870,
+   "signature": "5分钟-业务线-OUT-80%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1871,
+   "signature": "1分钟-业务线-IN-80%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-window",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1872,
+   "signature": "【故障】宿州边缘节点出口超限75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1874,
+   "signature": "【故障】端口CRC默认策略(10s)",
+   "stable_code": "net.port.crc_error",
+   "rule_id": "port-crc",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1876,
+   "signature": "【数科】固安-宿迁专线10G超限75%报警",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1877,
+   "signature": "端口drop出方向默认策略-HST(10s)",
+   "stable_code": "net.port.drop",
+   "rule_id": "port-drop",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1878,
+   "signature": "T1以上端口drop出方向默认策略(10s)",
+   "stable_code": "net.port.drop",
+   "rule_id": "port-drop",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1879,
+   "signature": "商城核心机房端口drop出方向策略(10s)",
+   "stable_code": "net.port.drop",
+   "rule_id": "port-drop",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1880,
+   "signature": "消金公司银行专线90%流量告警",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-line",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1881,
+   "signature": "【故障】廊坊移动金融出口超限",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1882,
+   "signature": "【故障】廊坊移动商城出口超限",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1883,
+   "signature": "【故障】宿州边缘节点出口超限",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1884,
+   "signature": "【故障】金融固安移动出口超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1885,
+   "signature": "比特误码率异常",
+   "stable_code": "net.device.ber.abnormal",
+   "rule_id": "ber",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1886,
+   "signature": "T2及以上设备探活[带内]-HST",
+   "stable_code": "net.ping.inband.fail",
+   "rule_id": "ping-inband",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1888,
+   "signature": "【故障】海外出口掉零策略",
+   "stable_code": "net.traffic.zero",
+   "rule_id": "traffic-zero",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1889,
+   "signature": "法兰克福BDP出口95%策略",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1890,
+   "signature": "法兰克福JDOS出口75%策略",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1891,
+   "signature": "法兰克福Google出口75%策略",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1892,
+   "signature": "法兰克福MAAS出口75%策略",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1899,
+   "signature": "端口组-南京上云客户专线出口75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1903,
+   "signature": "A5-出口75%默认策略",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1904,
+   "signature": "端口组-商城黄村联通出口流量超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1905,
+   "signature": "端口组-商城北京汇天联通出口超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1906,
+   "signature": "端口组-商城廊坊润惠移动出口超75%",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1907,
+   "signature": "波分端口故障",
+   "stable_code": "net.wdm.port.fault",
+   "rule_id": "wdm-port",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1909,
+   "signature": "数科消金_BGP出口100M",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1910,
+   "signature": "端口组-数科消金_BGP出口200M",
+   "stable_code": "net.traffic.overrun",
+   "rule_id": "overrun-egress",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  }
+ ],
+ "unmapped": {
+  "parse_fail": [],
+  "adapter_gap": [
+   {
+    "strategy_id": 247,
+    "signature": "[专线接入区]设备探活策略",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   },
+   {
+    "strategy_id": 262,
+    "signature": "托管区中云信设备探活",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   },
+   {
+    "strategy_id": 264,
+    "signature": "托管区万国机房探活",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   },
+   {
+    "strategy_id": 336,
+    "signature": "[商业化]托管区HST网络设备探活",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   },
+   {
+    "strategy_id": 369,
+    "signature": "设备探活[商业化]",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   },
+   {
+    "strategy_id": 438,
+    "signature": "上海齐网金融云-上海骨干专线",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   },
+   {
+    "strategy_id": 441,
+    "signature": "北京-荷兰专线",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   },
+   {
+    "strategy_id": 888,
+    "signature": "CPS上云专线",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   },
+   {
+    "strategy_id": 941,
+    "signature": "重要出口突增",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   },
+   {
+    "strategy_id": 1725,
+    "signature": "【CDN/PCDN】设备探活",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   },
+   {
+    "strategy_id": 1728,
+    "signature": "IB系统推送告警事件",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   },
+   {
+    "strategy_id": 1772,
+    "signature": "A5-CDN设备探活",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   },
+   {
+    "strategy_id": 1781,
+    "signature": "核心专线队列流量",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   },
+   {
+    "strategy_id": 1796,
+    "signature": "重要出口流量突增-30%",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   },
+   {
+    "strategy_id": 1816,
+    "signature": "端口组-CPS上云专线",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   },
+   {
+    "strategy_id": 1828,
+    "signature": "端口组-重要出口突增",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   },
+   {
+    "strategy_id": 1836,
+    "signature": "端口组-上海齐网金融云-上海骨干专线",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   },
+   {
+    "strategy_id": 1900,
+    "signature": "润惠公有云CDN-IX专线接口流量(入)",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   },
+   {
+    "strategy_id": 1901,
+    "signature": "润惠公有云CDN-IX专线接口流量(出）",
+    "reason": "无机械规则命中",
+    "fault_type": null
+   }
+  ],
+  "dict_gap": [],
+  "excluded": [
+   {
+    "strategy_id": 241,
+    "signature": "[专线接入区]端口入流量5min采集策略",
+    "reason": "excl-collect"
+   },
+   {
+    "strategy_id": 425,
+    "signature": "[专线接入区]端口出流量5min采集策略",
+    "reason": "excl-collect"
+   },
+   {
+    "strategy_id": 907,
+    "signature": "【测试】出口流量超限测试",
+    "reason": "excl-test"
+   },
+   {
+    "strategy_id": 908,
+    "signature": "【测试】专线流量超限测试",
+    "reason": "excl-test"
+   },
+   {
+    "strategy_id": 909,
+    "signature": "【测试】大促演练端口流量专用策略",
+    "reason": "excl-test"
+   },
+   {
+    "strategy_id": 1584,
+    "signature": "【测试】内存测试",
+    "reason": "excl-test"
+   },
+   {
+    "strategy_id": 1585,
+    "signature": "【测试】CPU测试",
+    "reason": "excl-test"
+   },
+   {
+    "strategy_id": 1586,
+    "signature": "【测试】CRC测试",
+    "reason": "excl-test"
+   },
+   {
+    "strategy_id": 1587,
+    "signature": "【测试】DROP测试",
+    "reason": "excl-test"
+   },
+   {
+    "strategy_id": 1588,
+    "signature": "【测试】普通端口流量",
+    "reason": "excl-test"
+   },
+   {
+    "strategy_id": 1591,
+    "signature": "【自监控勿删】crc 报警流",
+    "reason": "excl-selfmon"
+   },
+   {
+    "strategy_id": 1592,
+    "signature": "【自监控勿删】微突发流量报警流",
+    "reason": "excl-selfmon"
+   },
+   {
+    "strategy_id": 1593,
+    "signature": "【自监控勿删】CPU报警流",
+    "reason": "excl-selfmon"
+   },
+   {
+    "strategy_id": 1594,
+    "signature": "【自监控勿删】内存报警流",
+    "reason": "excl-selfmon"
+   },
+   {
+    "strategy_id": 1595,
+    "signature": "【自监控勿删】设备探活报警流",
+    "reason": "excl-selfmon"
+   },
+   {
+    "strategy_id": 1596,
+    "signature": "【自监控勿删】包守恒监控报警流",
+    "reason": "excl-selfmon"
+   },
+   {
+    "strategy_id": 1597,
+    "signature": "【自监控勿删】端口 DROP报警流",
+    "reason": "excl-selfmon"
+   },
+   {
+    "strategy_id": 1598,
+    "signature": "【自监控勿删】设备日志报警流",
+    "reason": "excl-selfmon"
+   },
+   {
+    "strategy_id": 1599,
+    "signature": "【自监控勿删】Telemetry端口流量报警流",
+    "reason": "excl-selfmon"
+   },
+   {
+    "strategy_id": 1600,
+    "signature": "【自监控勿删】普通端口流量报警流",
+    "reason": "excl-selfmon"
+   },
+   {
+    "strategy_id": 1601,
+    "signature": "【自监控勿删】防火墙新建会话数报警流",
+    "reason": "excl-selfmon"
+   },
+   {
+    "strategy_id": 1602,
+    "signature": "【自监控勿删】防火墙会话总数报警流",
+    "reason": "excl-selfmon"
+   },
+   {
+    "strategy_id": 1603,
+    "signature": "【自监控勿删】专线流量报警流",
+    "reason": "excl-selfmon"
+   },
+   {
+    "strategy_id": 1604,
+    "signature": "【自监控勿删】出口流量报警流",
+    "reason": "excl-selfmon"
+   },
+   {
+    "strategy_id": 1622,
+    "signature": "【自监控勿删】VPN自监控",
+    "reason": "excl-selfmon"
+   },
+   {
+    "strategy_id": 1623,
+    "signature": "【自监控勿删】金融专线监控",
+    "reason": "excl-selfmon"
+   },
+   {
+    "strategy_id": 1704,
+    "signature": "告警通道测试-端口状态",
+    "reason": "excl-test"
+   },
+   {
+    "strategy_id": 1735,
+    "signature": "队列2-DROP测试",
+    "reason": "excl-test"
+   },
+   {
+    "strategy_id": 1773,
+    "signature": "端口组队列流量测试",
+    "reason": "excl-test"
+   },
+   {
+    "strategy_id": 1782,
+    "signature": "【测试】专线端口组流量测试",
+    "reason": "excl-test"
+   },
+   {
+    "strategy_id": 1783,
+    "signature": "【测试】专线端口组流量陡降",
+    "reason": "excl-test"
+   },
+   {
+    "strategy_id": 1844,
+    "signature": "【测试】内存测试(1分钟)",
+    "reason": "excl-test"
+   },
+   {
+    "strategy_id": 1845,
+    "signature": "【测试】CPU测试(1分钟)",
+    "reason": "excl-test"
+   },
+   {
+    "strategy_id": 1894,
+    "signature": "【测试】探活测试",
+    "reason": "excl-test"
+   }
+  ]
+ }
+}

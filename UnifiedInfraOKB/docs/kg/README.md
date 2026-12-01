@@ -11,9 +11,12 @@ docs/kg/
 │   │            告警规则映射表.json（232 条，S 刻度+表达式）
 │   ├── network/ netops_strategies.json（312 条，A 奇数五档）
 │   │            fetch_netops_strategies.py + fetch_meta.json（批次登记）+ 重抓批次文件
-├── adapters/ cloudbee_adapter.py（第一个 adapter：232 条表达式→alert_mappings，
-│              机械规则+三桶 unmapped；本体是资产、策略是视图）
-│   └──（产物）raw/server/alert_mappings.json（Git 事实源，3b 全量入库后落库）
+├── adapters/ 三域 adapter（本体是资产、策略是视图；机械规则+unmapped 三桶+excluded）
+│   ├── cloudbee_adapter.py 服务器 232 条表达式→alert_mappings（72% mapped）
+│   ├── netops_adapter.py   网络 312 条策略名→alert_mappings（83% mapped；探活无带内/外标记等 19 条真歧义留 LLM/业务判别）
+│   ├── dci_adapter.py      动环 74 条策略名→alert_mappings（96% mapped；2 条 dict_gap=冷机运行百分比【压缩遗漏候选】/CDU 开关机【待定项】）
+│   └── dict_exam.py        闭卷考试（回归工具：字典是考生唯一输入，判别 adapter_gap/dict_gap）
+│   （各域产物：raw/<域>/alert_mappings.json——Git 事实源，3b 全量入库后落库）
 │   ├── dci/     dci_strategies.json（74 条，L1-L4）
 │   └── <域>/fetch_meta.json + 抓取脚本 + 分析报告   元数据（来源/时间/方式）
 ├── 故障字典-服务器.md            第二层：人工定稿的领域词汇表（264 码：动环 52 / 网络 66 / 服务器 146，2026-11-23 机器对账）

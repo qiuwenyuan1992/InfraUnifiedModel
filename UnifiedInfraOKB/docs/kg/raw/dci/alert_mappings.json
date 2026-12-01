@@ -1,0 +1,536 @@
+{
+ "adapter": "dci",
+ "adapter_version": "dci-mechanical-v1:2026-12-01",
+ "source": "raw/dci/dci_strategies.json（74 条）",
+ "dict_baseline": "故障字典-动环.md（52 码，2026-11-23 对账）",
+ "counts": {
+  "total": 74,
+  "mapped": 71,
+  "parse_fail": 0,
+  "adapter_gap": 1,
+  "dict_gap": 2,
+  "excluded": 0
+ },
+ "mappings": [
+  {
+   "strategy_id": 1773,
+   "signature": "【电力】市电进线电压异常",
+   "stable_code": "power.grid.mains.abnormal",
+   "rule_id": "mains-voltage",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1779,
+   "signature": "【机柜】PDU单路掉电",
+   "stable_code": "power.rack.pdu.output_lost_single",
+   "rule_id": "pdu-single",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1781,
+   "signature": "【电力】UPS输入相电压中断",
+   "stable_code": "power.ups.input_lost",
+   "rule_id": "ups-in-lost",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1782,
+   "signature": "【电力】UPS输出相电压中断",
+   "stable_code": "power.ups.output_lost",
+   "rule_id": "ups-out-lost",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1783,
+   "signature": "【电力】变压器输入供电中断",
+   "stable_code": "power.grid.transformer.input_lost",
+   "rule_id": "transformer-in",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1784,
+   "signature": "【电力】变压器输出低压进线柜供电中断",
+   "stable_code": "power.grid.transformer.output_lost",
+   "rule_id": "transformer-out",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1785,
+   "signature": "【制冷】IT房间冷通道温度超27℃",
+   "stable_code": "cooling.it_room.temp_mid",
+   "rule_id": "temp-27",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1786,
+   "signature": "【制冷】IT房间冷通道温度低于 18℃",
+   "stable_code": "cooling.it_room.temp_low",
+   "rule_id": "temp-low",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1790,
+   "signature": "【电力】ups电池开关分闸（告警值1）",
+   "stable_code": "power.battery.breaker_open",
+   "rule_id": "batt-breaker",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1791,
+   "signature": "【制冷】冷机关机",
+   "stable_code": "cooling.chiller.off",
+   "rule_id": "chiller-off",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1792,
+   "signature": "【电力】ups电池开关分闸（告警值0）",
+   "stable_code": "power.battery.breaker_open",
+   "rule_id": "batt-breaker",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1793,
+   "signature": "【制冷】IT房间冷通道湿度超70%",
+   "stable_code": "cooling.it_room.humidity_high",
+   "rule_id": "hum-high",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1794,
+   "signature": "【制冷】IT房间冷通道湿度低于20%",
+   "stable_code": "cooling.it_room.humidity_low",
+   "rule_id": "hum-low",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1795,
+   "signature": "【机柜】PDU双路掉电",
+   "stable_code": "power.rack.pdu.output_lost_dual",
+   "rule_id": "pdu-dual",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1798,
+   "signature": "【电力】UPS输出电流为0，供电中断",
+   "stable_code": "power.ups.output_current_zero",
+   "rule_id": "ups-out-zero",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1799,
+   "signature": "【电力】UPS输入电流为0，供电中断",
+   "stable_code": "power.ups.input_current_zero",
+   "rule_id": "ups-in-zero",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1801,
+   "signature": "【机柜】机柜加和电流超业务峰值用电告警",
+   "stable_code": "power.rack.cabinet.over_business",
+   "rule_id": "cab-over-biz",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1802,
+   "signature": "【机柜】改电机柜8条加和电流超业务峰值用电告警",
+   "stable_code": "power.rack.cabinet.over_business",
+   "rule_id": "cab-over-biz",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1804,
+   "signature": "【机柜】改电机柜8条加和电流超技术峰值用电告警",
+   "stable_code": "power.rack.cabinet.over_tech",
+   "rule_id": "cab-over-tech",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1805,
+   "signature": "【机柜】机柜加和电流超技术峰值用电告警",
+   "stable_code": "power.rack.cabinet.over_tech",
+   "rule_id": "cab-over-tech",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1807,
+   "signature": "【电力】市电进线开关分闸",
+   "stable_code": "power.grid.mains.breaker_open",
+   "rule_id": "mains-breaker",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1809,
+   "signature": "【机柜】改电机柜4条PDU加和电流超业务峰值用电告警",
+   "stable_code": "power.rack.cabinet.over_business",
+   "rule_id": "cab-over-biz",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1810,
+   "signature": "【机柜】改电机柜4条PDU加和电流超技术峰值用电告警",
+   "stable_code": "power.rack.cabinet.over_tech",
+   "rule_id": "cab-over-tech",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1812,
+   "signature": "【电力】柴油发电机组启机（告警值1、3）",
+   "stable_code": "power.genset.start",
+   "rule_id": "genset-start",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1814,
+   "signature": "【机柜】PDU单路掉电（4条PDU）",
+   "stable_code": "power.rack.pdu.output_lost_single",
+   "rule_id": "pdu-single",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1815,
+   "signature": "【机柜】PDU单路掉电（6条PDU）",
+   "stable_code": "power.rack.pdu.output_lost_single",
+   "rule_id": "pdu-single",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1816,
+   "signature": "【机柜】PDU双路掉电（4条PDU）",
+   "stable_code": "power.rack.pdu.output_lost_dual",
+   "rule_id": "pdu-dual",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1817,
+   "signature": "【机柜】PDU双路掉电（6条PDU）",
+   "stable_code": "power.rack.pdu.output_lost_dual",
+   "rule_id": "pdu-dual",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1818,
+   "signature": "【机柜】【宿迁】宿迁机房连续48小时机柜0电流",
+   "stable_code": "power.rack.cabinet.current_zero",
+   "rule_id": "cab-current-zero",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1826,
+   "signature": "【机柜】【宿迁】宿迁商业化机柜单路掉电通知",
+   "stable_code": "power.rack.pdu.output_lost_single",
+   "rule_id": "pdu-single",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1828,
+   "signature": "机柜列超电模板",
+   "stable_code": "power.row.overcurrent",
+   "rule_id": "row-overcurrent",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1829,
+   "signature": "【液冷】一次侧供液温度异常",
+   "stable_code": "power.cdu.supply_temp.abnormal_primary",
+   "rule_id": "cdu-temp-1st",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1831,
+   "signature": "【液冷】二次侧供液温度异常",
+   "stable_code": "power.cdu.supply_temp.abnormal_secondary",
+   "rule_id": "cdu-temp-2nd",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1832,
+   "signature": "【液冷】CDU漏液告警",
+   "stable_code": "power.cdu.leak",
+   "rule_id": "cdu-leak",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1833,
+   "signature": "【液冷】二次侧循环泵故障",
+   "stable_code": "power.cdu.pump.fault_secondary",
+   "rule_id": "cdu-pump",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1834,
+   "signature": "【液冷】CDU供电异常",
+   "stable_code": "power.cdu.power.abnormal",
+   "rule_id": "cdu-power",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1835,
+   "signature": "【液冷】CDU通讯异常（异常值1）",
+   "stable_code": "power.cdu.comm.abnormal",
+   "rule_id": "cdu-comm",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1837,
+   "signature": "【液冷】CDU过滤器压差异常",
+   "stable_code": "power.cdu.filter.differential",
+   "rule_id": "cdu-filter",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1839,
+   "signature": "【机柜】宿迁T1模组商业化机柜单路掉电通知",
+   "stable_code": "power.rack.pdu.output_lost_single",
+   "rule_id": "pdu-single",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1847,
+   "signature": "【电力】UPS供电模式异常（正常值为1）",
+   "stable_code": "power.ups.mode.abnormal",
+   "rule_id": "ups-mode",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1849,
+   "signature": "【电力】ups电池开关分闸（告警5）",
+   "stable_code": "power.battery.breaker_open",
+   "rule_id": "batt-breaker",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1850,
+   "signature": "【机柜】宿迁T1模组商业化机柜单路掉电通知-2",
+   "stable_code": "power.rack.pdu.output_lost_single",
+   "rule_id": "pdu-single",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1851,
+   "signature": "【机柜】改电机柜6条PDU加和电流超业务峰值用电告警",
+   "stable_code": "power.rack.cabinet.over_business",
+   "rule_id": "cab-over-biz",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1852,
+   "signature": "【机柜】改电机柜6条PDU加和电流超技术峰值用电告警",
+   "stable_code": "power.rack.cabinet.over_tech",
+   "rule_id": "cab-over-tech",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1853,
+   "signature": "【制冷】IT房间冷通道温度超30℃预警",
+   "stable_code": "cooling.it_room.temp_high",
+   "rule_id": "temp-30",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1854,
+   "signature": "【制冷】IT房间冷通道温度超35℃高危预警",
+   "stable_code": "cooling.it_room.temp_critical",
+   "rule_id": "temp-35",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1856,
+   "signature": "【电力】UPS供电模式异常（正常值为2）",
+   "stable_code": "power.ups.mode.abnormal",
+   "rule_id": "ups-mode",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1857,
+   "signature": "【电力】UPS供电模式异常（正常值为0）",
+   "stable_code": "power.ups.mode.abnormal",
+   "rule_id": "ups-mode",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1858,
+   "signature": "【机柜】华章20kw机柜B相加和电流超技术峰值用电告警",
+   "stable_code": "power.rack.cabinet.over_tech",
+   "rule_id": "cab-over-tech",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1859,
+   "signature": "【机柜】华章20kw机柜C相加和电流超技术峰值用电告警",
+   "stable_code": "power.rack.cabinet.over_tech",
+   "rule_id": "cab-over-tech",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1860,
+   "signature": "【机柜】华章20kw机柜A相加和电流超技术峰值用电告警",
+   "stable_code": "power.rack.cabinet.over_tech",
+   "rule_id": "cab-over-tech",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1861,
+   "signature": "【制冷】【华章】冷机关机告警",
+   "stable_code": "cooling.chiller.off",
+   "rule_id": "chiller-off",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1863,
+   "signature": "【液冷】CDU通讯异常（异常值0）",
+   "stable_code": "power.cdu.comm.abnormal",
+   "rule_id": "cdu-comm",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1864,
+   "signature": "【电力】列头柜主进A相超电告警（华章）",
+   "stable_code": "power.rack.busbar.overcurrent",
+   "rule_id": "busbar-overcurrent",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1865,
+   "signature": "【电力】列头柜主进B相超电告警（华章）",
+   "stable_code": "power.rack.busbar.overcurrent",
+   "rule_id": "busbar-overcurrent",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1866,
+   "signature": "【电力】列头柜主C相超电告警（华章）",
+   "stable_code": "power.rack.busbar.overcurrent",
+   "rule_id": "busbar-overcurrent",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1867,
+   "signature": "【上海】UPS电池组电压低",
+   "stable_code": "power.battery.voltage_low",
+   "rule_id": "batt-voltage",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1868,
+   "signature": "【上海】UPS电池组剩余容量异常",
+   "stable_code": "power.battery.capacity.abnormal",
+   "rule_id": "batt-capacity",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1869,
+   "signature": "【上海】UPS输出频率异常",
+   "stable_code": "power.ups.frequency.abnormal",
+   "rule_id": "ups-freq",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1871,
+   "signature": "【上海】精密空调滤网堵塞",
+   "stable_code": "cooling.cr_ac.filter_dirty",
+   "rule_id": "crac-filter",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1872,
+   "signature": "【上海】冷机故障",
+   "stable_code": "cooling.chiller.fault",
+   "rule_id": "chiller-fault",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1873,
+   "signature": "【上海】冷冻水泵故障",
+   "stable_code": "cooling.chilled_water.pump_fault",
+   "rule_id": "pump-chilled",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1874,
+   "signature": "【上海】冷却水泵故障",
+   "stable_code": "cooling.cooling_water.pump_fault",
+   "rule_id": "pump-cooling",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1875,
+   "signature": "【上海】柴发日用油箱液位异常",
+   "stable_code": "power.genset.fuel_low",
+   "rule_id": "genset-fuel",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1876,
+   "signature": "【上海】列头柜市电输入相电压异常",
+   "stable_code": "power.rack.busbar.voltage_abnormal",
+   "rule_id": "busbar-voltage",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1877,
+   "signature": "【上海】列头柜市电输入中断",
+   "stable_code": "power.rack.busbar.input_lost",
+   "rule_id": "busbar-input",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1878,
+   "signature": "【上海】单体电池温度异常",
+   "stable_code": "power.battery.cell.temp_high",
+   "rule_id": "batt-cell-temp",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1879,
+   "signature": "【上海】冷却塔风机故障",
+   "stable_code": "cooling.cooling_tower.fan_fault",
+   "rule_id": "tower-fan",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1880,
+   "signature": "【上海】UPS电池组电压异常",
+   "stable_code": "power.battery.voltage_low",
+   "rule_id": "batt-voltage",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1881,
+   "signature": "【上海】精密空调风机故障",
+   "stable_code": "cooling.cr_ac.fan_fault",
+   "rule_id": "crac-fan",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1882,
+   "signature": "【电气】电子云电池放电【放电值==5】",
+   "stable_code": "power.battery.discharge",
+   "rule_id": "batt-discharge",
+   "adapter_version": "dci-mechanical-v1:2026-12-01"
+  }
+ ],
+ "unmapped": {
+  "parse_fail": [],
+  "adapter_gap": [
+   {
+    "strategy_id": 1808,
+    "signature": "【机柜】昌金路机房-机柜超电24A提醒",
+    "reason": "无机械规则命中（技术/业务峰值歧义等）"
+   }
+  ],
+  "dict_gap": [
+   {
+    "strategy_id": 1836,
+    "signature": "【液冷】CDU开关机",
+    "reason": "CDU 开关机事件语义待评审（动环字典 :160 待定项）——状态变化通知是否入码未裁"
+   },
+   {
+    "strategy_id": 1870,
+    "signature": "【上海】冷机运行百分比过高",
+    "reason": "字典无冷机负载/百分比类码——压缩遗漏候选（真实缺口，非机械盲区）"
+   }
+  ],
+  "excluded": []
+ }
+}
