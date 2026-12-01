@@ -71,6 +71,8 @@ RULES = [
     # 突发采集族（字典 :107——毫秒/10s 采集 = burst 观测面）
     ("burst-ms", r"毫秒采集", "net.traffic.burst"),
     ("burst-10s", r"10s采集", "net.traffic.burst"),
+    # 突增（闭卷考试 2026-12-01 确认 3 条：重要出口突增/-30%/端口组变体——名字无阈值词，overrun 规则够不着）
+    ("burst-surge", r"突增", "net.traffic.burst"),
     # 探活族（字典 §七——带内/带外分派；无标记探活=歧义）
     ("ping-inband", r"探活.*\[?带内\]?|\[带内\]", "net.ping.inband.fail"),
     ("ping-outband", r"探活.*\[?带外\]?|\[带外\]", "net.ping.outband.fail"),

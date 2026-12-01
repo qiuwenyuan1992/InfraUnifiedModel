@@ -5,9 +5,9 @@
  "dict_baseline": "故障字典-网络.md（66 码，2026-11-23 对账）",
  "counts": {
   "total": 312,
-  "mapped": 259,
+  "mapped": 262,
   "parse_fail": 0,
-  "adapter_gap": 19,
+  "adapter_gap": 16,
   "dict_gap": 0,
   "excluded": 34
  },
@@ -605,6 +605,13 @@
    "signature": "设备端口状态异常【T1】",
    "stable_code": "net.port.down",
    "rule_id": "port-down",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 941,
+   "signature": "重要出口突增",
+   "stable_code": "net.traffic.burst",
+   "rule_id": "burst-surge",
    "adapter_version": "netops-mechanical-v1:2026-12-01"
   },
   {
@@ -1280,6 +1287,13 @@
    "adapter_version": "netops-mechanical-v1:2026-12-01"
   },
   {
+   "strategy_id": 1796,
+   "signature": "重要出口流量突增-30%",
+   "stable_code": "net.traffic.burst",
+   "rule_id": "burst-surge",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
    "strategy_id": 1797,
    "signature": "【故障】金融世纪互联超限",
    "stable_code": "net.traffic.overrun",
@@ -1473,6 +1487,13 @@
    "signature": "端口组-CKG60-LFG21流量超80%",
    "stable_code": "net.traffic.overrun",
    "rule_id": "overrun-objpct",
+   "adapter_version": "netops-mechanical-v1:2026-12-01"
+  },
+  {
+   "strategy_id": 1828,
+   "signature": "端口组-重要出口突增",
+   "stable_code": "net.traffic.burst",
+   "rule_id": "burst-surge",
    "adapter_version": "netops-mechanical-v1:2026-12-01"
   },
   {
@@ -1878,12 +1899,6 @@
     "fault_type": null
    },
    {
-    "strategy_id": 941,
-    "signature": "重要出口突增",
-    "reason": "无机械规则命中",
-    "fault_type": null
-   },
-   {
     "strategy_id": 1725,
     "signature": "【CDN/PCDN】设备探活",
     "reason": "无机械规则命中",
@@ -1908,20 +1923,8 @@
     "fault_type": null
    },
    {
-    "strategy_id": 1796,
-    "signature": "重要出口流量突增-30%",
-    "reason": "无机械规则命中",
-    "fault_type": null
-   },
-   {
     "strategy_id": 1816,
     "signature": "端口组-CPS上云专线",
-    "reason": "无机械规则命中",
-    "fault_type": null
-   },
-   {
-    "strategy_id": 1828,
-    "signature": "端口组-重要出口突增",
     "reason": "无机械规则命中",
     "fault_type": null
    },
