@@ -5,6 +5,7 @@ package integration
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/glebarez/sqlite"
@@ -73,6 +74,20 @@ func TestSeedDictsIngestsAll264(t *testing.T) {
 	x43, _ := store.GetAnomalyByCode("gpu.xid.43")
 	if x43.SeverityDict != "P3" {
 		t.Errorf("xid.43 dict 应 P3，得 %q", x43.SeverityDict)
+	}
+	// discriminator（2026-11-23 拍板唯一新列）：数据源=观测族 YAML 块 discriminators；
+	// 成族码判别要点必须点名邻居（互指），独立码留空
+	pd, _ := store.GetAnomalyByCode("net.port.down")
+	if !strings.Contains(pd.Discriminator, "net.port.flapping") {
+		t.Errorf("net.port.down discriminator 应点名 net.port.flapping，得 %q", pd.Discriminator)
+	}
+	x43d, _ := store.GetAnomalyByCode("gpu.xid.43")
+	if !strings.Contains(x43d.Discriminator, "gpu.perf.degrade") {
+		t.Errorf("gpu.xid.43 discriminator 应点名 gpu.perf.degrade，得 %q", x43d.Discriminator)
+	}
+	wdmOther, _ := store.GetAnomalyByCode("net.wdm.other")
+	if wdmOther.Discriminator != "" {
+		t.Errorf("net.wdm.other 独立码 discriminator 应留空，得 %q", wdmOther.Discriminator)
 	}
 }
 

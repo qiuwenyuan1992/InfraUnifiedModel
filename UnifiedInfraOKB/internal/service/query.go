@@ -986,6 +986,7 @@ type AnomalyRow struct {
 	Domain         string                `json:"domain"`
 	SeverityOnline string                `json:"severity_online"`
 	SeverityDict   string                `json:"severity_dict"`
+	Discriminator  string                `json:"discriminator"` // v2.1 成族码判别要点（独立码空值照常输出）
 	NodeKind       model.NodeKind        `json:"node_kind"`
 	ClockHint      string                `json:"clock_hint"`
 	Status         model.KnowledgeStatus `json:"status"`
@@ -1021,6 +1022,7 @@ func (s *Service) Anomalies(status model.KnowledgeStatus, domain, q string, limi
 		row := AnomalyRow{
 			ID: n.ID, StableCode: n.StableCode, Name: n.Name, Category: n.Category,
 			Domain: n.Domain, SeverityOnline: n.SeverityOnline, SeverityDict: n.SeverityDict,
+			Discriminator: n.Discriminator,
 			NodeKind: nodeKind, ClockHint: n.ClockHint, Status: n.Status,
 			UpdatedAt: n.UpdatedAt.UTC().Format(time.RFC3339),
 		}

@@ -21,6 +21,8 @@ type Report struct {
 	Anomalies int `json:"anomalies"`
 	Rules     int `json:"rules"`
 	Mappings  int `json:"mappings"`
+	// Discriminators 本次回填的判别要点条数（数据源：观测族 YAML 块；只补空位幂等）
+	Discriminators int `json:"discriminators"`
 }
 
 // Seed 灌入全部种子；返回新建统计（重复内容跳过）。

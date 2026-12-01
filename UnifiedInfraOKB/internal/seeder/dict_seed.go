@@ -45,5 +45,13 @@ func SeedDicts(store *repository.Store, kgDir string) (*Report, error) {
 		rep.Sources++
 		rep.Anomalies += out.NewAnomalies
 	}
+	// discriminator 回填（2026-11-23 拍板"唯一新增列"的落地）：
+	// 数据源=观测族 YAML 块 discriminators 节；只补空位幂等，码不在库即报错（一致性守卫）
+	svc := service.New(store, nil, service.DefaultConfig())
+	n, err := svc.ApplyDiscriminators(kgDir)
+	if err != nil {
+		return nil, fmt.Errorf("apply discriminators: %w", err)
+	}
+	rep.Discriminators = n
 	return rep, nil
 }

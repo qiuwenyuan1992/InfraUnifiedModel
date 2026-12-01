@@ -71,8 +71,8 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("rebuild scenarios: %w", err)
 	}
-	fmt.Printf("seed done (driver=%s): sources=%d new_anomalies=%d new_rules=%d new_mappings=%d scenarios=%d assigned=%d | dicts: sources=%d new_anomalies=%d\n",
-		driver, rep.Sources, rep.Anomalies, rep.Rules, rep.Mappings, srep.Scenarios, srep.Assigned, drep.Sources, drep.Anomalies)
+	fmt.Printf("seed done (driver=%s): sources=%d new_anomalies=%d new_rules=%d new_mappings=%d scenarios=%d assigned=%d | dicts: sources=%d new_anomalies=%d discriminators=%d\n",
+		driver, rep.Sources, rep.Anomalies, rep.Rules, rep.Mappings, srep.Scenarios, srep.Assigned, drep.Sources, drep.Anomalies, drep.Discriminators)
 	return nil
 }
 

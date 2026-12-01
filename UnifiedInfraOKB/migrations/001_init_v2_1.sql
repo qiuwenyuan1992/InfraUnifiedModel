@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS `anomaly_types` (
   `domain`             VARCHAR(32)  DEFAULT NULL COMMENT 'v2.1 三域：server/network/dci',
   `severity_online`    VARCHAR(8)   DEFAULT NULL COMMENT 'v2.1 线上等级 P0-P4（样本优先仲裁）',
   `severity_dict`      VARCHAR(8)   DEFAULT NULL COMMENT 'v2.1 字典等级 P1-P3',
+  `discriminator`      VARCHAR(512) DEFAULT NULL COMMENT 'v2.1 成族码判别要点（数据源：观测族与判别要点 YAML 块；独立码留空）',
   `node_kind`          VARCHAR(16)   NOT NULL DEFAULT 'atomic' COMMENT 'v2.1 atomic/aggregate/placeholder/event',
   `clock_hint`         VARCHAR(16)  DEFAULT NULL COMMENT 'v2.1 处置时钟：seconds/minutes/hours',
   `current_revision_id` VARCHAR(36) DEFAULT NULL,

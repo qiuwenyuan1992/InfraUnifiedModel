@@ -190,7 +190,7 @@ observation_groups:
 
 # 跨族邻接判别对（落 anomaly_types.discriminator 的数据源；互指纪律：A 提 B 则 B 必提 A）
 discriminators:
-  - {code: gpu.perf.degrade, against: gpu.xid.43, text: "未达预期性能（真降级，需外部干预排查）；区别于 xid.43：非设计内行为"}
+  - {code: gpu.perf.degrade, against: gpu.xid.43, text: "未达预期性能（真降级，需外部干预排查）；设计内的主动降频保护不归本码"}
   - {code: gpu.xid.43, against: gpu.perf.degrade, text: "温度/功耗触发的主动降频保护（设计内、可自恢复，收录排除用——正常保护动作不是故障）"}
   - {code: power.ups.input_lost, against: power.battery.discharge, text: "UPS 输入侧市电中断（事件源点；触发条件=全部输入相中断 AND 未切旁路/ECO AND 无自检放电）"}
   - {code: power.battery.discharge, against: power.ups.input_lost, text: "电池放电是市电中断的下游信号（放电≠必然市电断：电池自检也放电）"}

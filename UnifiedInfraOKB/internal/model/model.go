@@ -173,6 +173,7 @@ type AnomalyType struct {
 	Domain            string          `gorm:"size:32;index"`          // v2.1 三域：server / network / dci
 	SeverityOnline    string          `gorm:"size:8"`                 // v2.1 线上等级 P0-P4（S/A/L 经等级映射归一）
 	SeverityDict      string          `gorm:"size:8"`                 // v2.1 字典等级 P1-P3（P1 最高）
+	Discriminator     string          `gorm:"size:512"`               // v2.1 成族码判别要点（数据源：观测族与判别要点 YAML 块；独立码留空）
 	NodeKind          NodeKind        `gorm:"size:16;default:atomic"` // v2.1 节点类型
 	ClockHint         string          `gorm:"size:16"`                // v2.1 处置时钟：seconds / minutes / hours
 	CurrentRevisionID string          `gorm:"size:36"`
