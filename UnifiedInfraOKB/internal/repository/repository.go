@@ -477,6 +477,15 @@ func (s *Store) GetOrCreateUnmapped(u *model.UnmappedSignature) (bool, error) {
 	var exist model.UnmappedSignature
 	err := s.DB.Where("domain = ? AND strategy_ref = ?", u.Domain, u.StrategyRef).First(&exist).Error
 	if err == nil {
+		// 队列镜像当前产物：pending 行随产物刷新（桶/签名/原因/版本漂移即更新）；resolved 行人工裁决留痕不动
+		if exist.Status == "pending" &&
+			(exist.Bucket != u.Bucket || exist.Signature != u.Signature || exist.Reason != u.Reason || exist.AdapterVersion != u.AdapterVersion) {
+			exist.Bucket, exist.Signature, exist.Reason, exist.AdapterVersion = u.Bucket, u.Signature, u.Reason, u.AdapterVersion
+			exist.UpdatedAt = now()
+			if err := s.DB.Save(&exist).Error; err != nil {
+				return false, err
+			}
+		}
 		*u = exist
 		return false, nil
 	}
@@ -500,6 +509,27 @@ func (s *Store) MappingCount() (int64, error) {
 	var n int64
 	err := s.DB.Model(&model.AlertMapping{}).Count(&n).Error
 	return n, err
+}
+
+// ReconcileUnmapped 队列对账：隔离队列镜像当前 adapter 产物——pending 行若已不在
+// 当前产物的 unmapped 集（已映射成功或策略已离开策略池）则删除；resolved 行是
+// 人工裁决留痕，一律保留。幂等：重跑删除 0 行。返回删除条数。
+func (s *Store) ReconcileUnmapped(domain string, keep map[string]bool) (int64, error) {
+	var rows []model.UnmappedSignature
+	if err := s.DB.Where("domain = ? AND status = ?", domain, "pending").Find(&rows).Error; err != nil {
+		return 0, err
+	}
+	var n int64
+	for _, r := range rows {
+		if keep[r.StrategyRef] {
+			continue
+		}
+		if err := s.DB.Delete(&r).Error; err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
 }
 
 // UnmappedCount 隔离队列总数（测试对账）。

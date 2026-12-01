@@ -25,6 +25,8 @@ type Report struct {
 	Discriminators int `json:"discriminators"`
 	// Unmapped 本次新入隔离队列的条数（3b：adapter 三桶，excluded 不入队）
 	Unmapped int `json:"unmapped"`
+	// UnmappedPurged 队列对账清除的幽灵行（已映射或已离开策略池的 pending 行）
+	UnmappedPurged int `json:"unmapped_purged"`
 }
 
 // Seed 灌入全部种子；返回新建统计（重复内容跳过）。

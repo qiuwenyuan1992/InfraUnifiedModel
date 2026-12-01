@@ -120,6 +120,18 @@ func SeedAlertMappings(store *repository.Store, kgDir string) (*Report, error) {
 				}
 			}
 		}
+		// 队列对账：镜像当前产物——已映射或已离开策略池的 pending 幽灵行出队（resolved 人工裁决留痕保留）
+		keep := map[string]bool{}
+		for _, bucket := range []string{"parse_fail", "adapter_gap", "dict_gap"} {
+			for _, u := range f.Unmapped[bucket] {
+				keep[fmt.Sprintf("%d", u.StrategyID)] = true
+			}
+		}
+		purged, err := store.ReconcileUnmapped(dom, keep)
+		if err != nil {
+			return rep, err
+		}
+		rep.UnmappedPurged += int(purged)
 	}
 	return rep, nil
 }

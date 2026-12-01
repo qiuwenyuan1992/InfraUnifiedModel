@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"UnifiedInfraOKB/internal/model"
 	"UnifiedInfraOKB/internal/seeder"
 )
 
@@ -118,6 +119,107 @@ func contains(s, sub string) bool {
 		}
 		return false
 	})()
+}
+
+// 队列对账：adapter 换版后 pending 幽灵行必须出队——①策略转 mapped；②策略已离开策略池。
+// resolved 行是人工裁决留痕，即使策略转 mapped / 离池也保留。
+func TestSeedAlertMappingsReconcilesQueue(t *testing.T) {
+	store := newTestStore(t)
+	if _, err := seeder.SeedDicts(store, "../../docs/kg"); err != nil {
+		t.Fatalf("SeedDicts: %v", err)
+	}
+	dir := t.TempDir()
+	for _, dom := range []string{"server", "network", "dci"} {
+		if err := os.MkdirAll(filepath.Join(dir, "raw", dom), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mk := func(mapped []map[string]any, unmapped map[string][]map[string]any) map[string]any {
+		return map[string]any{
+			"adapter": "fake", "adapter_version": "fake-v1:2026-11-23",
+			"mappings": mapped, "unmapped": unmapped,
+		}
+	}
+	write := func(dom string, m map[string]any) {
+		b, _ := json.Marshal(m)
+		if err := os.WriteFile(filepath.Join(dir, "raw", dom, "alert_mappings.json"), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	empty := mk([]map[string]any{}, map[string][]map[string]any{})
+	write("server", empty)
+	write("dci", empty)
+	// v1：网络域 941 待映射、555 dict_gap、247 待映射
+	v1 := mk(
+		[]map[string]any{},
+		map[string][]map[string]any{
+			"adapter_gap": {
+				{"strategy_id": 941, "signature": "重要出口突增", "reason": "无规则"},
+				{"strategy_id": 247, "signature": "IB推送", "reason": "无规则"},
+			},
+			"dict_gap": {
+				{"strategy_id": 555, "signature": "神秘故障", "reason": "字典缺"},
+			},
+		},
+	)
+	write("network", v1)
+	if _, err := seeder.SeedAlertMappings(store, dir); err != nil {
+		t.Fatalf("首灌: %v", err)
+	}
+	// 247 人工裁决：resolved + 回填 anomaly_id（留痕资产）
+	var resolved model.UnmappedSignature
+	if err := store.DB.Where("domain = ? AND strategy_ref = ?", "network", "247").First(&resolved).Error; err != nil {
+		t.Fatalf("查 247: %v", err)
+	}
+	resolved.Status = "resolved"
+	resolved.AnomalyID = "anet-netportdown"
+	if err := store.DB.Save(&resolved).Error; err != nil {
+		t.Fatal(err)
+	}
+	// v2：941 转映射（burst-surge 规则落版）；555 离开策略池（重抓对账后消失）
+	v2 := mk(
+		[]map[string]any{
+			{"strategy_id": 941, "signature": "重要出口突增", "stable_code": "net.traffic.burst", "rule_id": "burst-surge", "adapter_version": "fake-v2"},
+		},
+		map[string][]map[string]any{
+			"adapter_gap": {
+				{"strategy_id": 943, "signature": "残留真歧义", "reason": "无规则"},
+			},
+		},
+	)
+	write("network", v2)
+	rep, err := seeder.SeedAlertMappings(store, dir)
+	if err != nil {
+		t.Fatalf("v2 重灌: %v", err)
+	}
+	if rep.UnmappedPurged != 2 {
+		t.Errorf("应出队 2 条幽灵（941 转 mapped + 555 离池），得 %d", rep.UnmappedPurged)
+	}
+	// 幂等重跑：对账删除 0
+	rep2, _ := seeder.SeedAlertMappings(store, dir)
+	if rep2.UnmappedPurged != 0 {
+		t.Errorf("幂等重跑对账应删 0，得 %d", rep2.UnmappedPurged)
+	}
+	var rows []model.UnmappedSignature
+	if err := store.DB.Where("domain = ?", "network").Find(&rows).Error; err != nil {
+		t.Fatal(err)
+	}
+	refs := map[string]model.UnmappedSignature{}
+	for _, r := range rows {
+		refs[r.StrategyRef] = r
+	}
+	if len(rows) != 2 {
+		t.Fatalf("队列应剩 2 行（943 pending + 247 resolved），得 %d 行 %v", len(rows), refs)
+	}
+	if _, ok := refs["941"]; ok {
+		t.Error("941 已转 mapped，pending 队列行应出队")
+	}
+	if _, ok := refs["555"]; ok {
+		t.Error("555 已离池，pending 队列行应出队")
+	}
+	if r, ok := refs["247"]; !ok || r.Status != "resolved" || r.AnomalyID == "" {
+		t.Errorf("247 人工裁决行必须保留（resolved+anomaly_id），得 %+v", r)
+	}
 }
 
 func countMappings(t *testing.T, store interface{ MappingCount() (int64, error) }) int64 {
