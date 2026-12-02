@@ -21,9 +21,11 @@ from diagnosis.tools.okb import OkbClient
 class StubOkb(OkbClient):
     """记录 report 调用的 stub：其余原语返回固定结构。"""
 
-    def __init__(self, pending: bool):
+    def __init__(self, pending: bool, blank: bool = False):
         self.reported_edges: list[str] = []
+        self.gaps: list[tuple[str, str]] = []
         self._pending = pending
+        self._blank = blank
         self.reads = []
 
     def healthz(self) -> bool:
@@ -37,12 +39,15 @@ class StubOkb(OkbClient):
 
     def trace(self, code: str, max_hops: int = 6, top_k: int = 10,
               include_draft: bool = True, facts: dict | None = None) -> dict:
+        self.reads.append(("trace", include_draft))
+        if self._blank:
+            # 知识空白：归一命中但无因果出边、无关联关系
+            return {"chains": [], "relations": []}
         hops = [{"target_stable_code": "x.down", "edge_id": "edge-1", "revision_id": "r1",
                  "evidence_level": "curated"}]
         evaluations = [{"fact_key": "cond", "op": "eq", "result": "unknown" if self._pending else "true"}]
         if self._pending:
             hops[0]["evaluations"] = evaluations
-        self.reads.append(("trace", include_draft))
         peer = "x.proposed" if include_draft else "x.signed"
         return {"chains": [{"hops": hops}], "relations": [
             {"edge_kind": "same_event", "edge_id": "peer-1", "other_stable_code": peer},
@@ -62,6 +67,10 @@ class StubOkb(OkbClient):
     def report(self, diagnosis_ref: str, edge_id: str, verdict: str, notes: str = "") -> dict:
         self.reported_edges.append(edge_id)
         return {"ok": True}
+
+    def report_gap(self, anomaly_code: str, diagnosis_ref: str, notes: str = "") -> dict:
+        self.gaps.append((anomaly_code, diagnosis_ref))
+        return {"recorded": True, "gap_id": "gap-1"}
 
 
 def _run(stub: StubOkb, report_enabled: bool) -> dict:
@@ -94,6 +103,32 @@ def test_report_writes_when_verified_and_enabled():
     assert stub.reported_edges == ["edge-1"]
     assert stub.reads == [("lookup", False), ("trace", False), ("indications", False)]
     assert state["conclusion"]["cross_domain_peers"][0]["other_code"] == "x.signed"
+
+
+def test_gap_reported_when_blank_and_enabled():
+    """知识空白 + 回写开启：登记空白进添加环（anomaly_code + diagnosis_ref）。"""
+    stub = StubOkb(pending=False, blank=True)
+    state = _run(stub, report_enabled=True)
+    assert state["gap_reported"] is True
+    assert stub.gaps == [("x.fault", "diagnosis:TEST-SIG")]
+    # 空白场景无链可回写：飞轮与空白上报互斥
+    assert state["reported"] is False and stub.reported_edges == []
+
+
+def test_gap_blocked_in_test_mode():
+    """测试/演示模式（report_enabled=False）：空白不上报，不污染治理队列。"""
+    stub = StubOkb(pending=False, blank=True)
+    state = _run(stub, report_enabled=False)
+    assert state["gap_reported"] is False
+    assert stub.gaps == []
+
+
+def test_gap_not_reported_when_knowledge_exists():
+    """图上已有可用知识（有链/有关联）：不误报空白。"""
+    stub = StubOkb(pending=False)
+    state = _run(stub, report_enabled=True)
+    assert state["gap_reported"] is False
+    assert stub.gaps == []
 
 
 def test_console_preview_is_explicit_and_isolated(monkeypatch):

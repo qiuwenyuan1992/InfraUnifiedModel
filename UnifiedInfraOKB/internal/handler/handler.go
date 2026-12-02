@@ -65,6 +65,13 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/evidence", h.handleEvidence)
 	mux.HandleFunc("POST /api/v1/report", h.handleReport)
 	mux.HandleFunc("POST /api/v1/sources", h.handleIngest)
+	// 知识添加环（v2.3）：空白上报（诊断写入口，非治理）+ 候选提案/裁决（治理）
+	mux.HandleFunc("POST /api/v1/gaps", h.handleReportGap)
+	mux.HandleFunc("GET /api/v1/gaps", h.protected(false, h.handleGaps))
+	mux.HandleFunc("POST /api/v1/edge-candidates", h.handleCreateCandidate)
+	mux.HandleFunc("GET /api/v1/edge-candidates", h.protected(false, h.handleCandidates))
+	mux.HandleFunc("POST /api/v1/edge-candidates/{id}/approve", h.protected(true, h.handleCandidateDecision(true)))
+	mux.HandleFunc("POST /api/v1/edge-candidates/{id}/reject", h.protected(true, h.handleCandidateDecision(false)))
 	mux.HandleFunc("GET /api/v1/review/queue", h.protected(false, h.handleReviewQueue))
 	mux.HandleFunc("GET /api/v1/review/edges/pending", h.protected(false, h.handlePendingEdges))
 	mux.HandleFunc("POST /api/v1/review/edges/approve-batch", h.protected(true, h.handleApproveBatch))

@@ -4,6 +4,8 @@
 
 **v2.2 修订：2026-12-02**——登记 `indications` 症状指示查询为第五个读原语（授权：用户 2026-12-02 批准"OKB 加出口"——场景候选解释条件化机制透出 REST 供诊断消费；实现先于本登记落码，本修订补齐契约与 F5 的 revision_id 字段）。"四原语"表述自此指 lookup/trace/evidence/report 四个基线原语，indications 为增补读原语。
 
+**v2.3 修订：2026-12-02**——登记**知识添加环**接口（授权：用户 2026-12-02 批准"知识空白上报 + 新边候选提案"切片）：`POST /api/v1/gaps` 空白上报、`GET /api/v1/gaps` 空白队列、`POST /api/v1/edge-candidates` 新边候选提案、`GET /api/v1/edge-candidates` 候选队列、`POST /api/v1/edge-candidates/{id}/approve|reject` 专家裁决。填补"反馈只调节既有知识、不能添加新知识"的闭环缺口；签发纪律不变——AI 提案永为候选，专家 approve 只落 draft 边，升 curated 仍走既有签发流。
+
 ## 1 查询原语
 
 ### 1.1 lookup —— 告警入口
@@ -66,6 +68,9 @@ GET /api/v1/indications?anomaly_code=<code>&direction=outgoing|incoming
 
 - 案例摄取：`POST /api/v1/sources`（internal_case 上传 → 脱敏校验 → 打 sensitivity_cleared）。
 - LLM 结构化提取任务：提交后异步执行，结果以 draft 候选呈现，不直接入图。
+- **知识空白上报（v2.3 增）**：`POST /api/v1/gaps` `{ "anomaly_code": "...", "diagnosis_ref": "...", "notes": "..." }`——诊断发现"归一命中但图上无可用知识"时登记空白；幂等键 anomaly_code+diagnosis_ref；悬空 code 拒绝（未登记告警走 unmapped 人工路径，不混入本通道）。`GET /api/v1/gaps?status=pending|resolved` 为空白队列（治理读）。
+- **新边候选提案（v2.3 增）**：`POST /api/v1/edge-candidates` `{ "source_stable_code": "...", "target_stable_code": "...", "edge_kind": "causal|same_event|same_family", "edge_type": "trigger|indicate|mitigate|prevent（仅 causal）", "conditions": [...], "time_constraints": "...", "reason": "必填", "gap_id": "可空，关联空白" }`——提出图中尚不存在的关系完整草案；端点节点必须已存在（悬空提案拒绝）；非因果边不得携带 edge_type；同形态 pending 候选去重。`GET /api/v1/edge-candidates?status=` 为候选队列（治理读）。
+- **候选专家裁决（v2.3 增，仅专家）**：`POST /api/v1/edge-candidates/{id}/approve`（空体）——落 **draft** 边入图（expert_only 证据级、出生修订留痕、关联空白自动闭环 resolved），升 curated 仍走既有签发流，两阶段不变；`POST /api/v1/edge-candidates/{id}/reject` `{"reason": "..."}`——留痕不落边，空白保持 pending。非 pending 候选重复裁决 → 409 冲突。
 - 关系批量签发：`GET /api/v1/review/edges/pending` 预览未签发、无争议的关系及当前 `revision_id`；`POST /api/v1/review/edges/approve-batch` 提交同一清单和 `batch_id`。批次成功后重放不会重复签发；版本不符则整批不生效，重新预览。
 - 修订：`GET /api/v1/edges/{id}/governance` 查看生效版本、提案和历史；`POST /api/v1/edges/{id}/proposals` 基于指定版本提出修改；`POST /api/v1/edges/{id}/proposals/{proposalId}/approve` 或 `/reject` 由专家裁决。退回修订不撤回生效版本。
 - 治理请求的 Bearer 凭据由服务端核验，审计保存服务端配置的主体姓名或标识，不存凭据本身。贡献者可提出修订。共享服务的签发与旧版 `/edges/{id}/confirm`、`/reject` 仅允许专家。单机工作台使用单独的本机模式，无需登录；只接受本机页面的审核操作，仍须核对版本、显式确认并保存修订记录。

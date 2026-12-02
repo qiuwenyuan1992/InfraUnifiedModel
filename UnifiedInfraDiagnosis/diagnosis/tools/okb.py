@@ -96,6 +96,19 @@ class OkbClient:
         r.raise_for_status()
         return r.json()
 
+    def report_gap(self, anomaly_code: str, diagnosis_ref: str, notes: str = "") -> dict:
+        """知识空白上报（api-boundaries v2.3）：归一命中但图上无可用知识时登记空白。
+
+        幂等键 anomaly_code+diagnosis_ref；返回 {"recorded": bool, "gap_id": str}。
+        空白只登记不建边——补图走专家裁决的新边候选通道（两阶段签发）。
+        """
+        r = self._http.post(
+            "/gaps",
+            json={"anomaly_code": anomaly_code, "diagnosis_ref": diagnosis_ref, "notes": notes},
+        )
+        r.raise_for_status()
+        return r.json()
+
     def healthz(self) -> bool:
         """OKB server 存活探测。"""
         try:

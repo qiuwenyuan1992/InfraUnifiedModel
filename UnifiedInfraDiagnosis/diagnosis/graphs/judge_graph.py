@@ -45,6 +45,7 @@ class PowerOutageState(TypedDict):
     impact_radius: dict             # 影响半径（因果图×拓扑合遍历的预期告警集）
     conclusion: dict                # 诊断结论（含 evidence 回链）
     reported: bool                  # report 回写完成标记
+    gap_reported: bool              # 知识空白上报完成标记（api-boundaries v2.3 添加环）
     error: str                      # 非致命错误记录
 
 
@@ -279,6 +280,32 @@ def report_feedback(okb: OkbClient):
     return node
 
 
+def report_knowledge_gap(okb: OkbClient):
+    """节点6：知识空白上报（api-boundaries v2.3）——归一命中但图上无知识可推演时，
+    登记空白进 OKB 添加环，供专家以新边候选补图（两阶段签发；本节点只登记不建边）。
+
+    触发条件：conclude 判定的"知识空白"分支（无因果链且无关联关系）。
+    unmapped 告警不走此通道（未登记告警无 anomaly_code，进人工登记路径）。
+    守卫与飞轮回写一致：include_draft（合图风暴分支不误报）与
+    report_enabled=False（测试/演示不污染治理队列）均不上报。
+    """
+
+    def node(state: PowerOutageState) -> dict:
+        if state.get("include_draft") or state.get("error") or not state.get("report_enabled", True):
+            return {"gap_reported": False}
+        trace = state.get("trace_result") or {}
+        if not state.get("start_code") or trace.get("chains") or trace.get("relations"):
+            return {"gap_reported": False}
+        try:
+            okb.report_gap(state["start_code"], f"diagnosis:{state['alert_signature']}",
+                           notes="知识空白：归一命中但无因果出边、无关联关系（判定序自动上报）")
+            return {"gap_reported": True}
+        except Exception:  # noqa: BLE001 - 上报失败不阻塞诊断输出（结论照常给出）
+            return {"gap_reported": False}
+
+    return node
+
+
 def build_graph(okb: OkbClient) -> StateGraph:
     """装配掉电判定序图。"""
     g = StateGraph(PowerOutageState)
@@ -289,6 +316,7 @@ def build_graph(okb: OkbClient) -> StateGraph:
     g.add_node("impact_radius", impact_radius_node(okb))
     g.add_node("conclude", conclude(okb))
     g.add_node("report_feedback", report_feedback(okb))
+    g.add_node("report_knowledge_gap", report_knowledge_gap(okb))
     g.add_edge("__start__", "normalize_alert")
     g.add_edge("normalize_alert", "propagate_trace")
     g.add_edge("propagate_trace", "cross_domain_hints")
@@ -296,7 +324,9 @@ def build_graph(okb: OkbClient) -> StateGraph:
     g.add_edge("candidate_cause_hints", "impact_radius")
     g.add_edge("impact_radius", "conclude")
     g.add_edge("conclude", "report_feedback")
+    g.add_edge("conclude", "report_knowledge_gap")
     g.add_edge("report_feedback", END)
+    g.add_edge("report_knowledge_gap", END)
     return g.compile()
 
 
@@ -314,7 +344,7 @@ def init_state(alert_signature: str, entity_id: str | None = None,
         "candidates": [], "start_code": "", "trace_result": {},
         "pending_checks": [], "cross_domain_peers": [], "candidate_causes": [],
         "impact_radius": {},
-        "conclusion": {}, "reported": False, "error": "",
+        "conclusion": {}, "reported": False, "gap_reported": False, "error": "",
     }
 
 

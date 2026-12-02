@@ -60,13 +60,15 @@ def test_power_outage_golden_path(okb: OkbClient):
 def test_t30_psu_fault_knowledge_gap(okb: OkbClient):
     """知识空白路径如实断言：T30 告警可归一（power.psu.fault），但该节点无因果出边——
     传播推演为空时结论必须暴露知识空白，不得编造链。"""
-    state = diagnose("T30alertPsuFault", okb=okb)
+    # report_enabled=False：金路径测试不污染治理空白队列（空白上报语义由 stub 守卫测试覆盖）
+    state = diagnose("T30alertPsuFault", okb=okb, report_enabled=False)
     assert state["candidates"], "T30 必须归一命中 power.psu.fault"
     assert state["candidates"][0]["stable_code"] == "power.psu.fault"
     # 无因果出边：trace 链为空，结论如实体現知识空白
     conclusion = state["conclusion"]
     assert conclusion["primary_chain"] == [], "无出边节点不得编造传播链"
     assert state["reported"] is False
+    assert state["gap_reported"] is False, "测试模式不上报空白（防污染守卫）"
 
 
 def test_unknown_alert_unmapped(okb: OkbClient):
