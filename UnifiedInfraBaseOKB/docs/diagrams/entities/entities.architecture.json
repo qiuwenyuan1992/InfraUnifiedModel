@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "BaseOKB · 11 表引用关系草案",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "viewBox": [
+      1380,
+      760
+    ]
+  },
+  "components": [
+    {
+      "id": "observations",
+      "type": "database",
+      "label": "L0 · 观测签名",
+      "sublabel": "observations",
+      "tag": "所有表主键均为 id",
+      "pos": [
+        40,
+        80
+      ],
+      "size": [
+        270,
+        100
+      ]
+    },
+    {
+      "id": "candidates",
+      "type": "database",
+      "label": "L1 · 候选映射",
+      "sublabel": "observation_candidates",
+      "tag": "rank 1..4 + 签名内 rank 唯一",
+      "pos": [
+        380,
+        80
+      ],
+      "size": [
+        270,
+        100
+      ]
+    },
+    {
+      "id": "types",
+      "type": "database",
+      "label": "L2 · 有界类型",
+      "sublabel": "anomaly_types",
+      "tag": "stable_code 唯一；词表未定稿",
+      "pos": [
+        720,
+        80
+      ],
+      "size": [
+        270,
+        100
+      ]
+    },
+    {
+      "id": "discriminators",
+      "type": "database",
+      "label": "L2 · 判别要点",
+      "sublabel": "type_discriminators",
+      "tag": "legacy_code 唯一；单值归属",
+      "pos": [
+        1060,
+        80
+      ],
+      "size": [
+        270,
+        100
+      ]
+    },
+    {
+      "id": "incidents",
+      "type": "database",
+      "label": "L3 · 事故",
+      "sublabel": "incidents",
+      "tag": "外部复盘仅保存引用",
+      "pos": [
+        40,
+        320
+      ],
+      "size": [
+        270,
+        100
+      ]
+    },
+    {
+      "id": "nodes",
+      "type": "database",
+      "label": "L3 · 实例节点",
+      "sublabel": "incident_nodes",
+      "tag": "事故 + 类型 + scope 联合唯一",
+      "pos": [
+        380,
+        320
+      ],
+      "size": [
+        270,
+        100
+      ]
+    },
+    {
+      "id": "edges",
+      "type": "database",
+      "label": "L3 · 实例边",
+      "sublabel": "incident_edges",
+      "tag": "无规则回指时进入待核查清单",
+      "pos": [
+        720,
+        320
+      ],
+      "size": [
+        270,
+        100
+      ]
+    },
+    {
+      "id": "causal",
+      "type": "database",
+      "label": "L2 · 因果规则",
+      "sublabel": "causal_edges",
+      "tag": "源 / 目标均 FK → anomaly_types",
+      "pos": [
+        1060,
+        320
+      ],
+      "size": [
+        270,
+        100
+      ]
+    },
+    {
+      "id": "annotations",
+      "type": "database",
+      "label": "L2 · 非因果标注",
+      "sublabel": "type_annotations",
+      "tag": "type_a_id / type_b_id → 类型",
+      "pos": [
+        40,
+        560
+      ],
+      "size": [
+        270,
+        100
+      ]
+    },
+    {
+      "id": "revisions",
+      "type": "database",
+      "label": "横切 · 修订历史",
+      "sublabel": "revisions",
+      "tag": "entity_kind + entity_id 多态引用",
+      "pos": [
+        380,
+        560
+      ],
+      "size": [
+        270,
+        100
+      ]
+    },
+    {
+      "id": "evidences",
+      "type": "database",
+      "label": "横切 · 证据出处",
+      "sublabel": "evidences",
+      "tag": "实体内按 content_hash 去重",
+      "pos": [
+        720,
+        560
+      ],
+      "size": [
+        270,
+        100
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "candidate-observation",
+      "from": "candidates",
+      "to": "observations",
+      "label": "N:1",
+      "variant": "dashed"
+    },
+    {
+      "id": "candidate-type",
+      "from": "candidates",
+      "to": "types",
+      "label": "N:1",
+      "variant": "dashed"
+    },
+    {
+      "id": "discriminator-type",
+      "from": "discriminators",
+      "to": "types",
+      "label": "FK N:1",
+      "variant": "default"
+    },
+    {
+      "id": "node-incident",
+      "from": "nodes",
+      "to": "incidents",
+      "label": "N:1",
+      "variant": "dashed"
+    },
+    {
+      "id": "edge-node",
+      "from": "edges",
+      "to": "nodes",
+      "label": "源 / 目标",
+      "variant": "dashed"
+    },
+    {
+      "id": "edge-rule",
+      "from": "edges",
+      "to": "causal",
+      "label": "N:0..1",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "读图约定 · 非全量连线",
+      "items": [
+        "箭头从引用方指向目标；虚线未声明 FK",
+        "DDL 仅 3 个 FK：判别归属、规则源与目标",
+        "11 表均未建库；实线也不代表已执行"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "未展开的逻辑引用",
+      "items": [
+        "候选可选引用判别要点；实例节点引用类型",
+        "节点 observation_ids 为观测 JSON 引用",
+        "实例边亦引用事故；标注双端均引用类型"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "横切引用与约束缺口",
+      "items": [
+        "修订 / 证据按实体种类和 ID 多态追溯",
+        "类型 / 因果规则的当前版本逻辑引用修订",
+        "同事故端点、类型匹配、审核强制均待实现"
+      ]
+    }
+  ]
+}
