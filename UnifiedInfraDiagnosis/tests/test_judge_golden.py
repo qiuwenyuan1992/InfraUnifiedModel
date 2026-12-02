@@ -43,10 +43,11 @@ def test_power_outage_golden_path(okb: OkbClient):
     assert state["pending_checks"], "psu_redundancy 条件未知必须成为待验证检查项"
     assert any(pc["fact_key"] == "psu_redundancy" for pc in state["pending_checks"])
 
-    # 跨域取证提示：same_event 对端 = 同柜 PDU 双路掉电
-    peers = state["cross_domain_peers"]
-    assert any(p["other_code"] == "power.rack.pdu.output_lost_dual" for p in peers), \
-        f"必须提示同柜 PDU 掉电对端: {peers}"
+    # 候选根因反查（知识形态迁移 f9e1c90）：PSU 输入丢失的 incoming indicate
+    # 候选含同柜 PDU 失电——前提留待取证（Agent 核验布线后才能定论）
+    causes = state["candidate_causes"]
+    assert any(c["cause_code"] == "power.rack.pdu.output_lost_dual" for c in causes), \
+        f"必须提示同柜 PDU 失电候选根因: {causes}"
 
     # 结论带证据回链；金路径存在待验证条件（psu_redundancy）→ 按守卫不回写
     conclusion = state["conclusion"]

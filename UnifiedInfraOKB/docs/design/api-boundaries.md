@@ -1,6 +1,8 @@
-# OKB v2 API 边界：REST 四原语
+# OKB v2 API 边界：REST 查询原语
 
 日期：2026-11-16。**v2.1 修订：2026-11-20**——契约经 v2.1 修订机制变更（授权：用户 2026-11-20 批准"边语义三分"方向）：lookup/trace 增加非因果边（same_event/same_family）的**标注式返回**语义（不参与遍历），lookup 支持结构化 signature。原"接口契约在本文件冻结"改为"接口契约冻结于本文件；变更走修订记录"。接口形态：**REST 即可，本期不做 MCP**。消费者：诊断 Agent（主要）、专家最小界面（复用同一 API）。
+
+**v2.2 修订：2026-12-02**——登记 `indications` 症状指示查询为第五个读原语（授权：用户 2026-12-02 批准"OKB 加出口"——场景候选解释条件化机制透出 REST 供诊断消费；实现先于本登记落码，本修订补齐契约与 F5 的 revision_id 字段）。"四原语"表述自此指 lookup/trace/evidence/report 四个基线原语，indications 为增补读原语。
 
 ## 1 查询原语
 
@@ -47,6 +49,18 @@ POST /api/v1/report
 - 语义：上报本次诊断使用的边与最终人工/系统判定。
 - 效果：确认和反例均保留反馈记录；反例将边标记为有争议、进入复核队列，不撤回专家签发的版本。反馈不是签发。
 - 幂等：同一 diagnosis_ref + edge 重复上报不重复计数。
+
+### 1.5 indications —— 症状指示查询（v2.2 增）
+
+```
+GET /api/v1/indications?anomaly_code=<code>&direction=outgoing|incoming
+        &include_draft=<bool,可选>&facts=<URL编码的观测事实JSON,可选>
+```
+
+- 语义：`indicate` 边（条件性症状解释）双向查询。`direction=incoming`：症状反查候选根因（诊断反查核心入口——每行 `other_code` 为候选根因，附待核验前提）；`direction=outgoing`：根因正查会表现的症状。
+- 返回行：`conditions`（前提子句 fact_key/op/value/label）、`evaluations`（逐条 `passed/failed/unknown` 求值）、`edge_id`、`revision_id`（F5）、`other_code`/`other_name`、`direction`、`evidence_level`、`confidence`、`status`。
+- `unknown` 前提与 trace 同语义：作为待验证检查项交调用方取证——候选解释成立与否由前提核验决定，不凭观测直接断言；条件 `failed` 的边不返回（不可走）。
+- draft 默认排除，除非 `include_draft=true`（与其他读原语一致）。
 
 ## 2 管理与摄取接口（S0/S2 切片）
 

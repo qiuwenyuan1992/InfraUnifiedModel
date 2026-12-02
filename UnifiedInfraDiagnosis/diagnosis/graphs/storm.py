@@ -20,7 +20,8 @@ _ROOT_CODE_BY_TYPE = {
 
 
 def _verify_against_okb(okb, alert_code: str, root_code: str) -> str:
-    """知识验证：根因能 trace 到告警，或告警的 same_event 对端含根因。"""
+    """知识验证：根因能 trace 到告警，或告警的 same_event 对端含根因，
+    或根因是告警的条件化候选解释（indicate incoming，api-boundaries v2.2）。"""
     if okb is None:
         return "unverified"
     try:
@@ -31,6 +32,12 @@ def _verify_against_okb(okb, alert_code: str, root_code: str) -> str:
         tr2 = okb.trace(alert_code, max_hops=3, include_draft=False)
         peers = {r["other_stable_code"] for r in tr2.get("relations", []) if r.get("edge_kind") == "same_event"}
         if root_code in peers:
+            return "knowledge_backed"
+        # 知识形态迁移（f9e1c90）：PSU↔PDU 的 same_event 边升级为条件化候选解释
+        # ——根因出现在症状的 incoming indicate 候选里即知识背书（前提留待取证）
+        ind = okb.indications(alert_code, direction="incoming", include_draft=False)
+        causes = {row.get("other_code", "") for row in ind.get("indications", [])}
+        if root_code in causes:
             return "knowledge_backed"
     except Exception:  # noqa: BLE001 - OKB 不可达时如实降级为拓扑推断
         pass

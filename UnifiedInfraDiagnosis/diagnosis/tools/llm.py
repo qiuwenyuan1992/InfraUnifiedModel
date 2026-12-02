@@ -185,6 +185,9 @@ def build_diagnosis_context(state: dict) -> str:
     peers = state.get("cross_domain_peers", [])
     if peers:
         parts.append("跨域对端提示: " + "、".join(sorted({p["other_code"] for p in peers})))
+    causes = state.get("candidate_causes", [])
+    if causes:
+        parts.append("候选根因(需核验前提): " + "、".join(sorted({c["cause_code"] for c in causes})))
     radius = state.get("impact_radius", {})
     alerts = radius.get("expected_alerts", [])
     if alerts:

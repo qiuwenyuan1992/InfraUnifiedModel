@@ -78,10 +78,11 @@ def test_sample_diagnosis(sample: dict, okb: OkbClient):
         facts = {pc["fact_key"] for pc in state["pending_checks"]}
         assert set(exp["pending"]) <= facts, f"{sample['id']} 待验证项缺失: {facts}"
 
-    # 同事件对端
-    if "peers_include" in exp:
-        peers = {p["other_code"] for p in state["cross_domain_peers"]}
-        assert exp["peers_include"] in peers, f"{sample['id']} 对端缺失: {peers}"
+    # 条件化候选根因（indicate incoming，api-boundaries v2.2）
+    if "candidate_causes_include" in exp:
+        causes = {c["cause_code"] for c in state["candidate_causes"]}
+        assert exp["candidate_causes_include"] in causes, \
+            f"{sample['id']} 候选根因缺失: {causes}"
 
     # 影响半径（样本带 fixture 实体时计算：因果图×拓扑合遍历）
     if "radius_entities" in exp:

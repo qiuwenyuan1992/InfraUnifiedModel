@@ -55,6 +55,32 @@ class OkbClient:
         r.raise_for_status()
         return r.json()
 
+    def indications(
+        self,
+        anomaly_code: str,
+        direction: str = "incoming",
+        facts: dict | None = None,
+        include_draft: bool = False,
+    ) -> dict:
+        """症状指示查询（api-boundaries v2.2）：indicate 边双向检索。
+
+        direction=incoming：症状反查候选根因（每行 other_code 为候选根因，
+        附待核验前提 conditions）；direction=outgoing：根因正查会表现的症状。
+        unknown 前提与 trace 同语义——交调用方取证，不凭观测直接断言。
+        """
+        params: dict = {
+            "anomaly_code": anomaly_code,
+            "direction": direction,
+            "include_draft": str(include_draft).lower(),
+        }
+        if facts:
+            import json
+
+            params["facts"] = json.dumps(facts)
+        r = self._http.get("/indications", params=params)
+        r.raise_for_status()
+        return r.json()
+
     def evidence(self, ref: str) -> dict:
         """证据回链：按边 ID 或异常 stable_code 查出处原文。"""
         r = self._http.get("/evidence", params={"ref": ref})

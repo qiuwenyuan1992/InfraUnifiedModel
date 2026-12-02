@@ -44,7 +44,8 @@ SAMPLES: list[dict] = [
             "start_code": "server.psu.input_lost",
             "reaches": "server.sys.crash.unexpected",  # 主链应推进到宕机
             "pending": ["psu_redundancy"],               # 待验证：冗余是否已失
-            "peers_include": "power.rack.pdu.output_lost_dual",  # 同事件对端
+            # 知识形态迁移（f9e1c90）：same_event 对端升级为条件化候选根因
+            "candidate_causes_include": "power.rack.pdu.output_lost_dual",
             "reported": True,
         },
     },
@@ -92,9 +93,10 @@ SAMPLES: list[dict] = [
         "signature": "GPU_XID_154",
         "expected": {
             "start_code": "gpu.xid.154",
-            "reaches_any": ["server.sys.reboot.unexpected"],
-            "pending": ["recovery_action"],
-            "reported": True,
+            # xid.154 官方语义是恢复动作建议（node_kind=event，f9e1c90 删边）：
+            # 不推断"已重启"——归一命中但无因果出边，知识如实
+            "knowledge_gap": True,
+            "reported": False,
         },
     },
     {

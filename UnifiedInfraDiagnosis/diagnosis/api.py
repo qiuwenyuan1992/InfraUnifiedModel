@@ -93,6 +93,7 @@ async def run_diagnosis(req: DiagnoseRequest) -> StreamingResponse:
                     "candidates": aggregated.get("candidates", []),
                     "pending_checks": aggregated.get("pending_checks", []),
                     "cross_domain_peers": aggregated.get("cross_domain_peers", []),
+                    "candidate_causes": aggregated.get("candidate_causes", []),
                     "impact_radius": aggregated.get("impact_radius", {}),
                     "error": aggregated.get("error", ""),
                 },

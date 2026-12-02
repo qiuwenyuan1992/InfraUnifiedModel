@@ -40,6 +40,7 @@ class UnifiedState(TypedDict, total=False):
     trace_result: dict
     pending_checks: Annotated[list[dict], operator.add]  # reducer 通道（与 judge 图一致）
     cross_domain_peers: list[dict]
+    candidate_causes: list[dict]   # 条件化候选根因（indicate incoming，api-boundaries v2.2）
     impact_radius: dict
     conclusion: dict
     reported: bool
@@ -55,6 +56,7 @@ class UnifiedState(TypedDict, total=False):
 def build_unified_graph(okb: OkbClient) -> Any:
     """装配合图：复用既有节点工厂（节点实现不动，仅装配变化）。"""
     from diagnosis.graphs.judge_graph import (
+        candidate_cause_hints,
         conclude as judge_conclude,
         cross_domain_hints,
         impact_radius_node,
@@ -87,6 +89,7 @@ def build_unified_graph(okb: OkbClient) -> Any:
     g.add_node("normalize_alert", normalize_alert(okb))
     g.add_node("propagate_trace", propagate_trace(okb))
     g.add_node("cross_domain_hints", cross_domain_hints(okb))
+    g.add_node("candidate_cause_hints", candidate_cause_hints(okb))
     g.add_node("impact_radius", impact_radius_node(okb))
     g.add_node("ingest_alerts", ingest_alerts(okb))
     g.add_node("infer_common_ancestor", infer_common_ancestor(okb))
@@ -102,7 +105,8 @@ def build_unified_graph(okb: OkbClient) -> Any:
     # 正向链
     g.add_edge("normalize_alert", "propagate_trace")
     g.add_edge("propagate_trace", "cross_domain_hints")
-    g.add_edge("cross_domain_hints", "impact_radius")
+    g.add_edge("cross_domain_hints", "candidate_cause_hints")
+    g.add_edge("candidate_cause_hints", "impact_radius")
     g.add_edge("impact_radius", "conclude")
 
     # 风暴链

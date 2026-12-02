@@ -203,9 +203,10 @@ func (s *Service) Mitigations(anomalyCode, rootCauseCode string, includeDraft bo
 // IndicationRow 症状指示行（indicate 边双向查询的行）。
 type IndicationRow struct {
 	Conditions    []model.ConditionClause `json:"conditions"`
-	Evaluations   []ConditionEval         `json:"evaluations"`
-	EdgeID        string                  `json:"edge_id"`
-	OtherCode     string                  `json:"other_code"` // 对端节点 stable_code
+	Evaluations   []ConditionEval          `json:"evaluations"`
+	EdgeID        string                   `json:"edge_id"`
+	RevisionID    string                   `json:"revision_id"` // F5：读响应钉住修订版本
+	OtherCode     string                   `json:"other_code"`  // 对端节点 stable_code
 	OtherName     string                  `json:"other_name"`
 	Direction     string                  `json:"direction"` // outgoing：我会表现为此症状 / incoming：此症状指示我
 	EvidenceLevel model.EvidenceLevel     `json:"evidence_level"`
@@ -261,7 +262,8 @@ func (s *Service) Indications(anomalyCode, direction string, includeDraft bool, 
 		}
 		rows = append(rows, IndicationRow{
 			Conditions: clauses, Evaluations: evaluations,
-			EdgeID: r.ID, OtherCode: other.StableCode, OtherName: other.Name,
+			EdgeID: r.ID, RevisionID: r.CurrentRevisionID,
+			OtherCode: other.StableCode, OtherName: other.Name,
 			Direction: direction, EvidenceLevel: r.EvidenceLevel,
 			Confidence: r.Confidence, Status: r.Status,
 		})

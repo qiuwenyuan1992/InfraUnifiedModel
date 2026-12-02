@@ -28,18 +28,18 @@ def test_sse_golden_path(client: TestClient):
         assert resp.status_code == 200
         events = _parse_sse(resp.iter_lines())
     nodes = [e["payload"]["node"] for e in events if e["event"] == "node_update"]
-    # 判定序五节点依序执行
+    # 判定序六节点依序执行（candidate_cause_hints 为 v2.2 增补）
     assert nodes == [
         "normalize_alert", "propagate_trace",
-        "cross_domain_hints", "conclude", "report_feedback",
+        "cross_domain_hints", "candidate_cause_hints", "conclude", "report_feedback",
     ]
     done = [e["payload"] for e in events if e["event"] == "done"][0]
     assert done["conclusion"]["start_code"] == "server.psu.input_lost"
     assert done["conclusion"]["primary_chain"], "主链必须带证据回链"
     # 判定存在待验证条件（psu_redundancy unknown）：按守卫不回写
     assert done["reported"] is False
-    assert any(p["other_code"] == "power.rack.pdu.output_lost_dual"
-               for p in done["cross_domain_peers"])
+    assert any(c["cause_code"] == "power.rack.pdu.output_lost_dual"
+               for c in done["candidate_causes"])
 
 
 def test_sse_unknown_alert(client: TestClient):

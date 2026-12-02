@@ -48,6 +48,17 @@ class StubOkb(OkbClient):
             {"edge_kind": "same_event", "edge_id": "peer-1", "other_stable_code": peer},
         ]}
 
+    def indications(self, anomaly_code: str, direction: str = "incoming",
+                    facts: dict | None = None, include_draft: bool = False) -> dict:
+        self.reads.append(("indications", include_draft))
+        cause = "x.proposed_cause" if include_draft else "x.signed_cause"
+        result = "unknown" if self._pending else "passed"
+        return {"indications": [{
+            "other_code": cause, "other_name": cause, "edge_id": "ind-1", "revision_id": "r1",
+            "conditions": [{"fact_key": "premise", "op": "eq", "value": "yes", "label": "前提"}],
+            "evaluations": [{"fact_key": "premise", "op": "eq", "result": result}],
+        }]}
+
     def report(self, diagnosis_ref: str, edge_id: str, verdict: str, notes: str = "") -> dict:
         self.reported_edges.append(edge_id)
         return {"ok": True}
@@ -81,7 +92,7 @@ def test_report_writes_when_verified_and_enabled():
     state = _run(stub, report_enabled=True)
     assert state["reported"] is True
     assert stub.reported_edges == ["edge-1"]
-    assert stub.reads == [("lookup", False), ("trace", False)]
+    assert stub.reads == [("lookup", False), ("trace", False), ("indications", False)]
     assert state["conclusion"]["cross_domain_peers"][0]["other_code"] == "x.signed"
 
 
@@ -102,7 +113,8 @@ def test_console_preview_is_explicit_and_isolated(monkeypatch):
     preview = run(include_draft=True)
     assert preview["conclusion"]["preview"] is True
     assert preview["conclusion"]["cross_domain_peers"][0]["other_code"] == "x.proposed"
-    assert stub.reads[1:] == [("lookup", True), ("trace", True)]
+    assert preview["conclusion"]["candidate_causes"][0]["cause_code"] == "x.proposed_cause"
+    assert stub.reads[1:] == [("lookup", True), ("trace", True), ("indications", True)]
     assert api._LAST_DIAGNOSIS["conclusion"] == formal["conclusion"]
     assert not preview["reported"] and not stub.reported_edges
 
@@ -120,7 +132,7 @@ def test_storm_and_explore_use_formal_knowledge(monkeypatch):
     stub = StubOkb(pending=False)
     verify = verify_against_okb(stub)
     assert verify({"grouped": {"code": "x.alert"}, "root_cause": {"stable_code": "x.proposed"}})["verify"] == "topology_inferred"
-    assert stub.reads == [("trace", False), ("trace", False)]
+    assert stub.reads == [("trace", False), ("trace", False), ("indications", False)]
 
     tools = _build_tools(stub, FixtureInventory())
     tools["lookup_alert"]("TEST-SIG")

@@ -7,6 +7,7 @@ InventoryPort（拓扑展开），流程本身无场景分支。判定序骨架�
 1. 归一入口：告警 signature → OKB lookup → 候选异常（含 severity/clock_hint）
 2. 传播推演：对候选起点 trace（facts 可选注入观测事实）
 3. 跨域取证提示：same_event 对端作为待检查项输出
+3.1 候选根因反查：症状 incoming indicate 边——条件化候选根因 + 待核验前提
 4. 影响半径：trace 结果 × InventoryPort 拓扑展开（需 entity_id）
 5. 结论生成：主链 + 证据回链（edge_id + revision_id）+ 一句话总结
 6. 飞轮回写：report confirmed（守卫：pending 未清零/测试模式不回写）
@@ -40,6 +41,7 @@ class PowerOutageState(TypedDict):
     trace_result: dict              # OKB trace 输出（chains + relations）
     pending_checks: Annotated[list[dict], operator.add]  # 待验证检查项（facts unknown 的条件）
     cross_domain_peers: list[dict]  # same_event 对端（跨域取证提示）
+    candidate_causes: list[dict]    # 条件化候选根因（indicate incoming：症状反查，api-boundaries v2.2）
     impact_radius: dict             # 影响半径（因果图×拓扑合遍历的预期告警集）
     conclusion: dict                # 诊断结论（含 evidence 回链）
     reported: bool                  # report 回写完成标记
@@ -113,6 +115,55 @@ def cross_domain_hints(okb: OkbClient):
     return node
 
 
+def candidate_cause_hints(okb: OkbClient):
+    """节点3.1：候选根因反查——症状 incoming indicate 边（api-boundaries v2.2）。
+
+    场景候选解释条件化（知识形态 f9e1c90 迁移）：症状的 same_event 对端
+    语义升级为"条件化候选根因"——每条 indicate 边给候选根因与待核验前提。
+    unknown 前提进 pending_checks（Agent 取证项）；前提核验前不下根因结论。
+    """
+
+    def node(state: PowerOutageState) -> dict:
+        if state.get("error") or not state.get("start_code"):
+            return {}
+        try:
+            result = okb.indications(state["start_code"], direction="incoming",
+                                     include_draft=state.get("include_draft", False))
+        except Exception:  # noqa: BLE001 - indications 不可达时如实降级：无候选根因提示
+            return {"candidate_causes": []}
+        causes: list[dict] = []
+        pending: list[dict] = []
+        seen: set[tuple[str, str]] = set()
+        for row in result.get("indications", []):
+            cause = {
+                "cause_code": row.get("other_code", ""),
+                "cause_name": row.get("other_name", ""),
+                "edge_id": row.get("edge_id", ""),
+                "revision_id": row.get("revision_id", ""),
+                "evidence_level": row.get("evidence_level", ""),
+                "premises": [
+                    {"fact_key": c.get("fact_key", ""), "label": c.get("label", "")}
+                    for c in row.get("conditions", [])
+                ],
+            }
+            causes.append(cause)
+            for ev in row.get("evaluations", []) or []:
+                if ev.get("result") != "unknown":
+                    continue
+                key = (ev.get("fact_key", ""), row.get("edge_id", ""))
+                if key in seen:
+                    continue
+                seen.add(key)
+                pending.append({
+                    "fact_key": ev.get("fact_key", ""), "op": ev.get("op", ""),
+                    "edge_id": row.get("edge_id", ""),
+                    "revision_id": row.get("revision_id", ""),
+                })
+        return {"candidate_causes": causes, "pending_checks": pending}
+
+    return node
+
+
 def impact_radius_node(_okb: OkbClient, inventory: FixtureInventory | None = None):
     """节点3.5：影响半径——trace 结果 × 拓扑实例展开（两张图合遍历）。
 
@@ -162,6 +213,7 @@ def conclude(_okb: OkbClient):
             ],
             "pending_checks": state.get("pending_checks", []),
             "cross_domain_peers": state.get("cross_domain_peers", []),
+            "candidate_causes": state.get("candidate_causes", []),
         }
 
         # ---- 一句话总结（规则版）：类型层结论 + 影响半径 + 取证建议
@@ -183,6 +235,12 @@ def conclude(_okb: OkbClient):
         peers = state.get("cross_domain_peers", [])
         if peers:
             parts.append(f"建议同步核查对端（{peers[0]['other_code']} 等 {len(peers)} 项）")
+        causes = state.get("candidate_causes", [])
+        if causes:
+            first = causes[0]
+            n_prem = len(first.get("premises", []))
+            parts.append(f"候选根因（{first['cause_code']} 等 {len(causes)} 个，"
+                         f"需核验 {n_prem} 项前提后才能成立）")
         if n_expected:
             n_ent = len({a["entity"] for a in radius["expected_alerts"]})
             parts.append(f"影响半径：预计波及 {n_ent} 个实体的 {n_expected} 条告警")
@@ -227,13 +285,15 @@ def build_graph(okb: OkbClient) -> StateGraph:
     g.add_node("normalize_alert", normalize_alert(okb))
     g.add_node("propagate_trace", propagate_trace(okb))
     g.add_node("cross_domain_hints", cross_domain_hints(okb))
+    g.add_node("candidate_cause_hints", candidate_cause_hints(okb))
     g.add_node("impact_radius", impact_radius_node(okb))
     g.add_node("conclude", conclude(okb))
     g.add_node("report_feedback", report_feedback(okb))
     g.add_edge("__start__", "normalize_alert")
     g.add_edge("normalize_alert", "propagate_trace")
     g.add_edge("propagate_trace", "cross_domain_hints")
-    g.add_edge("cross_domain_hints", "impact_radius")
+    g.add_edge("cross_domain_hints", "candidate_cause_hints")
+    g.add_edge("candidate_cause_hints", "impact_radius")
     g.add_edge("impact_radius", "conclude")
     g.add_edge("conclude", "report_feedback")
     g.add_edge("report_feedback", END)
@@ -252,7 +312,7 @@ def init_state(alert_signature: str, entity_id: str | None = None,
         "entity_id": entity_id or "",
         "report_enabled": report_enabled,
         "candidates": [], "start_code": "", "trace_result": {},
-        "pending_checks": [], "cross_domain_peers": [],
+        "pending_checks": [], "cross_domain_peers": [], "candidate_causes": [],
         "impact_radius": {},
         "conclusion": {}, "reported": False, "error": "",
     }
