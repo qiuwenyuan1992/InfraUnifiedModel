@@ -26,7 +26,7 @@ func main() {
 }
 
 func run() error {
-	driver := envOr("OKB_DB_DRIVER", "sqlite")
+	driver := envOr("OKB_DB_DRIVER", "mysql")
 	var db *gorm.DB
 	var err error
 	switch driver {
@@ -77,8 +77,14 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("rebuild scenarios: %w", err)
 	}
-	fmt.Printf("seed done (driver=%s): sources=%d new_anomalies=%d new_rules=%d new_mappings=%d scenarios=%d assigned=%d | dicts: sources=%d new_anomalies=%d discriminators=%d | adapters: mappings=%d unmapped=%d unmapped_purged=%d\n",
-		driver, rep.Sources, rep.Anomalies, rep.Rules, rep.Mappings, srep.Scenarios, srep.Assigned, drep.Sources, drep.Anomalies, drep.Discriminators, arep.Mappings, arep.Unmapped, arep.UnmappedPurged)
+	// 种子资产是 Git PR 定稿（用户已批准的关系）：draft 行提升为 curated 如实落档。
+	// ReviewFlagged 行除外——复核队列只有专家确认可出队（AGENTS 纪律）。幂等：重跑提升 0 行。
+	pn, pe, pm, err := seeder.PromoteApproved(store)
+	if err != nil {
+		return fmt.Errorf("promote approved: %w", err)
+	}
+	fmt.Printf("seed done (driver=%s): sources=%d new_anomalies=%d new_rules=%d new_mappings=%d scenarios=%d assigned=%d | dicts: sources=%d new_anomalies=%d discriminators=%d | adapters: mappings=%d unmapped=%d unmapped_purged=%d | promoted: nodes=%d edges=%d mappings=%d\n",
+		driver, rep.Sources, rep.Anomalies, rep.Rules, rep.Mappings, srep.Scenarios, srep.Assigned, drep.Sources, drep.Anomalies, drep.Discriminators, arep.Mappings, arep.Unmapped, arep.UnmappedPurged, pn, pe, pm)
 	return nil
 }
 

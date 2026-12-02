@@ -45,15 +45,16 @@ POST /api/v1/report
 ```
 
 - 语义：上报本次诊断使用的边与最终人工/系统判定。
-- 效果：confirmed 升边置信度；rejected 降置信度、降级并进入复核队列，否决记录入库为反证。
+- 效果：确认和反例均保留反馈记录；反例将边标记为有争议、进入复核队列，不撤回专家签发的版本。反馈不是签发。
 - 幂等：同一 diagnosis_ref + edge 重复上报不重复计数。
 
 ## 2 管理与摄取接口（S0/S2 切片）
 
 - 案例摄取：`POST /api/v1/sources`（internal_case 上传 → 脱敏校验 → 打 sensitivity_cleared）。
 - LLM 结构化提取任务：提交后异步执行，结果以 draft 候选呈现，不直接入图。
-- 专家操作：`POST /api/v1/edges/{id}/confirm|reject`、归并建议确认、补充证据。
-- 操作者以 Bearer 署名记审计；按动作授权本期不启用（后置 S3）。
+- 关系批量签发：`GET /api/v1/review/edges/pending` 预览未签发、无争议的关系及当前 `revision_id`；`POST /api/v1/review/edges/approve-batch` 提交同一清单和 `batch_id`。批次成功后重放不会重复签发；版本不符则整批不生效，重新预览。
+- 修订：`GET /api/v1/edges/{id}/governance` 查看生效版本、提案和历史；`POST /api/v1/edges/{id}/proposals` 基于指定版本提出修改；`POST /api/v1/edges/{id}/proposals/{proposalId}/approve` 或 `/reject` 由专家裁决。退回修订不撤回生效版本。
+- 治理请求的 Bearer 凭据由服务端核验，审计保存服务端配置的主体姓名或标识，不存凭据本身。贡献者可提出修订。共享服务的签发与旧版 `/edges/{id}/confirm`、`/reject` 仅允许专家。单机工作台使用单独的本机模式，无需登录；只接受本机页面的审核操作，仍须核对版本、显式确认并保存修订记录。
 
 ## 3 通用约束
 

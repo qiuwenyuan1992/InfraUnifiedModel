@@ -1,5 +1,5 @@
 // ingest.go 摄取管线：登记来源 → 原件/解析/片段 → LLM 结构化提取 →
-// 候选接纳（draft 入图 + 证据回链 + 印证计数升 curated）。
+// 候选接纳（draft 入图 + 证据回链）；关系发布须另行签发。
 package service
 
 import (
@@ -69,12 +69,12 @@ type IngestOutput struct {
 	NewAnomalies     int    `json:"new_anomalies"`
 	NewRules         int    `json:"new_rules"`
 	NewMappings      int    `json:"new_mappings"`
-	CuratedRules     int    `json:"curated_rules"`     // 本次自动升 curated 的边数
+	CuratedRules     int    `json:"curated_rules"`     // 保留响应字段；摄取不发布关系，恒为 0
 	DuplicateContent bool   `json:"duplicate_content"` // 同内容已入库：本次不新增证据（防重复提交虚增印证）
 }
 
 // Ingest 一条龙摄取：脱敏校验门禁 → 登记来源 → 固定版本 → 提取 → 接纳候选。
-// 校验失败立即拒绝，不入库（F4）；全部候选为 draft，案例印证达标才升 curated。
+// 校验失败立即拒绝，不入库（F4）；案例印证只可能自动升级映射。
 func (s *Service) Ingest(ctx context.Context, in IngestInput) (*IngestOutput, error) {
 	if in.Title == "" || in.Content == "" {
 		return nil, fmt.Errorf("title and content are required")
@@ -189,7 +189,7 @@ func (s *Service) Ingest(ctx context.Context, in IngestInput) (*IngestOutput, er
 		}
 	}
 
-	// 6. 接纳因果边候选 + 印证计数升 curated
+	// 6. 接纳关系候选和证据，不发布关系。
 	for _, c := range res.CausalChains {
 		srcNode, err := s.store.GetAnomalyByCode(c.SourceCode)
 		if err != nil {
@@ -232,26 +232,22 @@ func (s *Service) Ingest(ctx context.Context, in IngestInput) (*IngestOutput, er
 			}
 		}
 		if frag, ok := fragByID[c.FragmentID]; ok {
-			support, err := s.store.AddEvidence(&model.Evidence{
+			_, err := s.store.AddEvidence(&model.Evidence{
 				Kind: ekind, EntityType: model.EntityCausalRule,
 				EntityID: rule.ID, FragmentID: frag.ID, SourceID: src.ID, CreatedBy: model.CreatorModel,
 			})
 			if err != nil {
 				return nil, fmt.Errorf("add causal evidence: %w", err)
 			}
-			// 印证计数：独立来源支撑达到阈值自动升 curated（requirements.md 5.2）。
-			// ReviewFlagged 的边是反馈飞轮否决过的——须专家确认恢复，摄取不得绕过复核队列。
-			rule.CaseSupportCount = support
-			if support >= s.cfg.CaseCurateThreshold && rule.Status == model.StatusDraft && !rule.ReviewFlagged {
-				rule.Status = model.StatusCurated
-				out.CuratedRules++
-				if err := s.appendRevision(model.EntityCausalRule, rule.ID, rule, in.OperatorID,
-					fmt.Sprintf("auto-curated: %d independent sources", support)); err != nil {
-					return nil, err
+			if ekind == model.EvidenceKindCase {
+				var support int64
+				if err := s.store.DB.Model(&model.Evidence{}).Where("entity_type = ? AND entity_id = ? AND kind = ?", model.EntityCausalRule, rule.ID, model.EvidenceKindCase).Distinct("source_id").Count(&support).Error; err != nil {
+					return nil, fmt.Errorf("count case support: %w", err)
 				}
-			}
-			if err := s.store.UpdateCausalRule(rule); err != nil {
-				return nil, fmt.Errorf("update causal rule: %w", err)
+				// 来源证据只追加；较早的并发计数不能覆盖较新值，也不能触及签发字段。
+				if err := s.store.DB.Model(rule).Where("case_support_count < ?", support).UpdateColumn("case_support_count", support).Error; err != nil {
+					return nil, fmt.Errorf("update case support: %w", err)
+				}
 			}
 		}
 	}
@@ -285,8 +281,7 @@ func (s *Service) Ingest(ctx context.Context, in IngestInput) (*IngestOutput, er
 			if err != nil {
 				return nil, fmt.Errorf("add mapping evidence: %w", err)
 			}
-			// 印证计数：告警映射与因果边同规则升级（lookup 默认只返回 curated）；
-			// ReviewFlagged 守卫同边——否决过的映射须专家确认，不得被摄取静默恢复。
+				// 映射仍沿用印证阈值；否决过的映射须专家确认，不得被摄取静默恢复。
 			if support >= s.cfg.CaseCurateThreshold && mapping.Status == model.StatusDraft && !mapping.ReviewFlagged {
 				mapping.Status = model.StatusCurated
 				if err := s.appendRevision(model.EntityAlertMapping, mapping.ID, mapping, in.OperatorID,

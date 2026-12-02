@@ -2,7 +2,7 @@
 
 UnifiedInfraOKB 是 InfraUnifiedModel 中独立后端模块，定位为**故障知识图谱与 Agent 诊断记忆底座**：结构化保存带证据出处的因果知识，供诊断 Agent（REST 四原语）与运维专家（极简界面）消费。目标参照 XiHe, *Networked Agent Memory and Causality Representation: Experiences towards Interpretable Cloud-Scale Root-Causing*, SIGCOMM 2026。
 
-**S0 建馆 + S1 查询切片已实现并通过测试与真实运行验证（交付记录见 docs/development/handoffs/）。真实 LLM 提取器、专家界面（S2）与迁移 DDL 尚未实现。**
+S0 建馆、S1 查询及 S2 关系审核工作台已有实现。本机审核无需登录；共享部署单独配置专家身份。服务启动或打开页面都不会自动签发存量数据。真实 LLM 提取器不在此次关系审核交付范围内。
 
 ## 从哪里开始
 
@@ -28,8 +28,8 @@ v1 全部设计文档已删除，如遇残留旧设计描述一律以 v2 基线�
 
 - **数据源**：脱敏故障工单/复盘为一等公民（结构化程度低，LLM 二次结构化提取）；厂商文档与专家经验为补充源。
 - **证据分级**：case_verified > doc_explicit > inferred > expert_only，生来自源、不事后提升。
-- **准确性三层**：来源定级 → 抽样审核（10%）+ ≥2 独立工单印证升 curated → 运行时反馈飞轮（report 确认/否决回写置信度，否决入库为反证）。
-- **两态治理**：draft → curated，修订历史追加式。
+- **关系签发**：工单提供证据，模型提交提案，专家按具体版本签发。保存修订草稿、退回草稿或收到模型反例，都不会替换当前正式版本。
+- **审核入口**：故障知识 → 关系审核与批量签发。首次批量签发先核对待签清单；重复提交同一批次不重复计数。关系提案、正式版本和历史的接口见[治理契约](docs/design/api-boundaries.md#2-管理与摄取接口s0s2-切片)。
 
 ## REST 四原语
 
@@ -72,4 +72,6 @@ v1 全部设计文档已删除，如遇残留旧设计描述一律以 v2 基线�
 
 ## 验证与运行
 
-本轮仅能核对文档链接、目录与 Git 改动。应用启动、go test、模型提取、MySQL 迁移及 Web 联调均尚未可执行；未来任务初始化后记录真实命令与输出。
+**本机默认使用 MySQL `okb`**：在 `UnifiedInfraOKB` 目录运行 `go run ./cmd/server`（原命令 `OKB_DB_DRIVER=mysql go run ./cmd/server` 也可），打开[关系审核与批量签发](http://127.0.0.1:5173/#/okb/review)。未配置审核身份时，服务仅监听本机回环地址，审核页直接预览、勾选并签发，无需登录或填写凭证。不需要重新灌库。
+
+**共享部署**：非本机访问不享有上述免凭证模式。用 `OKB_REVIEW_EXPERT_ACTOR` / `OKB_REVIEW_EXPERT_TOKEN` 指定专家身份；模型可另设 `OKB_REVIEW_CONTRIBUTOR_ACTOR` / `OKB_REVIEW_CONTRIBUTOR_TOKEN`。凭据至少 32 字节，不提交到 Git 或写入 Vite 配置。若关闭自动迁移，先应用 `migrations/003_edge_governance.sql`。

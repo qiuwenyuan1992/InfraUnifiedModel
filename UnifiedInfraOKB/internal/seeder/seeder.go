@@ -1,5 +1,7 @@
 // Package seeder 把《docs/kg/因果边清单-draft.md》的结构化种子
-// 经摄取接口灌入 OKB。产物全部为 draft（AI 提候选、人定稿）；证据级按清单 §八 映射：
+// 经摄取接口灌入 OKB。产物初始为 draft，seed 尾部 PromoteApproved 将 PR 定稿
+// 资产提升为 curated（ReviewFlagged 除外——复核队列只有专家确认可出队）；
+// 证据级按清单 §八 映射：
 // runtime → alert_event 源（runtime_verified）/ ind → industry_report 源（doc_explicit）/
 // infer → 空 kind（inferred，结构推断无出处）。
 // 摄取顺序：infer 组（全部节点定义，策略声明等级）→ runtime 组（实测等级，演示样本优先仲裁）

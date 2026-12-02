@@ -35,6 +35,7 @@ func New(db *gorm.DB, migrate bool) (*Store, error) {
 			&model.UnmappedSignature{},
 			&model.Evidence{}, &model.Revision{}, &model.Feedback{},
 			&model.Scenario{}, &model.ScenarioNode{},
+			&model.EdgeProposal{}, &model.EdgeApprovalBatch{},
 		); err != nil {
 			return nil, fmt.Errorf("automigrate: %w", err)
 		}
@@ -372,7 +373,22 @@ func (s *Store) GetCausalRule(id string) (*model.CausalRule, error) {
 // UpdateCausalRule 更新边（置信度/状态/复核标记/当前修订）；修订由 service 层追加。
 func (s *Store) UpdateCausalRule(r *model.CausalRule) error {
 	r.UpdatedAt = now()
-	return s.DB.Save(r).Error
+	// 旧流程读取后若发生治理签发，禁止整行 Save 将线上关系覆盖回旧版。
+	q := s.DB.Model(r).Where("COALESCE(current_revision_id, '') = ?", r.CurrentRevisionID).Select("*").Updates(r)
+	if q.Error != nil {
+		return q.Error
+	}
+	if q.RowsAffected == 0 {
+		// MySQL 默认只统计发生变更的行，时间精度低的旧表可能出现空更新。
+		var n int64
+		if err := s.DB.Model(&model.CausalRule{}).Where("id = ? AND COALESCE(current_revision_id, '') = ?", r.ID, r.CurrentRevisionID).Count(&n).Error; err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrGovernanceConflict
+		}
+	}
+	return nil
 }
 
 // ListEdgesFrom 遍历：取某节点的出边（trace BFS / 处置查询用）。
@@ -600,8 +616,11 @@ func (s *Store) AppendRevision(rev *model.Revision) error {
 // LatestRevision 实体当前修订（钉 revision_id 用）。
 func (s *Store) LatestRevision(et model.EntityType, entityID string) (*model.Revision, error) {
 	var rev model.Revision
-	err := s.DB.Where("entity_type = ? AND entity_id = ?", et, entityID).
-		Order("created_at DESC").First(&rev).Error
+	q := s.DB.Where("entity_type = ? AND entity_id = ?", et, entityID).Order("created_at DESC")
+	if et == model.EntityCausalRule {
+		q = edgeRevisionHeads(s.DB, entityID)
+	}
+	err := q.First(&rev).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrNotFound
