@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/qiuwenyuan/Documents/workspace/AIgen/InfraUnifiedModel/UnifiedInfraBaseOKB/docs/diagrams/entities/entities.architecture.json",
+  "output": "/Users/qiuwenyuan/Documents/workspace/AIgen/InfraUnifiedModel/UnifiedInfraBaseOKB/docs/diagrams/entities/page/index.html",
+  "specification": {
+    "sha256": "421b1431b0a595f5a8182be4be2d9425b1277ec42f12710284ed509ac662903e",
+    "bytes": 5166
+  },
+  "artifact": {
+    "sha256": "c00011a46a7fce8e212397b35959894c98d5508c1e5d7bcc3be66180aba9d3df",
+    "bytes": 810517
+  },
+  "validation": {
+    "checksPassed": 9,
+    "checkCount": 9,
+    "compositionProfile": "showcase",
+    "compositionStatus": "pass",
+    "errors": 0,
+    "warnings": 0
+  }
+}

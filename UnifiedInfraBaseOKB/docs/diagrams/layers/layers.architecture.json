@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "BaseOKB · 四层设计草案",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "viewBox": [1180, 740]
+  },
+  "components": [
+    { "id": "signature", "type": "cloud", "label": "L0 · 观测签名", "sublabel": "observations", "tag": "监控侧生成 · 可重建", "pos": [70, 110], "size": [260, 100] },
+    { "id": "candidates", "type": "backend", "label": "L1 · 有序候选", "sublabel": "observation_candidates", "tag": "唯一允许映射歧义的位置", "pos": [460, 110], "size": [260, 100] },
+    { "id": "knowledge", "type": "database", "label": "L2 · 类型与因果知识", "sublabel": "类型 / 判别要点 / 因果 / 标注", "tag": "有界词表 · 人工评审治理", "pos": [460, 350], "size": [260, 100] },
+    { "id": "instances", "type": "backend", "label": "L3 · 事故实例图", "sublabel": "事故 / 实例节点 / 实例边", "tag": "类型 + 作用域 · 运行时创建", "pos": [850, 350], "size": [260, 100] },
+    { "id": "audit", "type": "security", "label": "横切 · 证据与修订", "sublabel": "evidences / revisions", "tag": "出处回链 · AI 产出仅草案", "pos": [70, 350], "size": [260, 100] },
+    { "id": "review", "type": "external", "label": "消费侧度量与人工评审", "sublabel": "不是 BaseOKB 诊断编排", "tag": "规则缺口 / 压缩回归 / 签字", "pos": [850, 590], "size": [260, 100] }
+  ],
+  "connections": [
+    { "id": "signature-candidates", "from": "signature", "to": "candidates", "label": "候选 0..4", "variant": "emphasis" },
+    { "id": "candidates-knowledge", "from": "candidates", "to": "knowledge", "label": "按 rank 引用类型", "variant": "emphasis", "labelAt": [590, 280] },
+    { "id": "knowledge-instances", "from": "knowledge", "to": "instances", "label": "提供模板", "variant": "emphasis" },
+    { "id": "audit-knowledge", "from": "audit", "to": "knowledge", "label": "追溯 L2", "variant": "security" },
+    { "id": "instances-review", "from": "instances", "to": "review", "label": "输出实例明细", "labelAt": [980, 520] }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "分层边界", "items": ["L0/L1 随监控重建；L2 保留机理知识", "L3 只存事故图，不做诊断编排"] },
+    { "dot": "emerald", "title": "反馈不能自动变成知识", "items": ["实例边缺少规则回指时进入待核查清单", "新增知识仍需证据与人工签字"] },
+    { "dot": "amber", "title": "尚未实现", "items": ["11 表 DDL 未执行；无数据库与运行时", "目标 ≤30 类型；压缩效果尚未验证"] }
+  ]
+}

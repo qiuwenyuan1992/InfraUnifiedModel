@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/qiuwenyuan/Documents/workspace/AIgen/InfraUnifiedModel/UnifiedInfraBaseOKB/docs/diagrams/layers/layers.architecture.json",
+  "output": "/Users/qiuwenyuan/Documents/workspace/AIgen/InfraUnifiedModel/UnifiedInfraBaseOKB/docs/diagrams/layers/page/index.html",
+  "specification": {
+    "sha256": "d62a41a5228706322c015ffcd0d9d3f6a46db34b4b1e5508b3cc61fae38edf42",
+    "bytes": 2646
+  },
+  "artifact": {
+    "sha256": "e2a010d4cd22d568dbae509e170e3896cea68711dc5bf3702567d42863e127d7",
+    "bytes": 802334
+  },
+  "validation": {
+    "checksPassed": 9,
+    "checkCount": 9,
+    "compositionProfile": "showcase",
+    "compositionStatus": "pass",
+    "errors": 0,
+    "warnings": 0
+  }
+}

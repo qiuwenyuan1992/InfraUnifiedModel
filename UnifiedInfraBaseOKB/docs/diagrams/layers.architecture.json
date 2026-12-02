@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "UnifiedInfraBaseOKB 四层数据模型",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "viewBox": [1260, 840],
+    "views": [
+      { "id": "main-path", "label": "主路径：告警到实例", "focus": ["observations", "observationCandidates", "anomalyTypes", "incidentNodes"], "note": "告警签名经候选映射收口到有界词表，再在事故中实例化。" },
+      { "id": "knowledge", "label": "L2 知识层", "focus": ["anomalyTypes", "typeDiscriminators", "causalEdges", "typeAnnotations"], "note": "换掉监控系统仍然成立的那部分，受 PR 治理。" },
+      { "id": "feedback", "label": "反馈回路", "focus": ["incidentEdges", "causalEdges", "incidentNodes"], "note": "实例边回指知识层规则；回指为空即 violation，进双周治理清单。" }
+    ]
+  },
+  "components": [
+    { "id": "observations", "type": "cloud", "label": "observations", "sublabel": "L0 告警签名", "tag": "三列联合唯一", "pos": [80, 60], "size": [220, 76] },
+    { "id": "observationCandidates", "type": "cloud", "label": "observation_candidates", "sublabel": "L1 候选映射", "tag": "rank 1..4", "pos": [80, 210], "size": [240, 76] },
+    { "id": "revisions", "type": "security", "label": "revisions", "sublabel": "追加式修订历史", "tag": "AI 产出只落 draft", "pos": [700, 120], "size": [190, 76] },
+    { "id": "evidences", "type": "security", "label": "evidences", "sublabel": "证据与出处回链", "tag": "按内容哈希去重", "pos": [950, 120], "size": [190, 76] },
+    { "id": "typeDiscriminators", "type": "database", "label": "type_discriminators", "sublabel": "判别要点", "tag": "原 269 码降为属性", "pos": [80, 390], "size": [200, 84] },
+    { "id": "anomalyTypes", "type": "database", "label": "anomaly_types", "sublabel": "有界词表（目标 ≤30）", "tag": "无 domain / 无 severity", "pos": [330, 390], "size": [200, 92] },
+    { "id": "causalEdges", "type": "database", "label": "causal_edges", "sublabel": "因果边", "tag": "只装因果", "pos": [580, 390], "size": [200, 84] },
+    { "id": "typeAnnotations", "type": "database", "label": "type_annotations", "sublabel": "非因果标注", "tag": "不参与因果遍历", "pos": [830, 390], "size": [200, 84] },
+    { "id": "incidents", "type": "backend", "label": "incidents", "sublabel": "事故实例", "pos": [80, 610], "size": [200, 76] },
+    { "id": "incidentNodes", "type": "backend", "label": "incident_nodes", "sublabel": "⟨Type, Scope, Alerts⟩", "tag": "实例维度唯一落点", "pos": [330, 610], "size": [200, 84] },
+    { "id": "incidentEdges", "type": "backend", "label": "incident_edges", "sublabel": "实例因果边", "tag": "回指为空即 violation", "pos": [580, 610], "size": [200, 84] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "L0 / L1 · 可重灌：机器生成，换监控系统即重建", "wraps": ["observations", "observationCandidates"] },
+    { "kind": "region", "label": "L2 · 知识资产：受 PR 治理，不可重建", "wraps": ["typeDiscriminators", "anomalyTypes", "causalEdges", "typeAnnotations"] },
+    { "kind": "region", "label": "L3 · 运行时：可丢弃，不进 PR 治理，提供度量基底", "wraps": ["incidents", "incidentNodes", "incidentEdges"] },
+    { "kind": "security-group", "label": "横切 · 审计：覆盖全部 L2 实体", "wraps": ["revisions", "evidences"] }
+  ],
+  "connections": [
+    { "id": "sig-to-cand", "from": "observations", "to": "observationCandidates", "label": "定形签名 (domain, channel, sig_key)" },
+    { "id": "cand-to-type", "from": "observationCandidates", "to": "anomalyTypes", "label": "候选 ≤4 按 rank 排序 · 唯一允许歧义处", "variant": "emphasis" },
+    { "id": "cand-to-disc", "from": "observationCandidates", "to": "typeDiscriminators", "label": "命中判别要点", "variant": "dashed" },
+    { "id": "disc-belongs", "from": "typeDiscriminators", "to": "anomalyTypes", "label": "归属：单值外键，唯一性由约束保证" },
+    { "id": "edge-endpoints", "from": "causalEdges", "to": "anomalyTypes", "label": "source / target 外键"},
+    { "id": "annot-split", "from": "typeAnnotations", "to": "causalEdges", "label": "从因果表分离", "variant": "dashed" },
+    { "id": "type-instantiate", "from": "anomalyTypes", "to": "incidentNodes", "label": "运行时实例化，按 ⟨类型, 作用域⟩ 唯一", "variant": "emphasis" },
+    { "id": "node-in-incident", "from": "incidentNodes", "to": "incidents", "label": "归属事故" },
+    { "id": "edge-connects-nodes", "from": "incidentEdges", "to": "incidentNodes", "label": "连接两节点" },
+    { "id": "violation-feedback", "from": "incidentEdges", "to": "causalEdges", "label": "回指规则；NULL 即 violation", "variant": "security" },
+    { "id": "rev-covers", "from": "revisions", "to": "anomalyTypes", "label": "修订历史", "variant": "dashed" },
+    { "id": "evi-covers", "from": "evidences", "to": "causalEdges", "label": "证据回链", "variant": "dashed" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "分层判据", "items": ["换掉监控系统还成立吗？成立即属 L2", "这个值能算出来吗？能就不建列", "单值函数用外键列，不用边表", "歧义只允许存在一处：observation_candidates"] },
+    { "dot": "emerald", "title": "约束替代脚本检查", "items": ["type_discriminators 的 legacy_code 唯一键 → 归属唯一性无需扫描", "observation_candidates 的 CHECK 约束 → 候选上限 ≤4", "causal_edges 有唯一键 → 同一条边不可重复录入", "evidences 按内容哈希唯一 → 证据不重复"] },
+    { "dot": "amber", "title": "为什么先建 L3", "items": ["SC / TC / KC 三项指标需要实例数据才能算", "缺 L3 时压缩效果只能靠人工印证", "violation 清单由真实事故产出，不靠人凭印象补边", "因此 L3 实现优先于词表定稿"] },
+    { "dot": "slate", "title": "草案状态", "items": ["DDL 未执行、未建库", "词表 ≤30 是目标值，未定稿", "压缩比 1:9 未验证", "图中未画出的 L2 内部引用见 01-数据模型"] }
+  ]
+}
