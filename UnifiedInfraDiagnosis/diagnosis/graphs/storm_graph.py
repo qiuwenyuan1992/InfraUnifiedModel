@@ -14,7 +14,7 @@ from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
 
-from diagnosis.graphs.storm import infer_power_root
+from diagnosis.graphs.storm import _verify_against_okb, infer_power_root
 from diagnosis.tools.inventory import FixtureInventory
 from diagnosis.tools.okb import OkbClient
 
@@ -74,21 +74,7 @@ def verify_against_okb(okb: OkbClient):
         if state.get("error") or not root:
             return {}
         alert_code = state["grouped"]["code"]
-        verify = "topology_inferred"
-        try:
-            tr = okb.trace(root["stable_code"], max_hops=6, include_draft=True)
-            targets = {h["target_stable_code"]
-                       for c in tr.get("chains", []) for h in c.get("hops", [])}
-            if alert_code in targets:
-                verify = "knowledge_backed"
-            else:
-                tr2 = okb.trace(alert_code, max_hops=3, include_draft=True)
-                peers = {r["other_stable_code"] for r in tr2.get("relations", [])
-                         if r.get("edge_kind") == "same_event"}
-                if root["stable_code"] in peers:
-                    verify = "knowledge_backed"
-        except Exception:  # noqa: BLE001 - OKB 不可达如实降级
-            pass
+        verify = _verify_against_okb(okb, alert_code, root["stable_code"])
         # 同步进 root_cause（API 兼容字段）
         return {"verify": verify, "root_cause": {**root, "verify": verify}}
 

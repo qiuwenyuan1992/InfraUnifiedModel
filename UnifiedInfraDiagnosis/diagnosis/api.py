@@ -40,7 +40,7 @@ class DiagnoseRequest(BaseModel):
     fault_type: str | None = None    # 故障类型
     timestamp: str | None = None     # 时间点：暂不参与判定（时间窗/风暴对账后续接入）
     entity_id: str | None = None     # 告警实体：给定时计算影响半径（因果图×拓扑合遍历）
-    include_draft: bool = True
+    include_draft: bool = False  # 显式开启控制台预览；不进入正式诊断上下文
 
 
 def _event(name: str, payload: Any) -> str:
@@ -67,7 +67,7 @@ async def run_diagnosis(req: DiagnoseRequest) -> StreamingResponse:
     if req.equipment and req.fault_type:
         # 告警原生形态（部位+类型）→ 归一；未登记组合走人工路径（不编造）
         signature = normalize(req.equipment, req.fault_type) or f"UNREGISTERED:{req.equipment}.{req.fault_type}"
-    state = init_state(signature, entity_id=req.entity_id, report_enabled=False)
+    state = init_state(signature, entity_id=req.entity_id, report_enabled=False, include_draft=req.include_draft)
 
     async def gen() -> AsyncIterator[str]:
         # 单次执行聚合终态：updates 流逐节点推送，同时累积各节点产物——
@@ -107,7 +107,7 @@ async def run_diagnosis(req: DiagnoseRequest) -> StreamingResponse:
                 data = json.loads(chunk.split("data: ", 1)[1].strip())
             except (ValueError, IndexError):
                 data = {}
-            if "conclusion" in data:
+            if not req.include_draft and "conclusion" in data:
                 _LAST_DIAGNOSIS.clear()
                 _LAST_DIAGNOSIS.update({**state, **data})
             yield chunk

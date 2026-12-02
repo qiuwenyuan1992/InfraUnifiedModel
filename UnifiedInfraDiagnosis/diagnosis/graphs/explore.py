@@ -102,14 +102,24 @@ def _resolve_fact(fact_key: str, entity_id: str, inv: FixtureInventory) -> dict:
 
 # ---------------------------------------------------------------- 工具实现（背靠抽象）
 def _build_tools(okb: OkbClient, inv: FixtureInventory) -> dict[str, Callable]:
+    # evidence 不支持按签发视图读取；只允许本次正式查询返回的引用，边另须核对版本。
+    node_refs: set[str] = set()
+    edge_revisions: dict[str, str] = {}
+
     def lookup_alert(signature: str) -> dict:
-        r = okb.lookup(signature, include_draft=True)
+        r = okb.lookup(signature, include_draft=False)
         cands = r.get("candidates", [])
+        node_refs.update(c["stable_code"] for c in cands[:5])
         return {"candidates": [{"stable_code": c["stable_code"], "name": c.get("name", ""),
                                 "severity": c.get("severity_online", "")} for c in cands[:5]]}
 
     def trace_causal(code: str, facts: dict | None = None) -> dict:
-        tr = okb.trace(code, max_hops=6, top_k=10, include_draft=True, facts=facts or {})
+        tr = okb.trace(code, max_hops=6, top_k=10, include_draft=False, facts=facts or {})
+        for chain in tr.get("chains", []):
+            for hop in chain.get("hops", []):
+                node_refs.add(hop["target_stable_code"])
+                if hop.get("edge_id") and hop.get("revision_id"):
+                    edge_revisions[hop["edge_id"]] = hop["revision_id"]
         chains = [[h["target_stable_code"] for h in c.get("hops", [])] for c in tr.get("chains", [])]
         pending = sorted({e["fact_key"] for c in tr.get("chains", [])
                           for h in c.get("hops", []) for e in h.get("evaluations", [])
@@ -129,7 +139,12 @@ def _build_tools(okb: OkbClient, inv: FixtureInventory) -> dict[str, Callable]:
         return {"entities": [], "error": f"未知关系 {relation}"}
 
     def get_evidence(ref: str) -> dict:
-        return okb.evidence(ref)
+        if ref not in node_refs and ref not in edge_revisions:
+            return {"error": "引用不在本次正式查询结果中"}
+        result = okb.evidence(ref)
+        if ref in edge_revisions and result.get("revision_id") != edge_revisions[ref]:
+            return {"error": "证据版本与正式关系不一致"}
+        return result
 
     def submit_conclusion(summary: str) -> dict:
         return {"accepted": True}

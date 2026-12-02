@@ -33,6 +33,7 @@ class UnifiedState(TypedDict, total=False):
     entity_id: str
     alerts: list[dict]          # 风暴输入（N 条）——同时是分支调度标记
     report_enabled: bool
+    include_draft: bool
     # 正向分支产物
     candidates: list[dict]
     start_code: str

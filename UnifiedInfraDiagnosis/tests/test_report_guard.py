@@ -9,6 +9,11 @@
 
 from __future__ import annotations
 
+import json
+
+from fastapi.testclient import TestClient
+
+from diagnosis import api
 from diagnosis.graphs.judge_graph import build_graph, init_state
 from diagnosis.tools.okb import OkbClient
 
@@ -19,13 +24,16 @@ class StubOkb(OkbClient):
     def __init__(self, pending: bool):
         self.reported_edges: list[str] = []
         self._pending = pending
+        self.reads = []
 
     def healthz(self) -> bool:
         return True
 
     def lookup(self, signature: str, include_draft: bool = True) -> dict:
-        return {"candidates": [{"anomaly_id": 1, "stable_code": "x.fault", "name": "x",
-                                "status": "draft", "confidence": 0.9}]}
+        self.reads.append(("lookup", include_draft))
+        if signature == "DRAFT-ONLY" and not include_draft:
+            return {"candidates": []}
+        return {"candidates": [{"stable_code": "x.fault", "name": "x"}]}
 
     def trace(self, code: str, max_hops: int = 6, top_k: int = 10,
               include_draft: bool = True, facts: dict | None = None) -> dict:
@@ -34,7 +42,11 @@ class StubOkb(OkbClient):
         evaluations = [{"fact_key": "cond", "op": "eq", "result": "unknown" if self._pending else "true"}]
         if self._pending:
             hops[0]["evaluations"] = evaluations
-        return {"chains": [{"hops": hops}], "relations": []}
+        self.reads.append(("trace", include_draft))
+        peer = "x.proposed" if include_draft else "x.signed"
+        return {"chains": [{"hops": hops}], "relations": [
+            {"edge_kind": "same_event", "edge_id": "peer-1", "other_stable_code": peer},
+        ]}
 
     def report(self, diagnosis_ref: str, edge_id: str, verdict: str, notes: str = "") -> dict:
         self.reported_edges.append(edge_id)
@@ -69,3 +81,53 @@ def test_report_writes_when_verified_and_enabled():
     state = _run(stub, report_enabled=True)
     assert state["reported"] is True
     assert stub.reported_edges == ["edge-1"]
+    assert stub.reads == [("lookup", False), ("trace", False)]
+    assert state["conclusion"]["cross_domain_peers"][0]["other_code"] == "x.signed"
+
+
+def test_console_preview_is_explicit_and_isolated(monkeypatch):
+    stub = StubOkb(pending=False)
+    monkeypatch.setattr(api, "OkbClient", lambda: stub)
+    monkeypatch.setattr(api, "_LAST_DIAGNOSIS", {})
+    client = TestClient(api.app)
+
+    def run(**options):
+        resp = client.post("/api/diagnosis/run", json={"alert_signature": "DRAFT-ONLY", **options})
+        resp.raise_for_status()
+        return json.loads(resp.text.split("event: done\ndata: ")[1])
+
+    formal = run()
+    assert formal["conclusion"]["status"] == "unmapped_alert"
+    assert stub.reads == [("lookup", False)]  # 未命中不重试草稿
+    preview = run(include_draft=True)
+    assert preview["conclusion"]["preview"] is True
+    assert preview["conclusion"]["cross_domain_peers"][0]["other_code"] == "x.proposed"
+    assert stub.reads[1:] == [("lookup", True), ("trace", True)]
+    assert api._LAST_DIAGNOSIS["conclusion"] == formal["conclusion"]
+    assert not preview["reported"] and not stub.reported_edges
+
+    # 即使调用方误开回写，草稿预览仍不能进入飞轮。
+    graph = build_graph(stub)
+    result = graph.invoke({**init_state("TEST-SIG"), "include_draft": True})
+    assert not result["reported"] and not stub.reported_edges
+
+
+def test_storm_and_explore_use_formal_knowledge(monkeypatch):
+    from diagnosis.graphs.explore import _build_tools
+    from diagnosis.graphs.storm_graph import verify_against_okb
+    from diagnosis.tools.inventory import FixtureInventory
+
+    stub = StubOkb(pending=False)
+    verify = verify_against_okb(stub)
+    assert verify({"grouped": {"code": "x.alert"}, "root_cause": {"stable_code": "x.proposed"}})["verify"] == "topology_inferred"
+    assert stub.reads == [("trace", False), ("trace", False)]
+
+    tools = _build_tools(stub, FixtureInventory())
+    tools["lookup_alert"]("TEST-SIG")
+    tools["trace_causal"]("x.fault", facts={"cond": True})
+    assert stub.reads[-2:] == [("lookup", False), ("trace", False)]
+    assert "error" in tools["get_evidence"]("unseen-edge")
+    monkeypatch.setattr(stub, "evidence", lambda ref: {"revision_id": "new-draft"})
+    assert "error" in tools["get_evidence"]("edge-1")
+    monkeypatch.setattr(stub, "evidence", lambda ref: {"revision_id": "r1"})
+    assert tools["get_evidence"]("edge-1") == {"revision_id": "r1"}

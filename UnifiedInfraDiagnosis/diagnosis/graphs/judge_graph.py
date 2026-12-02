@@ -32,6 +32,7 @@ class PowerOutageState(TypedDict):
     """掉电诊断会话状态（F1：会话状态归编排层，checkpointer 持久化）。"""
 
     alert_signature: str
+    include_draft: bool             # 仅显式预览使用；不得回写
     entity_id: str                  # 告警实体（可选：无实体输入时影响半径跳过）
     report_enabled: bool            # 飞轮回写开关（测试/演示关闭——防置信度污染）
     candidates: list[dict]          # lookup 候选（含 severity/clock/peers）
@@ -49,10 +50,10 @@ def normalize_alert(okb: OkbClient):
     """节点1：告警归一——signature → 候选异常。"""
 
     def node(state: PowerOutageState) -> dict:
-        result = okb.lookup(state["alert_signature"], include_draft=True)
+        result = okb.lookup(state["alert_signature"], include_draft=state.get("include_draft", False))
         candidates = result.get("candidates", [])
         if not candidates:
-            return {"error": f"lookup 未命中告警 {state['alert_signature']}：未登记告警走人工登记路径"}
+            return {"error": f"lookup 未命中告警 {state['alert_signature']}：当前视图无可用映射"}
         # 掉电场景金路径：取置信度最高候选为 trace 起点
         return {"candidates": candidates, "start_code": candidates[0]["stable_code"]}
 
@@ -65,7 +66,8 @@ def propagate_trace(okb: OkbClient):
     def node(state: PowerOutageState) -> dict:
         if state.get("error"):
             return {}
-        trace_result = okb.trace(state["start_code"], max_hops=6, top_k=10, include_draft=True)
+        trace_result = okb.trace(state["start_code"], max_hops=6, top_k=10,
+                                 include_draft=state.get("include_draft", False))
         pending: list[dict] = []
         seen: set[tuple[str, str]] = set()  # 多链共享前缀时按 (fact_key, edge_id) 去重
         for chain in trace_result.get("chains", []):
@@ -136,16 +138,19 @@ def conclude(_okb: OkbClient):
     """
 
     def node(state: PowerOutageState) -> dict:
+        preview = {"preview": True} if state.get("include_draft") else {}
         if state.get("error"):
             return {"conclusion": {
+                **preview,
                 "status": "unmapped_alert", "error": state["error"],
-                "summary": f"未登记告警（{state['alert_signature']}），知识库无映射——请走人工登记，不猜测。",
+                "summary": f"告警（{state['alert_signature']}）在当前知识视图中无可用映射，请人工核查。",
             }}
         chains = state["trace_result"].get("chains", [])
         primary = chains[0] if chains else None
         cand = state["candidates"][0]
         hops = (primary or {}).get("hops", [])
         conclusion: dict[str, Any] = {
+            **preview,
             "status": "candidate_chains",
             "start_code": state["start_code"],
             "severity": cand.get("severity_online", ""),
@@ -196,7 +201,7 @@ def report_feedback(okb: OkbClient):
     """
 
     def node(state: PowerOutageState) -> dict:
-        if state.get("error") or not state.get("report_enabled", True):
+        if state.get("include_draft") or state.get("error") or not state.get("report_enabled", True):
             return {"reported": False}
         # 合图共享节点：风暴分支无 trace_result（如实不回写）
         chains = (state.get("trace_result") or {}).get("chains", [])
@@ -236,13 +241,14 @@ def build_graph(okb: OkbClient) -> StateGraph:
 
 
 def init_state(alert_signature: str, entity_id: str | None = None,
-               report_enabled: bool = True) -> PowerOutageState:
+               report_enabled: bool = True, *, include_draft: bool = False) -> PowerOutageState:
     """构造诊断初始态（API/CLI/测试共用）；entity 可选，给定时计算影响半径。
 
     report_enabled=False 供测试/演示：跑完整判定序但不回写知识置信度。
     """
     return {
         "alert_signature": alert_signature,
+        "include_draft": include_draft,
         "entity_id": entity_id or "",
         "report_enabled": report_enabled,
         "candidates": [], "start_code": "", "trace_result": {},
