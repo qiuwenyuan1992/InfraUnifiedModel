@@ -6,38 +6,37 @@
 
 ## 一、same_event 边（同一物理事件两侧观测，双向语义，trace 不遍历）
 
+> **边界纪律（2026-11-23 裁定）**：本关系仅用于**同一物理事实的两侧观测**（如网卡侧与交换机侧看到同一次链路中断）。同窗事件的去重与聚合走聚合层，不在此挂边——`power.battery.discharge ↔ power.ups.input_lost` 原条目已删（电池放电是市电中断的**下游信号**，因果边在 §二：32 承载）。
+
 | source ↔ target | 条件 | evidence | 出处 |
 |---|---|---|---|
 | `server.nic.link_down` ↔ `net.port.down` | 同链路（对端匹配） | infer | 全景对齐 #1 |
-| `server.psu.input_lost` ↔ `power.rack.pdu.output_lost_dual` | 同机柜 | infer（物理供配电决定） | 全景 #6 |
-| `server.psu.redundancy_lost` ↔ `power.rack.pdu.output_lost_single` | 同机柜 | infer | 全景 #9 |
-| `net.device.psu.fault` ↔ `power.rack.pdu.output_lost_dual` | 同机柜（TOR） | infer | 全景 #10 |
-| `server.nic.ib.fabric` ↔ `net.ib.link.down` | 同 UFM 集群（cluster_id） | runtime | 全景 #5 + IB 样本 |
-| `power.battery.discharge`（事件） ↔ `power.ups.input_lost`（事件同窗） | 同机房同 UPS | runtime（两事件同窗实证于样本结构） | 场景 A |
+
+机柜供电与服务器输入不互认同一事件；同一 UFM 集群也不能把主机 Fabric 告警等同于某条链路中断。各场景的反查条件见[场景诊断结论](场景诊断结论.md)。
 
 ## 二、same_family 边（机理同族对比，trace 不遍历）
 
 | source ↔ target | 对比语义 | evidence | 出处 |
 |---|---|---|---|
-| `server.optical.rx_power.abnormal` ↔ `net.port.optical_power.abnormal`（预留） | 双侧 DOM 功率对比定位劣化端 | infer | 全景 #2 |
+| `server.optical.rx_power.abnormal` ↔ `net.port.optical_power.abnormal` | 双侧 DOM 功率对比定位劣化端 | infer | 全景 #2（2026-11-23 网络侧升表行） |
 | `server.nic.crc_error` ↔ `net.port.crc_error` | 双侧 CRC：都升⇒链路坏；单侧⇒该侧问题 | infer | 全景 #3 |
 | `power.cdu.leak` ↔ `server.liquid.leakage` | 源头先报 vs 末端后报；同时报⇒大范围 | runtime（CDU 漏液样本） | 全景 #7 |
-| `server.sys.*`（探活预留） ↔ `net.ping.*.fail` | 失联语义对齐：设备挂 vs 通道断 | infer | 全景 #4 |
+| `server.sys.*`（探活预留，reserved） ↔ `net.ping.inband.fail` / `net.ping.outband.fail` | 失联语义对齐：设备挂 vs 通道断（带内+带外组合可分辨——net 字典 §七 探活三码；通配端点展开 2026-11-23，`server.sys.*` 待服务器域补实码后展开） | infer | 全景 #4 |
 
 ## 三、causal 边——电力链（场景 A/D/F，秒级）
 
 | source → target | conditions | time | evidence | 出处 |
 |---|---|---|---|---|
 | `power.grid.mains.abnormal` → `power.ups.input_lost` | — | seconds | infer | 场景 A 电力链 |
-| `power.ups.input_lost` → `power.battery.discharge` | — | seconds | infer | 场景 A |
+| `power.ups.input_lost` → `power.battery.discharge` | **全部输入相中断** AND **未切旁路/ECO** AND **无自检放电**（反例：单相中断/旁路供电/电池自检均不触发放电告警——dci 字典 `power.ups.input_lost`/`power.ups.mode.abnormal`/`power.battery.discharge` 行） | seconds | infer | 场景 A |
 | `power.grid.mains.abnormal` → `power.genset.start` | 市电中断持续 | seconds-minutes | infer | 柴发策略语义 |
 | `power.battery.discharge` + `power.genset.fuel_low` → `power.ups.output_lost` | 兜底链任一环失效（启机失败/ATS 切换失败/燃油耗尽） | minutes-hours | infer | 场景 F 两级时钟 |
 | `power.grid.mains.abnormal` + `power.ups.mode.abnormal`（旁路） → `power.ups.output_lost` | **冗余态放大器**：旁路无保护扛浪涌 | seconds | infer | 全景原则 9 |
-| `power.genset.start_fail`（预留） → `power.ups.output_lost` | 市电异常窗内 | seconds-minutes | infer | 预留位语义 |
+| `power.genset.start_fail` → `power.ups.output_lost` | 市电异常窗内 | seconds-minutes | infer | 兜底链断点（2026-11-23 升表行） |
 | `power.ups.output_lost` → `power.rack.busbar.input_lost` | — | seconds | infer | 供配电树 |
 | `power.rack.busbar.input_lost` → `power.rack.pdu.output_lost_dual` | — | seconds | infer | 供配电树 |
-| `power.rack.pdu.output_lost_dual` → `net.port.down` | 同柜 TOR 下联口批量 | seconds | infer | 场景 D（网络侧放大） |
-| `power.rack.pdu.output_lost_dual`（恢复窗） → `power.rack.cabinet.over_tech` | **恢复涌流**：掉电恢复后 N 分钟内多机集中上电 | seconds | infer | 场景 I 上电风暴 |
+| `power.rack.pdu.output_lost_dual` → `net.port.down` | 同柜 TOR 下联口批量中断，PDU 确实覆盖全部输入，无可用冗余 | seconds | infer | 场景 D（网络侧放大） |
+| `power.rack.pdu.output_lost_dual`（恢复窗） → `power.rack.cabinet.over_tech` | 同一供电域恢复，多机集中上电的实测负荷超过机柜额定值 | seconds | infer | 场景 I 上电风暴 |
 | `server.psu.input_lost` → `server.sys.crash.unexpected` | 双路失/无冗余 | seconds | runtime | PSU 样本 + 掉电聚合 |
 
 ## 四、causal 边——制冷链（场景 B/E，分级时钟）
@@ -45,13 +44,12 @@
 | source → target | conditions | time | evidence | 出处 |
 |---|---|---|---|---|
 | `cooling.chilled_water.pump_fault` → `cooling.chiller.fault` | 冷冻水联锁保护 | seconds-minutes | infer | 字典制冷族语义 |
-| `cooling.cooling_water.pump_fault` → `cooling.chiller.fault` | 冷凝高压保护 | minutes | infer | 字典制冷族语义 |
+| `cooling.cooling_water.pump_fault` → `cooling.chiller.fault` | 对应冷机的冷却水侧失流且保护记录指向停机，如水流联锁或因失流触发的高压保护；不要求二者同时发生 | minutes | infer | 字典制冷族语义 |
 | `cooling.chiller.fault` → `cooling.it_room.temp_mid` | 蓄冷缓冲消耗 | minutes-hours（**蓄冷倒计时**） | ind（行业案例：集中式失效 10 小时级） | 场景 E |
 | `cooling.it_room.temp_mid` → `cooling.it_room.temp_high` | 持续不干预 | tens of minutes | infer | 三档温度策略递进 |
 | `cooling.it_room.temp_high` → `cooling.it_room.temp_critical` | 持续不干预 | — | infer | 三档递进 |
-| `cooling.it_room.temp_critical` → `server.thermal.temp.critical` | — | minutes | infer | 全景 #8 因果链 |
-| `cooling.it_room.temp_critical` → `net.device.thermal.alarm` | — | minutes | infer | 全景 #11 |
-| `server.thermal.temp.critical` → `gpu.perf.degrade` | GPU 热保护降频 | seconds | infer（CLOCK_THROTTLE 位掩码实证降频机制） | GPU 字典 |
+| `cooling.it_room.temp_critical` → `server.thermal.temp.critical` | 设备位于受影响区域且进风持续过热 | minutes | infer | 全景 #8 因果链 |
+| `cooling.it_room.temp_critical` → `net.device.thermal.alarm` | 设备位于受影响区域且进风持续过热 | minutes | infer | 全景 #11 |
 | `cooling.it_room.temp_critical`（持续极值） → `env.room.smoke`（预留） | 温升失控次生火灾 | hours | ind（香港 2022 leak→fire 级联实证） | 场景 E |
 
 ## 五、causal 边——液冷链（场景 H，分钟级）
@@ -59,30 +57,43 @@
 | source → target | conditions | time | evidence | 出处 |
 |---|---|---|---|---|
 | `power.cdu.power.abnormal` → `power.cdu.pump.fault_secondary` | 供电异常致泵停 | seconds | infer | CDU 族语义 |
-| `power.cdu.pump.fault_secondary` → `power.cdu.supply_temp.abnormal_secondary` | — | minutes（**液冷分钟钟**） | infer | 场景 H |
 | `power.cdu.supply_temp.abnormal_secondary` → `server.thermal.temp.critical` | 无风冷备份 | minutes | infer | 场景 H（区别于风冷小时级） |
 
 ## 六、causal 边——网络域内与协议链（秒级）
 
 | source → target | conditions | time | evidence | 出处 |
 |---|---|---|---|---|
-| `net.device.psu.fault` → `net.port.down` | 本机下联口批量 | seconds | infer | 网络字典硬件族 |
-| `net.protocol.bfd.down` → `net.protocol.bgp.peer_down` | BFD 快速检测先行 | seconds | infer | 协议族语义（BFD=第一现场） |
+| `net.device.psu.fault` → `net.port.down` | 同一设备、同时窗，且没有可维持供电的冗余 | seconds | infer | 网络字典硬件族 |
+| `net.protocol.bfd.down` → `net.protocol.bgp.peer_down` | 邻居已启用并绑定该 BFD 会话（`bgp_peer_bfd=enabled`），且有实际 BFD 中断记录（`bfd_session_down=yes`）。这里只预测影响；判定本次 BGP 已断另需邻居状态记录 | seconds | infer | BGP 邻居中断场景 |
 | `net.port.flapping` → `net.port.down` | 劣化累积终态 | minutes | infer | 端口族语义 |
 | `net.port.down` → `net.traffic.sudden_drop` | 承载业务流量 | seconds | infer | 性能族 |
 | `net.port.down` → `net.traffic.zero` | 单上联/全部承载口断 | seconds | infer | 性能族 |
 | `net.device.psu.fault`（MGT 角色） → `server.sys.bmc.unreachable`（预留） | device_role=MGT 批量 | seconds | infer | 场景 J 管理面 |
+
+### 网络设备 Ping 失败：从症状反查候选（indicate，不进入传播链）
+
+下表是结构推断草稿，不是运行实证。每项分别指向 `net.ping.inband.fail`、`net.ping.outband.fail`；须对齐目标设备和时间窗，并核对失败的那条探测通道。缺一路结果不妨碍排查另一路。
+
+| 候选原因 | 需要核实的事实 |
+|---|---|
+| `net.port.down` | 中断的端口在实际探测路径上，且没有可用替代路径。 |
+| `net.protocol.route.fault` | 异常路由影响该探测往返路径的前缀及 VRF，且无替代路由。 |
+| `net.device.engine.switchover` | 目标设备确有主控切换，且切换影响该通道响应；仅同期发生不足以判因。 |
+| `power.rack.pdu.output_lost_dual` | 该 PDU 覆盖目标全部实际供电输入，无冗余供电；解释带外失败时还须确认同一受电域。 |
+
+探针自身异常和 ICMP 过滤／限速仍是排查项，不冒充已建故障码。前者对照同探针多目标及独立探针结果；后者核对同期其他协议以及适用策略的命中计数。
 
 ## 七、causal 边——服务器域内（字典已标注因果对）
 
 | source → target | conditions | time | evidence | 出处 |
 |---|---|---|---|---|
 | `server.cpu.tsc` → `server.cpu.clock.switch.hpet` | TSC 不稳触发时钟源切换 | seconds | runtime | CPU 字典因果对 |
-| `storage.disk.fault` → `storage.vd.degraded` | — | seconds-minutes | runtime（PD→VD 状态机实证） | 存储字典因果链中游 |
-| `server.board.backplane.fault` → `storage.disk.fault` | 同背板多盘同时 | seconds | infer（多盘分流规则） | 背板码语义 |
+| `storage.disk.fault` → `storage.vd.degraded` | 该盘是在役成员，故障后仍在阵列容错范围内；超出容错不能按单纯降级推演 | seconds-minutes | runtime（PD→VD 状态机实证） | 存储字典因果链中游 |
 | `server.fan.underspeed` → `server.thermal.temp.critical` | 风扇冗余不足 | minutes | infer | 风扇族语义 |
-| `gpu.xid.154` → `server.sys.reboot.unexpected` | 恢复动作=0x2（Node Reboot） | minutes | **runtime**（Xid 154 样本实证 0x2 变体） | GPU 字典 + 样本 |
-| `gpu.xid.154` → `gpu.reset.fail`（0x1 变体重启卡） | 恢复动作=0x1（GPU Reset） | minutes | infer | 154 双变体语义 |
+
+**热暴露与 GPU 表现（`indicate`，不进传播链）**：冷机场景从 `cooling.it_room.temp_critical` 查可疑的下游热限频，须核对实际供冷区和目标卡热暴露。服务器过温场景从 `server.thermal.temp.critical` 查 `gpu.clock.limit.thermal`，须核对测点属于目标卡或其散热路径、温升时序和该卡热限频原因位。两者均复用 `gpu.clock.limit.thermal` → `gpu.clock.throttled` → `gpu.perf.degrade`，不能把机房或服务器的温度告警直接连到性能降级。同一作业阶段可比负载下，吞吐下降或时延上升；且作业所用 GPU 确实降频、受限时钟影响关键路径时，才支持此解释。性能正常不能据限频告警判为降级。
+
+Xid 154 的 `0x2` 表示恢复需要主机重启，不是重启已发生的观测，不建到意外重启的传播边。
 
 ## 八、消费与定稿说明
 
@@ -100,3 +111,4 @@
 | `server.optical.rx_power.abnormal → server.nic.crc_error` | 同机理对称（光接收机 BER 物理特性），服务器侧为最小推断步 | 成立，draft 待定稿 |
 | `server.optical.rx_power.abnormal → server.nic.link_down`（曾拟） | 未获文档支持：严重劣化走 LOS 告警，文档结论止于 CRC/丢包 | **不建**（防止编造） |
 | `power.rack.cabinet.over_tech → power.psu.fault`（曾拟） | 涌流损伤对象是 IT 设备开关电源（SMPS 劣化），非动环 PSU 告警码 | **不建**，power.psu.fault 移出上电风暴场景 |
+| `gpu.xid.154 → gpu.reset.fail`（曾拟） | **处置结果不建码**（2026-11-23 拍板）：复位失败与 Xid154 同处置（换卡）同根因分支，无独立推理路径——语义转处置建议（XID154 且 recovery_action=0x1、复位后未恢复 → 按换卡处理），见故障字典-服务器.md 编码规则 | **不建**，gpu.reset.fail 移除节点与边 |

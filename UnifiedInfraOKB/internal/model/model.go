@@ -173,6 +173,7 @@ type AnomalyType struct {
 	Domain            string          `gorm:"size:32;index"`          // v2.1 三域：server / network / dci
 	SeverityOnline    string          `gorm:"size:8"`                 // v2.1 线上等级 P0-P4（S/A/L 经等级映射归一）
 	SeverityDict      string          `gorm:"size:8"`                 // v2.1 字典等级 P1-P3（P1 最高）
+	Discriminator     string          `gorm:"size:512"`               // v2.1 成族码判别要点（数据源：观测族与判别要点 YAML 块；独立码留空）
 	NodeKind          NodeKind        `gorm:"size:16;default:atomic"` // v2.1 节点类型
 	ClockHint         string          `gorm:"size:16"`                // v2.1 处置时钟：seconds / minutes / hours
 	CurrentRevisionID string          `gorm:"size:36"`
@@ -195,7 +196,8 @@ type AnomalyAlias struct {
 // FactKey 为观测事实键；Op 仅支持受控枚举，不执行任意脚本。
 type ConditionClause struct {
 	FactKey string      `json:"fact_key"`
-	Op      string      `json:"op"` // eq/ne/gt/lt/gte/lte/exists
+	Label   string      `json:"label,omitempty"` // 给核验人的事实说明，不参与求值
+	Op      string      `json:"op"`              // eq/ne/gt/lt/gte/lte/exists
 	Value   interface{} `json:"value"`
 }
 
@@ -256,6 +258,8 @@ type AlertMapping struct {
 	Channel           string `gorm:"size:32"`        // v2.1 agent_syslog / bmc_syslog / snmptrap / metric / dci_point / ufm / enms
 	SigKey            string `gorm:"size:512;index"` // v2.1 通道定形键值（正则/策略名/trap 名/指标+阈值/监控点路径/GUID 对/告警名+位置）
 	UpgradeRef        string `gorm:"size:64"`        // v2.1 升级链关联策略 id（同码归并）
+	AdapterVersion    string `gorm:"size:64"`        // 3b（2026-11-23）：产出该映射的 adapter 版本（换版可追溯）
+	StrategyRef       string `gorm:"size:64;index"`  // 3b：源策略行 ID 回指（raw 池 id，非策略名）
 	AnomalyID         string `gorm:"size:36;index"`
 	Confidence        float64
 	EvidenceLevel     EvidenceLevel   `gorm:"size:20"`
@@ -264,6 +268,23 @@ type AlertMapping struct {
 	ReviewFlagged     bool            `gorm:"default:false"` // 否决降级后的复核标记（与边同规则）
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+}
+
+// UnmappedSignature unmapped 隔离队列（3b，2026-11-23 拍板）：adapter 三桶
+// （parse_fail/adapter_gap/dict_gap）落队，由人工裁决补字典还是补 adapter；
+// excluded 不入队——网络字典 §挖掘判定记录 已裁决排除，非待复核项。
+type UnmappedSignature struct {
+	ID             string `gorm:"primaryKey;size:36"`
+	Domain         string `gorm:"size:32;uniqueIndex:idx_unmapped_ref"`
+	StrategyRef    string `gorm:"size:64;uniqueIndex:idx_unmapped_ref"` // raw 池行 ID 回指
+	Signature      string `gorm:"size:512"`
+	Bucket         string `gorm:"size:16;index"` // parse_fail / adapter_gap / dict_gap
+	Reason         string `gorm:"size:512"`
+	AdapterVersion string `gorm:"size:64"`
+	Status         string `gorm:"size:16;default:pending;index"` // pending / resolved（裁决后回填 anomaly_id）
+	AnomalyID      string `gorm:"size:36"`                       // 人工裁决映射后回填
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 // ---------- 证据与修订层 ----------

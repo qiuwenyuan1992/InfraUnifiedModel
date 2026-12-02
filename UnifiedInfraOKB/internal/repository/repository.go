@@ -32,8 +32,10 @@ func New(db *gorm.DB, migrate bool) (*Store, error) {
 		if err := db.AutoMigrate(
 			&model.Source{}, &model.SourceVersion{}, &model.ParsedVersion{}, &model.Fragment{},
 			&model.AnomalyType{}, &model.AnomalyAlias{}, &model.CausalRule{}, &model.AlertMapping{},
+			&model.UnmappedSignature{},
 			&model.Evidence{}, &model.Revision{}, &model.Feedback{},
 			&model.Scenario{}, &model.ScenarioNode{},
+			&model.EdgeProposal{}, &model.EdgeApprovalBatch{},
 		); err != nil {
 			return nil, fmt.Errorf("automigrate: %w", err)
 		}
@@ -234,6 +236,28 @@ func (s *Store) ListAnomaliesPage(status model.KnowledgeStatus, q string, limit,
 	return list, total, err
 }
 
+// ListAnomaliesFiltered 故障类型分页列表（/api/v1/anomalies 用）：
+// 在 ListAnomaliesPage 基础上增加 domain 精确过滤；status/q 可选。
+func (s *Store) ListAnomaliesFiltered(status model.KnowledgeStatus, domain, q string, limit, offset int) ([]model.AnomalyType, int64, error) {
+	tx := s.DB.Model(&model.AnomalyType{})
+	if status != "" {
+		tx = tx.Where("status = ?", status)
+	}
+	if domain != "" {
+		tx = tx.Where("domain = ?", domain)
+	}
+	if q != "" {
+		tx = tx.Where("stable_code LIKE ? OR name LIKE ?", "%"+q+"%", "%"+q+"%")
+	}
+	var total int64
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var list []model.AnomalyType
+	err := tx.Order("updated_at DESC").Limit(limit).Offset(offset).Find(&list).Error
+	return list, total, err
+}
+
 // ListRulesPage 因果边分页列表（知识清单用）；status/q 可选过滤。
 func (s *Store) ListRulesPage(status model.KnowledgeStatus, q string, limit, offset int) ([]model.CausalRule, int64, error) {
 	tx := s.DB.Model(&model.CausalRule{})
@@ -349,7 +373,22 @@ func (s *Store) GetCausalRule(id string) (*model.CausalRule, error) {
 // UpdateCausalRule 更新边（置信度/状态/复核标记/当前修订）；修订由 service 层追加。
 func (s *Store) UpdateCausalRule(r *model.CausalRule) error {
 	r.UpdatedAt = now()
-	return s.DB.Save(r).Error
+	// 旧流程读取后若发生治理签发，禁止整行 Save 将线上关系覆盖回旧版。
+	q := s.DB.Model(r).Where("COALESCE(current_revision_id, '') = ?", r.CurrentRevisionID).Select("*").Updates(r)
+	if q.Error != nil {
+		return q.Error
+	}
+	if q.RowsAffected == 0 {
+		// MySQL 默认只统计发生变更的行，时间精度低的旧表可能出现空更新。
+		var n int64
+		if err := s.DB.Model(&model.CausalRule{}).Where("id = ? AND COALESCE(current_revision_id, '') = ?", r.ID, r.CurrentRevisionID).Count(&n).Error; err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrGovernanceConflict
+		}
+	}
+	return nil
 }
 
 // ListEdgesFrom 遍历：取某节点的出边（trace BFS / 处置查询用）。
@@ -449,6 +488,73 @@ func (s *Store) UpdateAlertMapping(m *model.AlertMapping) error {
 	return s.DB.Save(m).Error
 }
 
+// GetOrCreateUnmapped 3b 隔离队列幂等入队（domain+strategy_ref 唯一）。
+func (s *Store) GetOrCreateUnmapped(u *model.UnmappedSignature) (bool, error) {
+	var exist model.UnmappedSignature
+	err := s.DB.Where("domain = ? AND strategy_ref = ?", u.Domain, u.StrategyRef).First(&exist).Error
+	if err == nil {
+		// 队列镜像当前产物：pending 行随产物刷新（桶/签名/原因/版本漂移即更新）；resolved 行人工裁决留痕不动
+		if exist.Status == "pending" &&
+			(exist.Bucket != u.Bucket || exist.Signature != u.Signature || exist.Reason != u.Reason || exist.AdapterVersion != u.AdapterVersion) {
+			exist.Bucket, exist.Signature, exist.Reason, exist.AdapterVersion = u.Bucket, u.Signature, u.Reason, u.AdapterVersion
+			exist.UpdatedAt = now()
+			if err := s.DB.Save(&exist).Error; err != nil {
+				return false, err
+			}
+		}
+		*u = exist
+		return false, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return false, err
+	}
+	u.ID = NewID()
+	ts := now()
+	u.CreatedAt, u.UpdatedAt = ts, ts
+	if u.Status == "" {
+		u.Status = "pending"
+	}
+	if err := s.DB.Create(u).Error; err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// MappingCount 映射总数（测试对账）。
+func (s *Store) MappingCount() (int64, error) {
+	var n int64
+	err := s.DB.Model(&model.AlertMapping{}).Count(&n).Error
+	return n, err
+}
+
+// ReconcileUnmapped 队列对账：隔离队列镜像当前 adapter 产物——pending 行若已不在
+// 当前产物的 unmapped 集（已映射成功或策略已离开策略池）则删除；resolved 行是
+// 人工裁决留痕，一律保留。幂等：重跑删除 0 行。返回删除条数。
+func (s *Store) ReconcileUnmapped(domain string, keep map[string]bool) (int64, error) {
+	var rows []model.UnmappedSignature
+	if err := s.DB.Where("domain = ? AND status = ?", domain, "pending").Find(&rows).Error; err != nil {
+		return 0, err
+	}
+	var n int64
+	for _, r := range rows {
+		if keep[r.StrategyRef] {
+			continue
+		}
+		if err := s.DB.Delete(&r).Error; err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
+}
+
+// UnmappedCount 隔离队列总数（测试对账）。
+func (s *Store) UnmappedCount() (int64, error) {
+	var n int64
+	err := s.DB.Model(&model.UnmappedSignature{}).Count(&n).Error
+	return n, err
+}
+
 // ListMappingsByAlert lookup 入口（旧式单串/拼接键）：signature → 候选异常映射。
 func (s *Store) ListMappingsByAlert(signature string, status model.KnowledgeStatus) ([]model.AlertMapping, error) {
 	q := s.DB.Where("alert_signature = ?", signature)
@@ -510,8 +616,11 @@ func (s *Store) AppendRevision(rev *model.Revision) error {
 // LatestRevision 实体当前修订（钉 revision_id 用）。
 func (s *Store) LatestRevision(et model.EntityType, entityID string) (*model.Revision, error) {
 	var rev model.Revision
-	err := s.DB.Where("entity_type = ? AND entity_id = ?", et, entityID).
-		Order("created_at DESC").First(&rev).Error
+	q := s.DB.Where("entity_type = ? AND entity_id = ?", et, entityID).Order("created_at DESC")
+	if et == model.EntityCausalRule {
+		q = edgeRevisionHeads(s.DB, entityID)
+	}
+	err := q.First(&rev).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrNotFound
@@ -556,11 +665,18 @@ func (s *Store) ListReviewFlagged(limit int) ([]model.CausalRule, error) {
 
 // ---------- 场景 ----------
 
-// GetOrCreateScenario 按 code 幂等建场景。
-func (s *Store) GetOrCreateScenario(sc *model.Scenario) (bool, error) {
+// UpsertScenario 保留场景 ID 和成员；只有元数据变化才更新。
+func (s *Store) UpsertScenario(sc *model.Scenario) (bool, error) {
 	var exist model.Scenario
 	err := s.DB.Where("code = ?", sc.Code).First(&exist).Error
 	if err == nil {
+		if sc.Name != exist.Name || sc.Domain != exist.Domain || sc.Description != exist.Description {
+			exist.Name, exist.Domain, exist.Description = sc.Name, sc.Domain, sc.Description
+			exist.UpdatedAt = now()
+			if err := s.DB.Model(&exist).Select("Name", "Domain", "Description", "UpdatedAt").Updates(&exist).Error; err != nil {
+				return false, err
+			}
+		}
 		*sc = exist
 		return false, nil
 	}

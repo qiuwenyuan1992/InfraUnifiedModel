@@ -7,8 +7,14 @@ package integration
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
 	"testing"
 
+	"UnifiedInfraOKB/internal/handler"
 	"UnifiedInfraOKB/internal/model"
 	"UnifiedInfraOKB/internal/repository"
 	"UnifiedInfraOKB/internal/seeder"
@@ -26,16 +32,123 @@ func TestFullResetRebuild(t *testing.T) {
 	if err := seeder.ResetAll(svc.Store()); err != nil {
 		t.Fatalf("reset: %v", err)
 	}
-	// 全量重灌：新种子 + 场景重建
-	if _, err := seeder.Seed(svc); err != nil {
-		t.Fatalf("seed: %v", err)
+	// 已有的两探针场景必须能原地更新，页面不能继续展示旧标题或判别说明。
+	prior := model.Scenario{Code: "scenario.net.device.reachability", Name: "设备探活失败", Domain: "network", Description: "仅比较带内和带外"}
+	if err := svc.UpsertScenario(&prior); err != nil {
+		t.Fatal(err)
 	}
-	rep, err := seeder.RebuildScenarios(svc)
-	if err != nil {
-		t.Fatalf("rebuild scenarios: %v", err)
+	// 按 cmd/seed 顺序重建。第二轮不清库，检查普通重跑不会重复分配成员。
+	mux := http.NewServeMux()
+	handler.New(svc).Routes(mux)
+	get := func(path string, dst any) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s: %d %s", path, rec.Code, rec.Body.String())
+		}
+		if err := json.NewDecoder(rec.Body).Decode(dst); err != nil {
+			t.Fatalf("GET %s: %v", path, err)
+		}
 	}
-	if rep.Scenarios < 8 || rep.Assigned < 30 {
-		t.Fatalf("scenario rebuild scale unexpected: %+v", rep)
+	var first []service.ScenarioCard
+	for round := 1; round <= 2; round++ {
+		if _, err := seeder.Seed(svc); err != nil {
+			t.Fatalf("seed: %v", err)
+		}
+		if _, err := seeder.SeedDicts(svc.Store(), "../../docs/kg"); err != nil {
+			t.Fatalf("seed dicts: %v", err)
+		}
+		if _, err := seeder.SeedAlertMappings(svc.Store(), "../../docs/kg"); err != nil {
+			t.Fatalf("seed mappings: %v", err)
+		}
+		rep, err := seeder.RebuildScenarios(svc)
+		if err != nil {
+			t.Fatalf("rebuild scenarios: %v", err)
+		}
+		var list struct {
+			Scenarios []service.ScenarioCard `json:"scenarios"`
+		}
+		get("/api/v1/scenarios", &list)
+		if rep.Scenarios != 14 || len(list.Scenarios) != 14 {
+			t.Fatalf("round %d: rebuilt %d, API returned %d; want 14", round, rep.Scenarios, len(list.Scenarios))
+		}
+		for _, card := range list.Scenarios {
+			var d service.ScenarioDetail
+			get("/api/v1/scenarios/"+card.Code, &d)
+			if strings.TrimSpace(card.Description) == "" || card != d.Scenario || card.NodeCount == 0 || len(d.Nodes) != card.NodeCount {
+				t.Fatalf("inconsistent or incomplete card/detail for %s: %+v / %+v", card.Code, card, d.Scenario)
+			}
+		}
+		var reach service.ScenarioDetail
+		get("/api/v1/scenarios/scenario.net.device.reachability", &reach)
+		members := map[string]bool{}
+		for _, n := range reach.Nodes {
+			members[n.StableCode] = true
+		}
+		if reach.Scenario.Name != "网络设备 Ping 失败" || len(members) != 6 {
+			t.Fatalf("unexpected reachability scenario: %+v", reach.Scenario)
+		}
+		for _, channel := range []string{"inband", "outband"} {
+			symptom := "net.ping." + channel + ".fail"
+			causes := map[string][]string{
+				"net.port.down":                   {"port_on_probe_path", "no_alternate_probe_path"},
+				"net.protocol.route.fault":        {"route_matches_probe_prefix_vrf", "no_alternate_probe_route"},
+				"net.device.engine.switchover":    {"switchover_impairs_channel_response"},
+				"power.rack.pdu.output_lost_dual": {"pdu_feeds_all_target_inputs", "no_redundant_power"},
+			}
+			if channel == "outband" {
+				causes["power.rack.pdu.output_lost_dual"] = append(causes["power.rack.pdu.output_lost_dual"], "outband_shares_target_power_domain")
+			}
+			rows, err := svc.Indications(symptom, "incoming", true)
+			if err != nil || len(rows) != len(causes) || !members[symptom] {
+				t.Fatalf("round %d %s: missing or duplicate candidates: %+v, %v", round, symptom, rows, err)
+			}
+			for _, row := range rows {
+				keys, ok := causes[row.OtherCode]
+				if !ok || !members[row.OtherCode] || row.Status != model.StatusDraft || row.EvidenceLevel != model.EvidenceInferred {
+					t.Fatalf("unexpected candidate for %s: %+v", symptom, row)
+				}
+				delete(causes, row.OtherCode)
+				var rule model.CausalRule
+				if err := svc.Store().DB.First(&rule, "id = ?", row.EdgeID).Error; err != nil {
+					t.Fatal(err)
+				}
+				var clauses []model.ConditionClause
+				if err := json.Unmarshal([]byte(rule.Conditions), &clauses); err != nil {
+					t.Fatal(err)
+				}
+				want := map[string]any{"same_target_device_window": "yes", "failed_ping_channel": channel}
+				for _, key := range keys {
+					want[key] = "yes"
+				}
+				got := map[string]any{}
+				for _, clause := range clauses {
+					if clause.Op != "eq" {
+						t.Fatalf("unexpected clause: %+v", clause)
+					}
+					got[clause.FactKey] = clause.Value
+				}
+				if !reflect.DeepEqual(got, want) {
+					t.Fatalf("%s → %s conditions: %v, want %v", row.OtherCode, symptom, got, want)
+				}
+			}
+			var triggers int64
+			id := nodeID(t, svc, symptom)
+			if err := svc.Store().DB.Model(&model.CausalRule{}).Where("edge_kind = ? AND edge_type = ? AND (source_anomaly_id = ? OR target_anomaly_id = ?)", model.EdgeKindCausal, model.EdgeTrigger, id, id).Count(&triggers).Error; err != nil || triggers != 0 {
+				t.Fatalf("%s: unexpected triggers: %d, %v", symptom, triggers, err)
+			}
+		}
+		var bgp service.ScenarioDetail
+		get("/api/v1/scenarios/scenario.net.protocol", &bgp)
+		if bgp.Scenario.Name != "BGP 邻居中断" {
+			t.Fatalf("unexpected protocol scenario: %+v", bgp.Scenario)
+		}
+		if round == 1 {
+			first = list.Scenarios
+		} else if !reflect.DeepEqual(first, list.Scenarios) {
+			t.Fatal("scenario cards changed after ordinary rerun")
+		}
 	}
 
 	// --- 1. 老 demo 码全部消失 ---

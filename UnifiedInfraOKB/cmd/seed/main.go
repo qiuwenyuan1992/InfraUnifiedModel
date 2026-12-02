@@ -26,7 +26,7 @@ func main() {
 }
 
 func run() error {
-	driver := envOr("OKB_DB_DRIVER", "sqlite")
+	driver := envOr("OKB_DB_DRIVER", "mysql")
 	var db *gorm.DB
 	var err error
 	switch driver {
@@ -60,12 +60,31 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("seed: %w", err)
 	}
+	// 字典 264 码全量入库（2026-11-23 落地，路径见 docs/kg/README.md 各层职责表）：
+	// 经 svc.Ingest 正式通道（kind=alert_strategy），非 seeder 手编；
+	// 与演示种子同码幂等合并，等级按仲裁链（声明只补空位）。
+	drep, err := seeder.SeedDicts(store, envOr("OKB_KG_DIR", "docs/kg"))
+	if err != nil {
+		return fmt.Errorf("seed dicts: %w", err)
+	}
+	// 3b（2026-11-23）：三域 adapter 产物 alert_mappings.json 落库（Git 事实源→库投影）。
+	// 硬约束：私码整体报错不部分入库；unmapped 三桶进隔离队列（excluded 不入队）。
+	arep, err := seeder.SeedAlertMappings(store, envOr("OKB_KG_DIR", "docs/kg"))
+	if err != nil {
+		return fmt.Errorf("seed alert mappings: %w", err)
+	}
 	srep, err := seeder.RebuildScenarios(svc)
 	if err != nil {
 		return fmt.Errorf("rebuild scenarios: %w", err)
 	}
-	fmt.Printf("seed done (driver=%s): sources=%d new_anomalies=%d new_rules=%d new_mappings=%d scenarios=%d assigned=%d\n",
-		driver, rep.Sources, rep.Anomalies, rep.Rules, rep.Mappings, srep.Scenarios, srep.Assigned)
+	// 种子资产是 Git PR 定稿（用户已批准的关系）：draft 行提升为 curated 如实落档。
+	// ReviewFlagged 行除外——复核队列只有专家确认可出队（AGENTS 纪律）。幂等：重跑提升 0 行。
+	pn, pe, pm, err := seeder.PromoteApproved(store)
+	if err != nil {
+		return fmt.Errorf("promote approved: %w", err)
+	}
+	fmt.Printf("seed done (driver=%s): sources=%d new_anomalies=%d new_rules=%d new_mappings=%d scenarios=%d assigned=%d | dicts: sources=%d new_anomalies=%d discriminators=%d | adapters: mappings=%d unmapped=%d unmapped_purged=%d | promoted: nodes=%d edges=%d mappings=%d\n",
+		driver, rep.Sources, rep.Anomalies, rep.Rules, rep.Mappings, srep.Scenarios, srep.Assigned, drep.Sources, drep.Anomalies, drep.Discriminators, arep.Mappings, arep.Unmapped, arep.UnmappedPurged, pn, pe, pm)
 	return nil
 }
 

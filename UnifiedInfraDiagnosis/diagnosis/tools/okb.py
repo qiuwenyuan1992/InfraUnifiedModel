@@ -35,7 +35,7 @@ class OkbClient:
         max_hops: int = 6,
         top_k: int = 10,
         facts: dict | None = None,
-        include_draft: bool = True,
+        include_draft: bool = False,
     ) -> dict:
         """候选因果链遍历：返回 chains（逐跳条件求值）与 relations（非因果关联标注）。
 

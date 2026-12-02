@@ -24,11 +24,11 @@ def _verify_against_okb(okb, alert_code: str, root_code: str) -> str:
     if okb is None:
         return "unverified"
     try:
-        tr = okb.trace(root_code, max_hops=6, include_draft=True)
+        tr = okb.trace(root_code, max_hops=6, include_draft=False)
         targets = {h["target_stable_code"] for c in tr.get("chains", []) for h in c.get("hops", [])}
         if alert_code in targets:
             return "knowledge_backed"
-        tr2 = okb.trace(alert_code, max_hops=3, include_draft=True)
+        tr2 = okb.trace(alert_code, max_hops=3, include_draft=False)
         peers = {r["other_stable_code"] for r in tr2.get("relations", []) if r.get("edge_kind") == "same_event"}
         if root_code in peers:
             return "knowledge_backed"

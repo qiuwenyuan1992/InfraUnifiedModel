@@ -15,28 +15,26 @@ import (
 
 // Handler HTTP 门面。
 type Handler struct {
-	svc *service.Service
+	svc    *service.Service
+	auth   ReviewAuth
+	review reviewService
 }
 
 // New 装配 handler。
 func New(svc *service.Service) *Handler {
-	return &Handler{svc: svc}
+	return NewWithReviewAuth(svc, ReviewAuth{})
 }
 
-// operatorID 从 Authorization: Bearer <operator> 取操作者署名，仅用于审计记录；
-// 本期不做按动作授权（2026-11-16 用户决定后置 S3）。
-func operatorID(r *http.Request) string {
-	if parts := splitBearer(r.Header.Get("Authorization")); len(parts) == 2 && parts[1] != "" {
-		return parts[1]
+func NewWithReviewAuth(svc *service.Service, auth ReviewAuth) *Handler {
+	return &Handler{svc: svc, auth: auth, review: svc}
+}
+
+// 非治理接口仍可匿名；任何 Bearer（包括失效凭据）都不得作为署名落库。
+func (h *Handler) operatorID(r *http.Request) string {
+	if actor, _ := h.auth.identify(r); actor != "" {
+		return actor
 	}
 	return "anonymous"
-}
-
-func splitBearer(s string) []string {
-	if len(s) > 7 && s[:7] == "Bearer " {
-		return []string{"Bearer", s[7:]}
-	}
-	return nil
 }
 
 // writeJSON 统一 JSON 输出。
@@ -55,6 +53,7 @@ func writeErr(w http.ResponseWriter, status int, msg string) {
 func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/graph", h.handleGraph)
 	mux.HandleFunc("GET /api/v1/knowledge", h.handleKnowledge)
+	mux.HandleFunc("GET /api/v1/anomalies", h.handleAnomalies)
 	mux.HandleFunc("GET /api/v1/scenarios", h.handleScenarioCards)
 	mux.HandleFunc("POST /api/v1/scenarios", h.handleScenarioUpsert)
 	mux.HandleFunc("GET /api/v1/scenarios/{code}", h.handleScenarioDetail)
@@ -66,12 +65,37 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/evidence", h.handleEvidence)
 	mux.HandleFunc("POST /api/v1/report", h.handleReport)
 	mux.HandleFunc("POST /api/v1/sources", h.handleIngest)
-	mux.HandleFunc("GET /api/v1/review/queue", h.handleReviewQueue)
-	mux.HandleFunc("POST /api/v1/edges/{id}/confirm", h.handleConfirmEdge)
-	mux.HandleFunc("POST /api/v1/edges/{id}/reject", h.handleRejectEdge)
+	mux.HandleFunc("GET /api/v1/review/queue", h.protected(false, h.handleReviewQueue))
+	mux.HandleFunc("GET /api/v1/review/edges/pending", h.protected(false, h.handlePendingEdges))
+	mux.HandleFunc("POST /api/v1/review/edges/approve-batch", h.protected(true, h.handleApproveBatch))
+	mux.HandleFunc("GET /api/v1/edges/{id}/governance", h.protected(false, h.handleGovernance))
+	mux.HandleFunc("POST /api/v1/edges/{id}/proposals", h.protected(false, h.handleCreateProposal))
+	mux.HandleFunc("POST /api/v1/edges/{id}/proposals/{proposalId}/approve", h.protected(true, h.proposalDecision(true)))
+	mux.HandleFunc("POST /api/v1/edges/{id}/proposals/{proposalId}/reject", h.protected(true, h.proposalDecision(false)))
+	mux.HandleFunc("POST /api/v1/edges/{id}/confirm", h.protected(true, h.singleDecision(true)))
+	mux.HandleFunc("POST /api/v1/edges/{id}/reject", h.protected(true, h.singleDecision(false)))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
+}
+
+// handleAnomalies GET /api/v1/anomalies?status=&domain=&q=&limit=&offset=
+// 故障类型全字段清单（2026-11-23 用户切片：stable_code/category/domain/severity 等）。
+func (h *Handler) handleAnomalies(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	status := model.KnowledgeStatus(query.Get("status"))
+	if status != "" && status != model.StatusDraft && status != model.StatusCurated {
+		writeErr(w, http.StatusBadRequest, "invalid status: must be draft or curated")
+		return
+	}
+	limit, _ := strconv.Atoi(query.Get("limit"))
+	offset, _ := strconv.Atoi(query.Get("offset"))
+	res, err := h.svc.Anomalies(status, query.Get("domain"), query.Get("q"), limit, offset)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 // handleKnowledge GET /api/v1/knowledge?kind=anomaly|rule|mapping&status=&q=&limit=&offset=
@@ -145,7 +169,7 @@ func (h *Handler) handleScenarioAssign(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
-	n, err := h.svc.AssignScenarioNodes(r.PathValue("code"), req.StableCodes, operatorID(r))
+	n, err := h.svc.AssignScenarioNodes(r.PathValue("code"), req.StableCodes, h.operatorID(r))
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			writeErr(w, http.StatusNotFound, err.Error())
@@ -192,6 +216,16 @@ func (h *Handler) handleLookup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, res)
 }
 
+func queryFacts(r *http.Request) (map[string]interface{}, error) {
+	var facts map[string]interface{}
+	if raw := r.URL.Query().Get("facts"); raw != "" {
+		if err := json.Unmarshal([]byte(raw), &facts); err != nil || facts == nil {
+			return nil, errors.New("facts must be a JSON object")
+		}
+	}
+	return facts, nil
+}
+
 // handleTrace GET /api/v1/trace?anomaly_code=<code>&max_hops=3&top_k=5&facts=<json>
 func (h *Handler) handleTrace(w http.ResponseWriter, r *http.Request) {
 	code := r.URL.Query().Get("anomaly_code")
@@ -201,12 +235,10 @@ func (h *Handler) handleTrace(w http.ResponseWriter, r *http.Request) {
 	}
 	maxHops, _ := strconv.Atoi(r.URL.Query().Get("max_hops"))
 	topK, _ := strconv.Atoi(r.URL.Query().Get("top_k"))
-	facts := map[string]interface{}{}
-	if raw := r.URL.Query().Get("facts"); raw != "" {
-		if err := json.Unmarshal([]byte(raw), &facts); err != nil {
-			writeErr(w, http.StatusBadRequest, "facts must be a JSON object")
-			return
-		}
+	facts, err := queryFacts(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
 	}
 	includeDraft := r.URL.Query().Get("include_draft") == "true"
 	res, err := h.svc.Trace(code, maxHops, topK, facts, includeDraft)
@@ -274,7 +306,12 @@ func (h *Handler) handleIndications(w http.ResponseWriter, r *http.Request) {
 		direction = "incoming" // 诊断反查是主消费场景，作缺省
 	}
 	includeDraft := r.URL.Query().Get("include_draft") == "true"
-	rows, err := h.svc.Indications(code, direction, includeDraft)
+	facts, err := queryFacts(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	rows, err := h.svc.Indications(code, direction, includeDraft, facts)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			writeErr(w, http.StatusNotFound, "anomaly not found")
@@ -300,7 +337,7 @@ func (h *Handler) handleReport(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := h.svc.Report(service.ReportInput{
 		DiagnosisRef: req.DiagnosisRef, EdgeID: req.EdgeID,
-		Verdict: model.Verdict(req.Verdict), OperatorID: operatorID(r), Notes: req.Notes,
+		Verdict: model.Verdict(req.Verdict), OperatorID: h.operatorID(r), Notes: req.Notes,
 	})
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
@@ -325,7 +362,7 @@ func (h *Handler) handleIngest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.svc.Ingest(r.Context(), service.IngestInput{
-		Kind: model.SourceKind(req.Kind), Title: req.Title, Content: req.Content, OperatorID: operatorID(r),
+		Kind: model.SourceKind(req.Kind), Title: req.Title, Content: req.Content, OperatorID: h.operatorID(r),
 	})
 	if err != nil {
 		// 脱敏校验失败：422 语义（Schema/内容不合规）
@@ -336,7 +373,7 @@ func (h *Handler) handleIngest(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleReviewQueue GET /api/v1/review/queue —— S2 复核队列
-func (h *Handler) handleReviewQueue(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) handleReviewQueue(w http.ResponseWriter, r *http.Request, _ string) {
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	rows, err := h.svc.ReviewQueue(limit)
 	if err != nil {
@@ -344,30 +381,4 @@ func (h *Handler) handleReviewQueue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string][]service.KnowledgeRow{"edges": rows})
-}
-
-// handleConfirmEdge POST /api/v1/edges/{id}/confirm —— S2 治理
-func (h *Handler) handleConfirmEdge(w http.ResponseWriter, r *http.Request) {
-	if err := h.svc.ConfirmEdge(r.PathValue("id"), operatorID(r)); err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			writeErr(w, http.StatusNotFound, "edge not found")
-			return
-		}
-		writeErr(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "curated"})
-}
-
-// handleRejectEdge POST /api/v1/edges/{id}/reject —— S2 治理
-func (h *Handler) handleRejectEdge(w http.ResponseWriter, r *http.Request) {
-	if err := h.svc.RejectEdge(r.PathValue("id"), operatorID(r)); err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			writeErr(w, http.StatusNotFound, "edge not found")
-			return
-		}
-		writeErr(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "draft"})
 }

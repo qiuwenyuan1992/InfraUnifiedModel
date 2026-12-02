@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -32,6 +33,23 @@ func newTestService(t *testing.T) *service.Service {
 	return service.New(store, nil, service.DefaultConfig())
 }
 
+// publishTestEdges 从真实待签清单取基线，确保默认查询夹具已经正式签发。
+func publishTestEdges(t *testing.T, svc *service.Service, want int) {
+	t.Helper()
+	pending, err := svc.PendingEdges()
+	if err != nil || len(pending.Items) != want {
+		t.Fatalf("pending test edges: %+v, %v (want %d)", pending, err, want)
+	}
+	items := make([]service.EdgeBatchItem, 0, want)
+	for _, p := range pending.Items {
+		items = append(items, service.EdgeBatchItem{EdgeID: p.EdgeID, RevisionID: p.RevisionID})
+	}
+	result, err := svc.ApproveEdgeBatch(service.ApproveEdgeBatchInput{BatchID: "fixture-approval", Items: items}, "fixture-reviewer")
+	if err != nil || result.Approved != want {
+		t.Fatalf("approve fixture edges: %+v %v", result, err)
+	}
+}
+
 // caseContent 构造一份合成脱敏工单：三个片段分别声明源异常（含告警）、
 // 目标异常与因果边。FakeExtract 识别 JSON 标记片段并生成候选。
 func caseContent(alert, anomalyCode, anomalyName, source, target string) string {
@@ -47,7 +65,7 @@ func TestA1IngestAndTraceback(t *testing.T) {
 	svc := newTestService(t)
 	out, err := svc.Ingest(context.Background(), service.IngestInput{
 		Kind: model.SourceInternalCase, Title: "合成工单-001",
-		Content: caseContent("ALERT-X1", "gpu.ecc.error", "GPU ECC 错误", "gpu.ecc.error", "gpu.link.degrade"),
+		Content:    caseContent("ALERT-X1", "gpu.ecc.error", "GPU ECC 错误", "gpu.ecc.error", "gpu.link.degrade"),
 		OperatorID: "tester",
 	})
 	if err != nil {
@@ -84,15 +102,15 @@ func TestA2SanitizeGate(t *testing.T) {
 	}); err == nil {
 		t.Fatal("ingest with sensitive IP must be rejected")
 	}
-	if ok, _ := service.SanitizeCheck("联系电话 13812345678"); ok {
+	if ok, _ := service.SanitizeCheck("13800138000"); ok {
 		t.Fatal("phone number must fail sanitize check")
 	}
-	if ok, _ := service.SanitizeCheck("password: admin123"); ok {
+	if ok, _ := service.SanitizeCheck("password: p@ssw0rd"); ok {
 		t.Fatal("credential pattern must fail sanitize check")
 	}
 }
 
-// TestA3Corroboration A3：同一因果边被 ≥2 个独立工单印证后自动升 curated；
+// TestA3Corroboration A3：独立工单只增加关系的印证计数，不签发关系；
 // 同内容重复提交不计为独立印证（内容寻址去重）。
 func TestA3Corroboration(t *testing.T) {
 	svc := newTestService(t)
@@ -124,17 +142,29 @@ func TestA3Corroboration(t *testing.T) {
 		t.Fatalf("duplicate must not inflate support: %+v", edges[0])
 	}
 
-	// 工单 2（内容不同）：独立印证计数 2 → auto curated
+	// 工单 2：来源不同，证据增加，但关系不自动签发。
+	before, err := svc.Store().LatestRevision(model.EntityCausalRule, edges[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	out, err = svc.Ingest(context.Background(), service.IngestInput{Kind: model.SourceInternalCase, Title: "工单-2", Content: t2})
 	if err != nil {
 		t.Fatalf("ingest 2: %v", err)
 	}
-	if out.DuplicateContent || out.CuratedRules != 1 {
-		t.Fatalf("second independent case must auto-curate: %+v", out)
+	if out.DuplicateContent || out.CuratedRules != 0 {
+		t.Fatalf("independent case must add evidence without publishing: %+v", out)
 	}
 	edges, _ = svc.Store().ListEdgesFrom(src.ID, "", "")
-	if edges[0].Status != model.StatusCurated || edges[0].CaseSupportCount != 2 {
-		t.Fatalf("edge must be curated with support 2: %+v", edges[0])
+	if edges[0].Status != model.StatusDraft || edges[0].CaseSupportCount != 2 {
+		t.Fatalf("edge must remain draft with support 2: %+v", edges[0])
+	}
+	after, err := svc.Store().LatestRevision(model.EntityCausalRule, edges[0].ID)
+	if err != nil || after.ID != before.ID {
+		t.Fatalf("ingest changed revision: %+v %v", after, err)
+	}
+	lookup, err := svc.Lookup("ALERT-X1", false)
+	if err != nil || len(lookup.Candidates) != 1 {
+		t.Fatalf("mapping threshold must remain unchanged: %+v %v", lookup, err)
 	}
 }
 
@@ -204,7 +234,7 @@ func TestA4LookupTrace(t *testing.T) {
 		t.Fatalf("trace must reach 2-hop chain A->B->C: %+v", trace.Chains)
 	}
 
-	// 工单 2（不同内容，独立印证）：升 curated
+	// 工单 2（不同内容，独立印证）：只升级映射。
 	if _, err := svc.Ingest(context.Background(), service.IngestInput{Kind: model.SourceInternalCase, Title: "链路工单-2", Content: mk("独立事件二")}); err != nil {
 		t.Fatalf("ingest 2: %v", err)
 	}
@@ -213,6 +243,11 @@ func TestA4LookupTrace(t *testing.T) {
 	if err != nil || !out.DuplicateContent {
 		t.Fatalf("identical content must be deduped: %+v err=%v", out, err)
 	}
+	trace, err = svc.Trace("chain.a", 3, 5, nil, false)
+	if err != nil || len(trace.Chains) != 0 {
+		t.Fatalf("unsigned edges visible: %+v %v", trace, err)
+	}
+	publishTestEdges(t, svc, 2)
 	trace, err = svc.Trace("chain.a", 3, 5, nil, false)
 	if err != nil {
 		t.Fatalf("trace curated: %v", err)
@@ -243,12 +278,13 @@ func TestA4TraceConditionEval(t *testing.T) {
 	rule := &model.CausalRule{
 		SourceAnomalyID: nodeA.ID, TargetAnomalyID: nodeB.ID,
 		Conditions: string(condJSON), EvidenceLevel: model.EvidenceCaseVerified,
-		Status: model.StatusCurated, Confidence: 0.9,
+		Status: model.StatusDraft, Confidence: 0.9,
 	}
 	if _, err := svc.Store().GetOrCreateCausalRule(rule); err != nil {
 		t.Fatalf("create rule: %v", err)
 	}
 
+	publishTestEdges(t, svc, 1)
 	// facts 缺失 → unknown，边可走（待验证检查项）
 	trace, err := svc.Trace("cond.a", 2, 5, nil, false)
 	if err != nil || len(trace.Chains) != 1 {
@@ -287,12 +323,17 @@ func TestA5Feedback(t *testing.T) {
 	}
 	rule := &model.CausalRule{
 		SourceAnomalyID: nodeA.ID, TargetAnomalyID: nodeB.ID,
-		EvidenceLevel: model.EvidenceCaseVerified, Status: model.StatusCurated, Confidence: 0.5,
+		EvidenceLevel: model.EvidenceCaseVerified, Status: model.StatusDraft, Confidence: 0.5,
 	}
 	if _, err := svc.Store().GetOrCreateCausalRule(rule); err != nil {
 		t.Fatalf("create rule: %v", err)
 	}
 
+	publishTestEdges(t, svc, 1)
+	before, err := svc.EdgeGovernance(rule.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	// 确认：+0.05
 	r1, err := svc.Report(service.ReportInput{DiagnosisRef: "diag-1", EdgeID: rule.ID, Verdict: model.VerdictConfirmed, OperatorID: "agent-1"})
 	if err != nil || !r1.Recorded || r1.NewConfidence < 0.54 || r1.NewConfidence > 0.56 {
@@ -304,29 +345,28 @@ func TestA5Feedback(t *testing.T) {
 		t.Fatalf("duplicate report must be idempotent: %+v err=%v", r2, err)
 	}
 
-	// 否决：-0.10，降 draft，入复核队列
+	// 否决只更新统计并标记争议，签发状态不变。
 	r3, err := svc.Report(service.ReportInput{DiagnosisRef: "diag-2", EdgeID: rule.ID, Verdict: model.VerdictRejected, OperatorID: "agent-1"})
-	if err != nil || !r3.Recorded || r3.NewStatus != model.StatusDraft || !r3.ReviewFlagged {
-		t.Fatalf("reject must degrade and flag: %+v err=%v", r3, err)
+	if err != nil || !r3.Recorded || r3.NewStatus != model.StatusCurated || !r3.ReviewFlagged || r3.NewConfidence < 0.44 || r3.NewConfidence > 0.46 {
+		t.Fatalf("reject must flag but preserve publication: %+v err=%v", r3, err)
 	}
 	queue, err := svc.ReviewQueue(10)
 	if err != nil || len(queue) != 1 || queue[0].ID != rule.ID || queue[0].SourceCode != "fb.a" {
 		t.Fatalf("rejected edge must enter review queue: %+v err=%v", queue, err)
 	}
 
-	// 专家确认恢复 curated
-	if err := svc.ConfirmEdge(rule.ID, "expert-1"); err != nil {
-		t.Fatalf("confirm edge: %v", err)
+	after, err := svc.EdgeGovernance(rule.ID)
+	if err != nil || after.RevisionID != before.RevisionID || !reflect.DeepEqual(after.History, before.History) {
+		t.Fatalf("report changed signed revision: %+v %v", after, err)
 	}
-	got, _ := svc.Store().GetCausalRule(rule.ID)
-	if got.Status != model.StatusCurated || got.ReviewFlagged {
-		t.Fatal("expert confirm must restore curated and clear flag")
+	audit, err := svc.Store().ListFeedbackByEdge(rule.ID)
+	if err != nil || len(audit) != 2 {
+		t.Fatalf("expected two feedback audit records: %+v %v", audit, err)
 	}
-
-	// 修订历史：ingest 后有 confirm/reject 反馈修订，追加不覆盖
-	revs := countRevisions(t, svc, model.EntityCausalRule, rule.ID)
-	if revs < 3 {
-		t.Fatalf("expected >=3 appended revisions, got %d", revs)
+	for _, fb := range audit {
+		if fb.OperatorID != "agent-1" {
+			t.Fatalf("feedback missing actor: %+v", fb)
+		}
 	}
 }
 
@@ -408,15 +448,16 @@ func TestA9EdgeTypes(t *testing.T) {
 		}
 	}
 	// 三条不同语义的边
-	mitigate := &model.CausalRule{SourceAnomalyID: nodeID(t, svc, "et.replace_module"), TargetAnomalyID: nodeID(t, svc, "et.link.degraded"), EdgeType: model.EdgeMitigate, EvidenceLevel: model.EvidenceCaseVerified, Status: model.StatusCurated}
-	indicate := &model.CausalRule{SourceAnomalyID: nodeID(t, svc, "et.link.degraded"), TargetAnomalyID: nodeID(t, svc, "et.traffic_alarm"), EdgeType: model.EdgeIndicate, EvidenceLevel: model.EvidenceDocExplicit, Status: model.StatusCurated}
-	trigger := &model.CausalRule{SourceAnomalyID: nodeID(t, svc, "et.replace_module"), TargetAnomalyID: nodeID(t, svc, "et.link.degraded"), EdgeType: model.EdgeTrigger, EvidenceLevel: model.EvidenceCaseVerified, Status: model.StatusCurated}
+	mitigate := &model.CausalRule{SourceAnomalyID: nodeID(t, svc, "et.replace_module"), TargetAnomalyID: nodeID(t, svc, "et.link.degraded"), EdgeType: model.EdgeMitigate, EvidenceLevel: model.EvidenceCaseVerified, Status: model.StatusDraft}
+	indicate := &model.CausalRule{SourceAnomalyID: nodeID(t, svc, "et.link.degraded"), TargetAnomalyID: nodeID(t, svc, "et.traffic_alarm"), EdgeType: model.EdgeIndicate, EvidenceLevel: model.EvidenceDocExplicit, Status: model.StatusDraft}
+	trigger := &model.CausalRule{SourceAnomalyID: nodeID(t, svc, "et.replace_module"), TargetAnomalyID: nodeID(t, svc, "et.link.degraded"), EdgeType: model.EdgeTrigger, EvidenceLevel: model.EvidenceCaseVerified, Status: model.StatusDraft}
 	for _, e := range []*model.CausalRule{mitigate, indicate, trigger} {
 		if _, err := svc.Store().GetOrCreateCausalRule(e); err != nil {
 			t.Fatalf("create edge: %v", err)
 		}
 	}
 
+	publishTestEdges(t, svc, 3)
 	// trace 从"更换光模块"出发：只应得到 trigger 边到链路降级；mitigate/indicate 不入根因链
 	trace, err := svc.Trace("et.replace_module", 3, 5, nil, false)
 	if err != nil {
@@ -512,18 +553,19 @@ func TestA11Scenarios(t *testing.T) {
 	}
 }
 
-// TestA12ReviewGuard 复核守卫：被否决（ReviewFlagged）的边，新工单印证达标也不得被摄取静默恢复 curated；
-// 须专家 ConfirmEdge 恢复。
+// TestA12ReviewGuard 新工单不覆盖已签关系的争议标记、条件和修订。
 func TestA12ReviewGuard(t *testing.T) {
 	svc := newTestService(t)
 	base := caseContent("ALERT-G", "g.a", "A", "g.a", "g.b")
 
-	// 两份独立工单 → 边 auto-curated
+	// 两份独立工单只为候选累积证据。
+	base = strings.Replace(base, `"target": "g.b"}`, `"target": "g.b", "conditions":[{"fact_key":"case_ready", "op":"exists"}]}`, 1)
 	for i, note := range []string{"独立事件一", "独立事件二"} {
 		if _, err := svc.Ingest(context.Background(), service.IngestInput{Kind: model.SourceInternalCase, Title: fmt.Sprintf("守卫工单-%d", i+1), Content: base + "\n\n备注：" + note}); err != nil {
 			t.Fatalf("ingest %d: %v", i+1, err)
 		}
 	}
+	publishTestEdges(t, svc, 1)
 	src, _ := svc.Store().GetAnomalyByCode("g.a")
 	edges, _ := svc.Store().ListEdgesFrom(src.ID, "", "")
 	if len(edges) != 1 || edges[0].Status != model.StatusCurated {
@@ -531,33 +573,33 @@ func TestA12ReviewGuard(t *testing.T) {
 	}
 	edgeID := edges[0].ID
 
-	// 反馈否决 → draft + ReviewFlagged
+	before := edges[0]
+	if before.Conditions == "" || before.CurrentRevisionID == "" {
+		t.Fatalf("fixture must have signed conditions: %+v", before)
+	}
+	// 反馈否决：已签关系留在正式查询，只新增争议。
 	if _, err := svc.Report(service.ReportInput{DiagnosisRef: "guard-1", EdgeID: edgeID, Verdict: model.VerdictRejected}); err != nil {
 		t.Fatalf("report reject: %v", err)
 	}
 
-	// 第三份独立工单印证达标：不得自动恢复（ReviewFlagged 守卫）
-	if _, err := svc.Ingest(context.Background(), service.IngestInput{Kind: model.SourceInternalCase, Title: "守卫工单-3", Content: base + "\n\n备注：独立事件三"}); err != nil {
+	// 第三份工单给出不同条件；它不能覆盖已签条件。
+	if _, err := svc.Ingest(context.Background(), service.IngestInput{Kind: model.SourceInternalCase, Title: "守卫工单-3", Content: strings.Replace(base, "case_ready", "new_case_fact", 1) + "\n\n备注：独立事件三"}); err != nil {
 		t.Fatalf("ingest 3: %v", err)
 	}
 	edge, err := svc.Store().GetCausalRule(edgeID)
 	if err != nil {
 		t.Fatalf("get edge: %v", err)
 	}
-	if edge.Status != model.StatusDraft || !edge.ReviewFlagged {
-		t.Fatalf("ingest must not silently curate a review-flagged edge: %+v", edge)
+	if edge.Status != model.StatusCurated || !edge.ReviewFlagged || edge.Conditions != before.Conditions || edge.CurrentRevisionID != before.CurrentRevisionID {
+		t.Fatalf("ingest must not change signed content or resolve dispute: %+v", edge)
 	}
 	if edge.CaseSupportCount != 3 {
-		t.Fatalf("support should still count (3) while status stays draft: %+v", edge)
+		t.Fatalf("support should still count (3): %+v", edge)
 	}
 
-	// 专家确认恢复 curated
-	if err := svc.ConfirmEdge(edgeID, "expert-1"); err != nil {
-		t.Fatalf("confirm edge: %v", err)
-	}
-	edge, _ = svc.Store().GetCausalRule(edgeID)
-	if edge.Status != model.StatusCurated || edge.ReviewFlagged {
-		t.Fatal("expert confirm must restore curated and clear flag")
+	trace, err := svc.Trace("g.a", 1, 5, nil, false)
+	if err != nil || len(trace.Chains) != 1 || trace.Chains[0].Hops[0].RevisionID != before.CurrentRevisionID {
+		t.Fatalf("disputed relation must retain signed trace: %+v %v", trace, err)
 	}
 }
 
@@ -587,6 +629,7 @@ func TestA13MitigationViaAndIndications(t *testing.T) {
 		}
 	}
 
+	publishTestEdges(t, svc, 5)
 	// 无根因过滤：两条处置都返回（via 通用排序在前）
 	all, err := svc.Mitigations("net13.link.down", "", false)
 	if err != nil || len(all) != 2 {
@@ -699,7 +742,8 @@ func TestA8KnowledgeListGraphReview(t *testing.T) {
 		t.Fatalf("fragment offsets invalid: start=%d end=%d", frag.CharStart, frag.CharEnd)
 	}
 
-	// 因果边清单：源/目标编码已解析，2 工单印证后 curated
+	// 因果边清单：源/目标编码已解析，2 工单印证后由审核人签发。
+	publishTestEdges(t, svc, 1)
 	rules, err := svc.Knowledge("rule", "", "", 10, 0)
 	if err != nil || rules.Total != 1 {
 		t.Fatalf("knowledge rule: %+v err=%v", rules, err)
@@ -759,30 +803,33 @@ func firstFragment(t *testing.T, svc *service.Service) model.Fragment {
 	return frags[len(frags)-1] // 末块偏移必然 >0，验证累积定位
 }
 
-func countRevisions(t *testing.T, svc *service.Service, et model.EntityType, entityID string) int {
-	t.Helper()
-	list, err := svc.Store().ListEvidenceByEntity(et, entityID)
+// TestReportRollback 统计写失败不消耗幂等键，调用方可安全重试。
+func TestReportRollback(t *testing.T) {
+	svc := newTestService(t)
+	_, err := svc.Ingest(context.Background(), service.IngestInput{Kind: model.SourceInternalCase, Title: "合成工单", Content: caseContent("SYNTH", "r.a", "A", "r.a", "r.b")})
 	if err != nil {
-		t.Fatalf("list evidence: %v", err)
+		t.Fatal(err)
 	}
-	_ = list
-	// 通过 LatestRevision 链回溯计数
-	n := 0
-	rev, err := svc.Store().LatestRevision(et, entityID)
-	if err != nil {
-		return 0
+	edges, err := svc.Store().ListEdgesFrom(nodeID(t, svc, "r.a"), "", "")
+	if err != nil || len(edges) != 1 {
+		t.Fatalf("edges: %+v %v", edges, err)
 	}
-	for rev != nil {
-		n++
-		if rev.PrevRevisionID == nil {
-			break
-		}
-		// 链上取前驱：直接用 DB 查询避免死循环
-		var prev model.Revision
-		if err := svc.Store().DB.First(&prev, "id = ?", *rev.PrevRevisionID).Error; err != nil {
-			break
-		}
-		rev = &prev
+	in := service.ReportInput{DiagnosisRef: "retry", EdgeID: edges[0].ID, Verdict: model.VerdictRejected}
+	if err := svc.Store().DB.Exec(`CREATE TRIGGER fail_stats BEFORE UPDATE OF confidence ON causal_rules BEGIN SELECT RAISE(ABORT, 'synthetic stats failure'); END`).Error; err != nil {
+		t.Fatal(err)
 	}
-	return n
+	if _, err := svc.Report(in); err == nil {
+		t.Fatal("expected statistics failure")
+	}
+	audit, err := svc.Store().ListFeedbackByEdge(in.EdgeID)
+	if err != nil || len(audit) != 0 {
+		t.Fatalf("failed transaction retained audit: %+v %v", audit, err)
+	}
+	if err := svc.Store().DB.Exec(`DROP TRIGGER fail_stats`).Error; err != nil {
+		t.Fatal(err)
+	}
+	res, err := svc.Report(in)
+	if err != nil || !res.Recorded || !res.ReviewFlagged {
+		t.Fatalf("retry failed: %+v %v", res, err)
+	}
 }

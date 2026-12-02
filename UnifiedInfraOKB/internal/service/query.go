@@ -202,19 +202,29 @@ func (s *Service) Mitigations(anomalyCode, rootCauseCode string, includeDraft bo
 
 // IndicationRow 症状指示行（indicate 边双向查询的行）。
 type IndicationRow struct {
-	EdgeID        string                `json:"edge_id"`
-	OtherCode     string                `json:"other_code"` // 对端节点 stable_code
-	OtherName     string                `json:"other_name"`
-	Direction     string                `json:"direction"` // outgoing：我会表现为此症状 / incoming：此症状指示我
-	EvidenceLevel model.EvidenceLevel   `json:"evidence_level"`
-	Confidence    float64               `json:"confidence"`
-	Status        model.KnowledgeStatus `json:"status"`
+	Conditions    []model.ConditionClause `json:"conditions"`
+	Evaluations   []ConditionEval         `json:"evaluations"`
+	EdgeID        string                  `json:"edge_id"`
+	OtherCode     string                  `json:"other_code"` // 对端节点 stable_code
+	OtherName     string                  `json:"other_name"`
+	Direction     string                  `json:"direction"` // outgoing：我会表现为此症状 / incoming：此症状指示我
+	EvidenceLevel model.EvidenceLevel     `json:"evidence_level"`
+	Confidence    float64                 `json:"confidence"`
+	Status        model.KnowledgeStatus   `json:"status"`
 }
 
 // Indications 症状查询（indicate 边）：
 // direction=outgoing：根因异常 → 会表现哪些症状（正向解释）；
 // direction=incoming：症状异常 ← 可能指示哪些根因（诊断反查，Agent 核心入口之一）。
-func (s *Service) Indications(anomalyCode, direction string, includeDraft bool) ([]IndicationRow, error) {
+func (s *Service) Indications(anomalyCode, direction string, includeDraft bool, optionalFacts ...map[string]interface{}) ([]IndicationRow, error) {
+	var facts map[string]interface{}
+	switch len(optionalFacts) {
+	case 0:
+	case 1:
+		facts = optionalFacts[0]
+	default:
+		return nil, fmt.Errorf("expected at most one facts object")
+	}
 	node, err := s.store.GetAnomalyByCode(anomalyCode)
 	if err != nil {
 		return nil, fmt.Errorf("anomaly: %w", err)
@@ -237,6 +247,10 @@ func (s *Service) Indications(anomalyCode, direction string, includeDraft bool) 
 	}
 	rows := make([]IndicationRow, 0, len(rules))
 	for _, r := range rules {
+		clauses, evaluations, viable := evaluateRuleConditions(r.Conditions, facts)
+		if !viable {
+			continue
+		}
 		otherID := r.TargetAnomalyID
 		if direction == "incoming" {
 			otherID = r.SourceAnomalyID
@@ -246,6 +260,7 @@ func (s *Service) Indications(anomalyCode, direction string, includeDraft bool) 
 			continue
 		}
 		rows = append(rows, IndicationRow{
+			Conditions: clauses, Evaluations: evaluations,
 			EdgeID: r.ID, OtherCode: other.StableCode, OtherName: other.Name,
 			Direction: direction, EvidenceLevel: r.EvidenceLevel,
 			Confidence: r.Confidence, Status: r.Status,
@@ -459,7 +474,13 @@ type ScenarioCard struct {
 type ScenarioDetail struct {
 	Scenario ScenarioCard   `json:"scenario"`
 	Nodes    []KnowledgeRow `json:"nodes"`
-	Edges    []KnowledgeRow `json:"edges"`
+	Edges    []ScenarioEdge `json:"edges"`
+}
+
+// ScenarioEdge 仅展示规则声明的条件，场景详情没有观测事实，不求值。
+type ScenarioEdge struct {
+	KnowledgeRow
+	Conditions []model.ConditionClause `json:"conditions"`
 }
 
 // ScenarioCards 全部场景卡片：领域 → 场景 → 知识的组织维度。
@@ -523,7 +544,7 @@ func (s *Service) ScenarioDetailByCode(code string) (*ScenarioDetail, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list scenario nodes: %w", err)
 	}
-	detail := &ScenarioDetail{Nodes: []KnowledgeRow{}, Edges: []KnowledgeRow{}}
+	detail := &ScenarioDetail{Nodes: []KnowledgeRow{}, Edges: []ScenarioEdge{}}
 	nodeRows := make([]model.AnomalyType, 0, len(members))
 	for _, m := range members {
 		if n, err := s.store.GetAnomalyByID(m.AnomalyID); err == nil {
@@ -560,7 +581,13 @@ func (s *Service) ScenarioDetailByCode(code string) (*ScenarioDetail, error) {
 	if err != nil {
 		return nil, err
 	}
-	detail.Edges = edgeRows
+	for i, row := range edgeRows {
+		clauses, err := parseRuleConditions(inScenario[i].Conditions)
+		if err != nil {
+			return nil, fmt.Errorf("rule %s conditions: %w", row.ID, err)
+		}
+		detail.Edges = append(detail.Edges, ScenarioEdge{KnowledgeRow: row, Conditions: clauses})
+	}
 	// 卡片统计复用
 	cards, err := s.ScenarioCards()
 	if err != nil {
@@ -580,7 +607,7 @@ func (s *Service) UpsertScenario(sc *model.Scenario) error {
 	if sc.Code == "" || sc.Name == "" {
 		return fmt.Errorf("scenario code and name are required")
 	}
-	_, err := s.store.GetOrCreateScenario(sc)
+	_, err := s.store.UpsertScenario(sc)
 	return err
 }
 
@@ -828,25 +855,47 @@ func (s *Service) buildHop(e model.CausalRule, facts map[string]interface{}) (Tr
 	if rev, err := s.store.LatestRevision(model.EntityCausalRule, e.ID); err == nil {
 		hop.RevisionID = rev.ID
 	}
-	if e.Conditions != "" {
-		var clauses []model.ConditionClause
-		if err := json.Unmarshal([]byte(e.Conditions), &clauses); err == nil {
-			hop.Conditions = clauses
-			hop.Evaluations = make([]ConditionEval, len(clauses))
-			for i, c := range clauses {
-				hop.Evaluations[i] = ConditionEval{FactKey: c.FactKey, Op: c.Op}
-				switch evalCondition(c, facts) {
-				case evalFailed:
-					return hop, false // 条件不满足：边不可走
-				case evalPassed:
-					hop.Evaluations[i].Result = "passed"
-				default:
-					hop.Evaluations[i].Result = "unknown" // 待验证检查项
-				}
-			}
+	var viable bool
+	hop.Conditions, hop.Evaluations, viable = evaluateRuleConditions(e.Conditions, facts)
+	return hop, viable
+}
+
+func parseRuleConditions(raw string) ([]model.ConditionClause, error) {
+	clauses := []model.ConditionClause{}
+	if raw == "" {
+		return clauses, nil // 旧规则用空串表示无条件
+	}
+	if err := json.Unmarshal([]byte(raw), &clauses); err != nil {
+		return nil, err
+	}
+	if clauses == nil {
+		return nil, fmt.Errorf("expected condition array")
+	}
+	for i, c := range clauses {
+		if strings.TrimSpace(c.FactKey) == "" || c.Op == "" || (c.Op != "exists" && c.Value == nil) {
+			return nil, fmt.Errorf("incomplete clause at index %d", i)
 		}
 	}
-	return hop, true
+	return clauses, nil
+}
+
+func evaluateRuleConditions(raw string, facts map[string]interface{}) ([]model.ConditionClause, []ConditionEval, bool) {
+	clauses, err := parseRuleConditions(raw)
+	if err != nil {
+		return nil, nil, false // 损坏的数据不能按无条件边处理
+	}
+	evals := make([]ConditionEval, len(clauses))
+	for i, c := range clauses {
+		result := "unknown"
+		switch evalCondition(c, facts) {
+		case evalFailed:
+			return nil, nil, false
+		case evalPassed:
+			result = "passed"
+		}
+		evals[i] = ConditionEval{FactKey: c.FactKey, Op: c.Op, Result: result}
+	}
+	return clauses, evals, true
 }
 
 const (
@@ -974,4 +1023,62 @@ func (s *Service) Evidence(entityRef string) (*EvidenceView, error) {
 		view.Items = append(view.Items, item)
 	}
 	return view, nil
+}
+
+// AnomalyRow 故障类型行（GET /api/v1/anomalies）：v2.1 全字段暴露。
+// 字段空值照常输出（无 omitempty）：前端"—"占位与字段释义对照，契约稳定。
+type AnomalyRow struct {
+	ID             string                `json:"id"`
+	StableCode     string                `json:"stable_code"`
+	Name           string                `json:"name"`
+	Category       string                `json:"category"`
+	Domain         string                `json:"domain"`
+	SeverityOnline string                `json:"severity_online"`
+	SeverityDict   string                `json:"severity_dict"`
+	Discriminator  string                `json:"discriminator"` // v2.1 成族码判别要点（独立码空值照常输出）
+	NodeKind       model.NodeKind        `json:"node_kind"`
+	ClockHint      string                `json:"clock_hint"`
+	Status         model.KnowledgeStatus `json:"status"`
+	RevisionID     string                `json:"revision_id"`
+	UpdatedAt      string                `json:"updated_at"`
+}
+
+// AnomaliesList /api/v1/anomalies 响应。
+type AnomaliesList struct {
+	Total int64        `json:"total"`
+	Rows  []AnomalyRow `json:"rows"`
+}
+
+// Anomalies 故障类型分页列表（2026-11-23 用户切片：全字段暴露供界面展示）。
+// status（两态校验在 handler）/domain/q 可选过滤；node_kind 空→atomic（DDL 默认）。
+func (s *Service) Anomalies(status model.KnowledgeStatus, domain, q string, limit, offset int) (*AnomaliesList, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	list, total, err := s.store.ListAnomaliesFiltered(status, domain, q, limit, offset)
+	if err != nil {
+		return nil, fmt.Errorf("list anomalies: %w", err)
+	}
+	out := &AnomaliesList{Total: total, Rows: []AnomalyRow{}}
+	for _, n := range list {
+		nodeKind := n.NodeKind
+		if nodeKind == "" {
+			nodeKind = model.NodeKindAtomic
+		}
+		row := AnomalyRow{
+			ID: n.ID, StableCode: n.StableCode, Name: n.Name, Category: n.Category,
+			Domain: n.Domain, SeverityOnline: n.SeverityOnline, SeverityDict: n.SeverityDict,
+			Discriminator: n.Discriminator,
+			NodeKind:      nodeKind, ClockHint: n.ClockHint, Status: n.Status,
+			UpdatedAt: n.UpdatedAt.UTC().Format(time.RFC3339),
+		}
+		if rev, err := s.store.LatestRevision(model.EntityAnomalyType, n.ID); err == nil {
+			row.RevisionID = rev.ID
+		}
+		out.Rows = append(out.Rows, row)
+	}
+	return out, nil
 }

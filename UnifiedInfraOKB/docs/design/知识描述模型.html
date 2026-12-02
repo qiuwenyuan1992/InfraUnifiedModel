@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
+<title>OKB 知识描述模型｜节点、关系与条件</title>
+<style>
+:root{color-scheme:light;--paper:#f5f5ee;--card:#fffef9;--ink:#1d302d;--dim:#465c56;--rule:#c9d3c8;--accent:#176a59;--pale:#e8f1e9;--warm:#fff2da;--amber:#79501d;--deep:#143e37;--code:#eaf0e8;--blue:#385875;--white:#f4fbef}*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:1rem}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.7 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}main,header .wrap,footer .wrap{max-width:1110px;margin:auto;padding-inline:clamp(18px,4vw,52px)}header{background:var(--deep);color:var(--white);border-top:6px solid #a6c297}header .wrap{padding-block:32px 38px}.eyebrow,.idx,.kicker{font:700 .76rem/1.4 ui-monospace,monospace;letter-spacing:.1em}.eyebrow{color:#cbe2c7}h1{font:650 clamp(2.2rem,4vw,3.5rem)/1.15 system-ui,sans-serif;letter-spacing:-.04em;margin:21px 0 12px}header p{max-width:51em;margin:0;color:#e4eee2}nav{display:flex;gap:9px;flex-wrap:wrap;margin:24px 0 0}nav a{color:var(--white);border:1px solid #74938a;border-radius:18px;padding:3px 13px;font-size:.88rem;text-decoration:none}a{color:var(--accent);text-underline-offset:.2em}a:focus-visible,input:focus-visible+label,summary:focus-visible{outline:3px solid #c28536;outline-offset:3px}main{padding-block:10px 46px}section{padding:32px 0 4px}h2{font-size:clamp(1.55rem,2.7vw,2.1rem);line-height:1.35;margin:0 0 10px;letter-spacing:-.03em}h3{font-size:1.08rem;line-height:1.45;margin:16px 0 6px}p{margin:5px 0 12px}.idx{color:var(--accent);margin:0 0 7px}.lead{color:var(--dim)}code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}code{font-size:.89em;background:var(--code);border-radius:4px;padding:1px 4px;overflow-wrap:anywhere}figure{margin:15px 0 0;border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:var(--card)}figcaption{padding:11px 18px;color:var(--dim);font-size:.88rem;border-top:1px solid var(--rule)}.diagram{padding:4px 12px}.diagram svg{display:block;width:100%;height:auto}.diagram .t-primary{fill:var(--ink);font:650 16px system-ui,sans-serif}.diagram .t-muted{fill:var(--dim);font:12px system-ui,sans-serif}.diagram .c-mask,.diagram .label-mask{fill:var(--card)}.diagram .c-external,.diagram .c-backend{stroke-width:1.5}.diagram .c-external{fill:var(--card);stroke:var(--blue)}.diagram .c-backend{fill:var(--pale);stroke:var(--accent)}.diagram .c-grid{fill:none;stroke:var(--rule);opacity:.35;stroke-width:.6}.diagram .a-dashed{fill:none;stroke:var(--blue);stroke-dasharray:5 4;stroke-width:2}.diagram .a-emphasis{fill:none;stroke:var(--accent);stroke-width:2.6}.diagram .m-emphasis{fill:var(--accent)}.diagram .m-dashed{fill:var(--blue)}.diagram .semantic-sigil{fill:none;stroke:var(--accent);stroke-width:1.4}.diagram text{fill:var(--ink);font:14px system-ui,sans-serif}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.box{border:1px solid var(--rule);border-radius:12px;background:var(--card);padding:14px 18px}.box h3{margin:0 0 5px}.box p:last-child{margin-bottom:0}.num{float:right;font:600 .8rem/2 ui-monospace,monospace;color:var(--dim)}.callout{padding:12px 16px;border-left:4px solid var(--accent);background:var(--pale);margin:14px 0}.warm{background:var(--warm);border-color:var(--amber)}table{width:100%;border-collapse:collapse;font-size:.94rem;line-height:1.58;margin:12px 0;background:var(--card)}td,th{padding:11px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--rule)}th{font-size:.83rem;color:var(--dim);background:var(--pale)}td small{display:block;color:var(--dim);font-size:.83em}.pill{font-size:.78rem;font-weight:700;color:var(--accent);white-space:nowrap}.negative{color:var(--dim)}.factlist code{display:inline-block;margin:2px 3px 2px 0}.factlist th{width:22%}.factlist td{padding-block:7px}pre{overflow-wrap:anywhere;white-space:pre-wrap;margin:9px 0 12px;padding:12px 15px;color:var(--ink);background:var(--code);border-radius:8px;font-size:.87rem;line-height:1.55}.trial{padding:14px 17px;margin:12px 0;background:var(--card);border:1px solid var(--rule);border-radius:10px}.trial fieldset{margin:0;padding:0;border:0;min-width:0}.trial legend{font-weight:700;margin-bottom:8px}.trial input{width:1px;height:1px;position:absolute;clip-path:inset(50%)}.trial label{cursor:pointer;display:inline-block;border:1px solid var(--rule);border-radius:18px;padding:4px 14px;margin:0 4px 5px 0}.trial input:checked+label{background:var(--deep);color:var(--white)}.answer{display:none;padding-top:8px}.answer p{margin:3px 0}.trial #yes:checked~.a-yes,.trial #unknown:checked~.a-unknown,.trial #no:checked~.a-no{display:block}ol{padding-left:1.6rem}li{margin:5px 0}.fine{font-size:.88rem;color:var(--dim)}.refs{background:var(--card);padding:13px 17px;border:1px solid var(--rule);border-radius:10px}.refs summary{cursor:pointer;font-weight:650}.refs li{overflow-wrap:anywhere}footer{background:var(--pale);border-top:1px solid var(--rule);color:var(--dim);font-size:.87rem}footer .wrap{padding-block:15px}.mobile-figure{display:none}@media(max-width:660px){.grid{grid-template-columns:1fr}.relations td,.relations th{padding:7px 5px;font-size:.85em}.relations th:first-child{width:26%}.relations td code{font-size:.9em}td,th{padding:8px 6px}.diagram{display:none}.mobile-figure{display:block;margin:0;padding:14px 16px;color:var(--ink)}.mobile-figure b{color:var(--accent)}section{padding-top:26px}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}@media print{html{scroll-behavior:auto}body{background:white;color:black;font:10pt/1.45 sans-serif}header,.box,.refs,.callout,table{print-color-adjust:exact}header .wrap,main,footer .wrap{padding:10px}h1{font-size:22pt}nav,.trial label,.trial input{display:none}section{padding:12px 0}h2,h3{break-after:avoid}tr,.box,.trial,figure{break-inside:avoid}.answer{display:block!important}.refs>ol{display:block}.diagram{display:block}.mobile-figure{display:none}.grid{gap:7px}.box{padding:8px}a{color:inherit}footer{display:none}}
+</style>
+</head>
+<body><header id="top"><div class="wrap"><h1>OKB 知识描述模型</h1><nav aria-label="页内目录"><a href="#nodes">节点</a><a href="#relations">关系类型</a><a href="#conditions">条件</a><a href="#boundaries">证据与边界</a></nav></div></header>
+<main>
+<section id="nodes"><p class="idx">01 / 节点</p><h2>一个节点描述什么？</h2>
+<p>一个节点（<code>anomaly_type</code>）描述一种可复用的现象，不代表某台设备或某次告警。<code>stable_code</code> 标识现象，<code>domain</code> 标明所属领域，<code>node_kind</code> 区分节点类型。</p>
+<h3 id="node-kind">节点类型（<code>node_kind</code>）：4 种取值</h3>
+<table><thead><tr><th scope="col">取值</th><th scope="col">名称</th><th scope="col">含义</th></tr></thead><tbody>
+<tr><td><code>atomic</code></td><td>原子异常</td><td>可以单独定位和处置的异常。</td></tr>
+<tr><td><code>aggregate</code></td><td>汇总态</td><td>多种原因都可能造成的同一表现。</td></tr>
+<tr><td><code>placeholder</code></td><td>预留节点</td><td>现象已定义，目前还没有监控手段。</td></tr>
+<tr><td><code>event</code></td><td>事件</td><td>启停、切换、放电等动作或状态变化，不一定是故障。</td></tr>
+</tbody></table><p>“根因”和“症状”是节点在一条关系中的角色，不是 <code>node_kind</code> 的取值。</p></section>
+<section aria-labelledby="read"><p class="idx">读图约定</p><h2 id="read">先把“匹配到”与“可能导致”分开</h2><p class="lead">告警策略是观察现象的方式，不是故障类型。换监控系统后仍然成立的异常概念和机制，才是字典和关系图要保存的知识。</p><figure><div class="diagram"><svg viewBox="0 0 1050 440" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-preset="classic" data-quality-profile="showcase">
+        <title id="archify-diagram-title">怎样读一条传播关系</title>
+        <desc id="archify-diagram-description">由 Archify 生成的架构图。</desc>
+        <!-- Definitions -->
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" class="m-default" />
+          </marker>
+          <marker id="arrowhead-emphasis" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" class="m-emphasis" />
+          </marker>
+          <marker id="arrowhead-security" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" class="m-security" />
+          </marker>
+          <marker id="arrowhead-dashed" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" class="m-dashed" />
+          </marker>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" class="c-grid" stroke-width="0.5"/>
+          </pattern>
+        </defs>
+
+        <!-- Background Grid -->
+        <rect width="100%" height="100%" fill="url(#grid)" />
+
+        <!-- Boundaries (behind everything) -->
+
+
+        <!-- Connection paths (before components for correct z-order) -->
+        <path data-edge-from="signature" data-edge-to="cause" data-edge-label="匹配候选" data-edge-key="0" data-edge-id="lookup" data-composition-points="228,294;393,294" d="M 228 294 L 393 294" class="a-dashed" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+        <path data-edge-from="cause" data-edge-to="effect" data-edge-label="在条件 C 下可能触发" data-edge-key="1" data-edge-id="propagation" data-composition-points="603,294;813,294" d="M 603 294 L 813 294" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="facts" data-edge-to="effect" data-edge-label="决定是否保留此候选" data-edge-key="2" data-edge-id="test" data-composition-points="918,120;918,260" d="M 918 120 L 918 260" class="a-dashed" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+
+        <!-- Components -->
+        <g id="node-signature" data-node-id="signature" data-node-label="告警签名" tabindex="0" role="button" aria-label="聚焦告警签名，观测输入，不是异常节点, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="观测输入，不是异常节点" data-node-context="架构组件">
+          <title>告警签名 · 观测输入，不是异常节点 · 架构组件</title>
+          <rect x="36" y="260" width="192" height="68" rx="6" class="c-mask"/>
+          <rect x="36" y="260" width="192" height="68" rx="6" class="c-external" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(42 266) scale(0.6875)">
+            <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
+            <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="132" y="292" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">告警签名</text>
+        <text data-detail="context" x="132" y="308" class="t-muted" font-size="9" text-anchor="middle">观测输入，不是异常节点</text>
+        </g>
+
+        <g id="node-cause" data-node-id="cause" data-node-label="上游异常类型 A" tabindex="0" role="button" aria-label="聚焦上游异常类型 A，描述现象，不是设备实例, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="描述现象，不是设备实例" data-node-context="架构组件">
+          <title>上游异常类型 A · 描述现象，不是设备实例 · 架构组件</title>
+          <rect x="393" y="260" width="210" height="68" rx="6" class="c-mask"/>
+          <rect x="393" y="260" width="210" height="68" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(399 266) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="498" y="292" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">上游异常类型 A</text>
+        <text data-detail="context" x="498" y="308" class="t-muted" font-size="9" text-anchor="middle">描述现象，不是设备实例</text>
+        </g>
+
+        <g id="node-effect" data-node-id="effect" data-node-label="下游异常类型 B" tabindex="0" role="button" aria-label="聚焦下游异常类型 B，候选后果，不是已证实根因, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="候选后果，不是已证实根因" data-node-context="架构组件">
+          <title>下游异常类型 B · 候选后果，不是已证实根因 · 架构组件</title>
+          <rect x="813" y="260" width="210" height="68" rx="6" class="c-mask"/>
+          <rect x="813" y="260" width="210" height="68" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(819 266) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="918" y="292" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">下游异常类型 B</text>
+        <text data-detail="context" x="918" y="308" class="t-muted" font-size="9" text-anchor="middle">候选后果，不是已证实根因</text>
+        </g>
+
+        <g id="node-facts" data-node-id="facts" data-node-label="本次诊断的事实" tabindex="0" role="button" aria-label="聚焦本次诊断的事实，由调用方按事实键提供, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="由调用方按事实键提供" data-node-context="架构组件">
+          <title>本次诊断的事实 · 由调用方按事实键提供 · 架构组件</title>
+          <rect x="813" y="52" width="210" height="68" rx="6" class="c-mask"/>
+          <rect x="813" y="52" width="210" height="68" rx="6" class="c-external" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(819 58) scale(0.6875)">
+            <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
+            <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="918" y="84" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">本次诊断的事实</text>
+        <text data-detail="context" x="918" y="100" class="t-muted" font-size="9" text-anchor="middle">由调用方按事实键提供</text>
+        </g>
+
+        <!-- Connection labels -->
+        <g data-detail="context" data-edge-from="signature" data-edge-to="cause" data-edge-label="匹配候选" data-edge-key="0" data-edge-id="lookup">
+          <rect x="286.3" y="274" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="310.5" y="284" class="t-messagebus" font-size="8" text-anchor="middle">匹配候选</text>
+        </g>
+        <g data-detail="context" data-edge-from="cause" data-edge-to="effect" data-edge-label="在条件 C 下可能触发" data-edge-key="1" data-edge-id="propagation">
+          <rect x="657.4" y="274" width="101.2" height="14" rx="3" class="c-mask"/>
+          <text x="708" y="284" class="t-backend" font-size="8" text-anchor="middle">在条件 C 下可能触发</text>
+        </g>
+        <g data-detail="context" data-edge-from="facts" data-edge-to="effect" data-edge-label="决定是否保留此候选" data-edge-key="2" data-edge-id="test">
+          <rect x="869.8" y="180" width="96.39999999999999" height="14" rx="3" class="c-mask"/>
+          <text x="918" y="190" class="t-messagebus" font-size="8" text-anchor="middle">决定是否保留此候选</text>
+        </g>
+
+        <!-- Boundary labels (foreground masks keep routes out of titles) -->
+
+
+        <!-- Legend -->
+
+      </svg></div><p class="mobile-figure"><b>告警签名</b> → 匹配候选异常 A；<br><b>异常 A</b> → 在条件 C 下可能触发异常 B。<br>调用方提供事实；对不上条件时不扩展这一跳。</p><figcaption>实线表示图内的传播边；两条虚线解释查找和求值，不是额外的故障关系。事实约束的是 A → B 这条边，不是永久写在 B 上的属性。</figcaption></figure></section>
+<section id="relations"><p class="idx">02 / 关系</p><h2>两个点之间，有六种不同的读法</h2><p>先读 <code>edge_kind</code> 大类：<code>causal</code>、<code>same_event</code>、<code>same_family</code>。只有第一类再读 <code>edge_type</code>。下面的 A、B 是概念；箭头不表示本次告警的到达顺序。</p>
+<table class="relations"><thead><tr><th scope="col">大类 / 细类</th><th scope="col">A 与 B 的关系</th><th scope="col">诊断怎么用</th><th scope="col">本机条数</th></tr></thead><tbody>
+<tr><td><code>causal</code><small><code>trigger</code></small></td><td><strong>A 在条件满足时可能触发 B</strong>。A 是上游，B 是下游。</td><td><span class="pill">沿 A → B 延伸传播链</span>，不可倒读成“看到 B 就是 A”。</td><td>37</td></tr>
+<tr><td><code>causal</code><small><code>indicate</code></small></td><td><strong>A 可表现为症状 B</strong>。存储方向是根因异常 → 症状。</td><td>可从症状 B 反查候选 A；不扩展传播链。</td><td>0</td></tr>
+<tr><td><code>causal</code><small><code>mitigate</code></small></td><td><strong>处置 A 可缓解异常 B</strong>，可另外指定仅对根因 C 适用。</td><td>给出处置建议；不是 B 触发 A，也不是 A 必然治愈 B。</td><td>0</td></tr>
+<tr><td><code>causal</code><small><code>prevent</code></small></td><td><strong>措施 A 可预防异常 B</strong>。对未来风险生效，不是对当前事件的缓解。</td><td>表达预防知识，不作为传播路径。</td><td>0</td></tr>
+<tr><td><code>same_event</code></td><td><strong>A、B 可是同一物理事件的两面</strong>。例如同一链路两端分别观测到断链。</td><td>双向关联，供证据归并；同一次事件仍需对齐对象和时间。</td><td>5</td></tr>
+<tr><td><code>same_family</code></td><td><strong>A、B 机理同族，可对比</strong>。例如交换机侧和网卡侧的 CRC 错误。</td><td>双向关联，引导查另一侧；不证明同一事件，更不证明谁导致谁。</td><td>4</td></tr>
+</tbody></table>
+<p class="callout"><strong>判定规则：</strong>仅 <code>edge_kind=causal AND edge_type=trigger</code> 进入 <code>trace</code>，且只沿出边。两种非因果边忽略 <code>edge_type</code>，即使该列因存储默认值显示为 <code>trigger</code>。它们作为 <code>peers</code> / <code>relations</code> 标注，不是下一跳。</p></section>
+<section id="conditions"><p class="idx">03 / 条件</p><h2>什么前提下，这一跳仍然成立？</h2><p>每条传播边可写零个或多个 <code>{fact_key, op, value}</code> 子句。调用方给 <code>trace</code> 传一张扁平 <code>facts</code> 表。子句按“且”组合，不支持嵌套的“或／非”。自然语言里的“同机柜”“先后发生”不会自动变成机器事实。</p>
+<div class="trial"><fieldset><legend>试读一条种子规则：UPS 输入丢失 → 电池放电</legend><p>前提是“三相输入全失、旁路未启用、电池不在自检”。设前两项已满足，改变第三项，看推演如何变化。</p><pre>[{"fact_key":"ups_all_phases_lost","op":"eq","value":"yes"},
+ {"fact_key":"ups_bypass_active","op":"eq","value":"no"},
+ {"fact_key":"battery_self_test","op":"eq","value":"no"}]</pre>
+<input type="radio" id="unknown" name="test" checked><label for="unknown">没有自检数据</label><input type="radio" id="yes" name="test"><label for="yes">已确认未自检</label><input type="radio" id="no" name="test"><label for="no">正在自检</label>
+<div class="answer a-unknown"><p><strong>unknown · 保留并标待核验。</strong> 缺少 <code>battery_self_test</code> 不是“未自检”。链可以返回，第三项仍未知。</p></div><div class="answer a-yes"><p><strong>passed · 允许扩展。</strong> <code>battery_self_test="no"</code> 符合第三项。三个条件都通过，说明规则适用，不证明本次放电一定由它引起。</p></div><div class="answer a-no"><p><strong>failed · 剪掉这一跳。</strong> <code>battery_self_test="yes"</code> 与要求相反；即使其他事实缺失，明确失败也优先。</p></div></fieldset></div>
+<h3>场景种子使用的条件</h3><p>下表按语义归类，种子规则使用 <code>eq</code> 比较；分组名不是库里的枚举。</p>
+<table class="factlist"><tbody><tr><th scope="row">供电状态、运行方式</th><td><code>ups_all_phases_lost=yes</code><code>ups_bypass_active=no</code><code>ups_mode=bypass</code><code>mains_abnormal=yes</code></td></tr><tr><th scope="row">备份与冗余</th><td><code>backup_power_available=no</code><code>psu_redundancy=lost</code><code>air_cooling_backup=no</code></td></tr><tr><th scope="row">对象范围与角色</th><td><code>same_rack_tor_batch=yes</code><code>single_uplink=yes</code><code>device_role=MGT</code></td></tr><tr><th scope="row">邻居协议配置</th><td><code>bgp_peer_bfd=enabled</code>（目标 BGP 邻居绑定了对应的 BFD 会话）</td></tr><tr><th scope="row">联锁、保护与动作</th><td><code>chilled_water_interlock=tripped</code><code>crc_error_down_protection=enabled</code><code>recovery_action=0x2</code></td></tr><tr><th scope="row">时窗、持续与干预</th><td><code>power_restore_window=yes</code><code>temp_extreme_sustained=yes</code><code>no_intervention=yes</code><code>battery_self_test=no</code></td></tr></tbody></table>
+<p><strong>引擎支持但样本未用：</strong><code>ne</code>、<code>gt</code>、<code>lt</code>、<code>gte</code>、<code>lte</code>、<code>exists</code>。相等／不等按文本比较；大小关系按数值比较。缺键或 <code>null</code> 都是未知，包括 <code>exists</code>；非空的 <code>false</code> 或 <code>0</code> 则满足 <code>exists</code>。不识别的算符或不能转为数值，返回未知。</p>
+<p class="callout warm"><strong>实现边界：</strong>不带条件的规则可以返回；条件无法解析时，传播查询与症状反查均跳过该规则。条件通过表示假设适用，不等于事故根因已证实。<code>time_constraints.delay_tier</code>（秒／分钟／小时）和节点 <code>clock_hint</code> 是提示，不会自动核对事件先后。OKB 也不查真实拓扑；“同机柜”等事实由诊断层提供。</p></section>
+<section id="boundaries"><p class="idx">04 / 证据与边界</p><h2>有定义、有证据、这次成立，是三件事</h2><div class="grid"><div class="box"><h3>不要画成传播边</h3><p>策略 → 候选异常是 <code>alert_mapping</code>；别名 → 异常是名称对齐；场景包含节点是分组；证据指向节点、边或映射是出处。这些都不能读作“A 导致 B”。跨域只是两端归属不同，不是一种边。</p></div><div class="box"><h3>证据与版本</h3><p>知识可经片段回到来源版本。<code>evidence_level</code> 标明工单验证、运行观测、文档明示、推断或专家判断；<code>revision_id</code> 标明引用哪一版。实测丢包仅证明采样时的丢包，不证明设备宕机。</p></div></div>
+<p><strong>状态不是条件结果：</strong><code>draft / curated</code> 表示知识是否已审核；<code>passed / failed / unknown</code> 表示这一次给定事实与规则前提是否一致。<code>lookup</code> 与 <code>trace</code> 默认只读已审核映射／边；允许草稿不等于审核通过。</p>
+<h3>写一条新知识时，用这三个问题验收</h3><ol><li><strong>点：</strong>去掉策略号、厂商和设备标识，能否说清哪个对象出现了什么现象？是故障、汇总态、预留位还是事件？</li><li><strong>边：</strong>能否把 A、B 放进上面的某一种句式？若只能说“经常一起报警”，不要写成 <code>trigger</code>。</li><li><strong>前提与依据：</strong>哪些事实可排除这条推断，缺哪些事实仍待核验？依据来自哪份材料的哪一版、哪一段？</li></ol>
+</section>
+</main><footer><div class="wrap">UnifiedInfraOKB · 单文件离线说明 · 可用浏览器打印为 PDF　<a href="#top">返回顶部</a></div></footer></body></html>

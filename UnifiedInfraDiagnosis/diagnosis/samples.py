@@ -92,7 +92,7 @@ SAMPLES: list[dict] = [
         "signature": "GPU_XID_154",
         "expected": {
             "start_code": "gpu.xid.154",
-            "reaches_any": ["server.sys.reboot.unexpected", "gpu.reset.fail"],
+            "reaches_any": ["server.sys.reboot.unexpected"],
             "pending": ["recovery_action"],
             "reported": True,
         },
@@ -199,12 +199,12 @@ SAMPLES: list[dict] = [
     },
     {
         "id": "sim-008",
-        "label": "机柜母线失电（风暴）",
+        "label": "机柜母线失电（正向：推影响半径）",
         "site": "pod-A",
         "equipment": "power.busbar",
         "fault_type": "input_lost",
         "timestamp": "2026-11-21T10:35:00Z",
-        "raw_text": "机柜母线输入失电（告警风暴场景）",
+        "raw_text": "机柜母线输入失电（上层故障，正向推演受影响面）",
         "signature": "ALERT-BUSBAR-INPUT-LOST",
         "entity": "busbar-A",
         "expected": {
@@ -212,6 +212,52 @@ SAMPLES: list[dict] = [
             "reaches": "net.port.down",
             "radius_entities": ["pdu-A1", "pdu-A2", "srv-001:p0", "tor-A1:E1", "cab-A12"],
             "reported": True,
+        },
+    },
+]
+
+
+def _psu_alerts(entities: list[str]) -> list[dict]:
+    return [{"entity": e, "stable_code": "server.psu.input_lost"} for e in entities]
+
+
+# 告警风暴样本：多台同刻告警 → 反向根因推断（与单告警样本同源原则）
+# 真实接入时这就是告警流推送的形态：N 条 {entity, stable_code}
+STORM_SAMPLES: list[dict] = [
+    {
+        "id": "storm-001",
+        "kind": "pdu",
+        "label": "PDU-A1 路故障",
+        "note": "6 台服务器 psu1 告警",
+        "alerts": _psu_alerts([f"srv-{i:03d}:psu1" for i in range(1, 7)]),
+        "expected": {
+            "root_entity": "pdu-A1",
+            "independent": False,
+            "verify": "knowledge_backed",
+        },
+    },
+    {
+        "id": "storm-002",
+        "kind": "busbar",
+        "label": "母线 busbar-A 故障",
+        "note": "6 台全告（psu1+psu2）",
+        "alerts": _psu_alerts([f"srv-{i:03d}:{p}" for i in range(1, 7) for p in ("psu1", "psu2")]),
+        "expected": {
+            "root_entity": "busbar-A",
+            "independent": False,
+            "verify": "topology_inferred",
+        },
+    },
+    {
+        "id": "storm-003",
+        "kind": "cross",
+        "label": "跨柜独立告警",
+        "note": "A 柜 + B 柜各 1 条，不硬凑根因",
+        "alerts": _psu_alerts(["srv-001:psu1", "srv-101:psu1"]),
+        "expected": {
+            "root_entity": None,
+            "independent": True,
+            "verify": "no_common_ancestor",
         },
     },
 ]

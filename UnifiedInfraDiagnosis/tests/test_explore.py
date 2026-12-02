@@ -162,6 +162,8 @@ def test_llm_agent_tool_loop(monkeypatch: pytest.MonkeyPatch):
         return FakeResp()
 
     monkeypatch.setattr(httpx, "post", fake_post)
+    monkeypatch.setattr(OkbClient, "lookup", lambda self, signature, include_draft:
+                        {"candidates": [{"stable_code": "test.psu"}]})
     monkeypatch.setenv("OKB_LLM_BASE_URL", "https://gw.example/v1")
     monkeypatch.setenv("OKB_LLM_API_KEY", "k")
 

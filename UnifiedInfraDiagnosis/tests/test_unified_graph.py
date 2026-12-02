@@ -103,6 +103,8 @@ def test_explore_llm_loop_unchanged(monkeypatch: pytest.MonkeyPatch):
 
     monkeypatch.setattr(httpx, "post", lambda url, headers=None, json=None, timeout=None:
                         (calls.append(json) or FakeResp()))
+    monkeypatch.setattr(OkbClient, "lookup", lambda self, signature, include_draft:
+                        {"candidates": [{"stable_code": "test.psu"}]})
     monkeypatch.setenv("OKB_LLM_BASE_URL", "https://gw.example/v1")
     monkeypatch.setenv("OKB_LLM_API_KEY", "k")
 

@@ -36,8 +36,8 @@
 | `revision` | 追加式修订历史：每次变更插入新行，不覆盖 | entity_type, entity_id, content_snapshot, prev_revision_id, changed_by, reason |
 | `feedback` | 运行时反馈：Agent 上报的诊断使用的边与判定 | diagnosis_ref, edge_id, verdict(confirmed/rejected), operator_id, created_at |
 
-- 印证计数：`causal_rule` 升 `curated` 需 ≥2 个独立工单的 evidence 支持；抽样审核比例默认 10%（F2）。
-- 被否决（rejected）的边：置信度下降，自动降级并进入复核队列；否决记录本身作为反证入库。
+- 关系的独立来源计数是审核依据，不是签发条件；`curated` 由专家显式发布。
+- `report(rejected)` 记录反证和争议，不撤回原版本。专家审核修订或显式撤回时，保留旧快照。
 - API 响应携带 `revision_id`，答案钉住修订版本（F5）。
 
 ## 4 物理形态
