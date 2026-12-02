@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { Connection, DataLine, Refresh, Plus, CircleCheck, Warning, Clock, ArrowRight } from '@element-plus/icons-vue'
 import { useManagement } from './composables/useManagement'
@@ -7,6 +7,7 @@ import { formatTime, isActive, statuses, statusType } from './services/display'
 import CreateRoundDialog from './components/CreateRoundDialog.vue'
 import DetailDrawer from './components/DetailDrawer.vue'
 import DiagnosticDrawer from './components/DiagnosticDrawer.vue'
+import { reviewHash } from './services/reviewLink'
 const TopologyBrowser = defineAsyncComponent(() => import('./components/TopologyBrowser.vue'))
 const SpatialBrowser = defineAsyncComponent(() => import('./components/SpatialBrowser.vue'))
 const OkbConsole = defineAsyncComponent(() => import('./components/OkbConsole.vue'))
@@ -20,7 +21,19 @@ const {
   loadSources, loadDetail, openDetail, closeDetail, cancel, created, showDiagnostics, sourceName,
 } = useManagement()
 const okbOpen = ref(false)
+function syncReviewLink() {
+  if (window.location.hash === reviewHash) {
+    section.value = 'okb:review'
+    okbOpen.value = true
+  } else if (section.value === 'okb:review') section.value = 'rounds'
+}
+syncReviewLink()
+const onHashChange = () => syncReviewLink()
+onMounted(() => window.addEventListener('hashchange', onHashChange))
+onBeforeUnmount(() => window.removeEventListener('hashchange', onHashChange))
 watch(section, value => {
+  if (value === 'okb:review' && window.location.hash !== reviewHash) window.history.pushState(null, '', reviewHash)
+  if (value !== 'okb:review' && window.location.hash === reviewHash) window.history.pushState(null, '', window.location.pathname + window.location.search)
   if (value === 'topology' || value === 'spatial') { closeDetail(); diagnostic.value = null; createOpen.value = false }
   if (String(value).startsWith('okb')) okbOpen.value = true // 从子页面进入时自动展开菜单
 })
@@ -29,7 +42,7 @@ const okbTitles: Record<string, { title: string; desc: string }> = {
   'okb:anomalies': { title: '故障类型', desc: '异常节点全字段清单（GET /api/v1/anomalies）：稳定码、分类、领域、线上/字典双等级、节点类型、处置时钟与状态；页内附字段释义防遗忘。' },
   'okb:graph': { title: '知识图谱', desc: '力导向因果图：节点为异常类型，连线为因果边，颜色按证据等级、粗细按置信度。' },
   'okb:query': { title: '图谱查询', desc: 'lookup 按告警查候选异常；trace 遍历候选根因链，每跳带条件求值与证据等级。' },
-  'okb:review': { title: '复核队列', desc: '被否决降级后待人工复核的因果边，可确认恢复或维持否决。' },
+  'okb:review': { title: '关系审核与批量签发', desc: '预览待签发关系，核对版本后整批签发；已发布关系可提交修订。' },
   'okb:ingest': { title: '资料摄取', desc: '脱敏工单/厂商文档/专家经验入库，经提取生成候选知识；独立工单印证自动升 curated。' },
   'okb:report': { title: '诊断反馈', desc: '上报诊断使用的边与最终判定，确认升置信度、否决降级入复核，幂等去重。' },
 }
@@ -80,7 +93,7 @@ const summary = computed(() => [
           <button :class="{ active: section === 'okb:graph' }" @click="section = 'okb:graph'">知识图谱</button>
           <button :class="{ active: section === 'okb:query' }" @click="section = 'okb:query'">图谱查询</button>
           <div class="nav-submenu-label">队列管理</div>
-          <button :class="{ active: section === 'okb:review' }" @click="section = 'okb:review'">复核队列</button>
+          <button :class="{ active: section === 'okb:review' }" @click="section = 'okb:review'">关系审核与批量签发</button>
           <div class="nav-submenu-label">提取数据</div>
           <button :class="{ active: section === 'okb:ingest' }" @click="section = 'okb:ingest'">资料摄取</button>
           <button :class="{ active: section === 'okb:report' }" @click="section = 'okb:report'">诊断反馈</button>

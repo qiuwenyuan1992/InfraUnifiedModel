@@ -9,6 +9,7 @@ import 'element-plus/dist/index.css'
 import './styles.css'
 import App from './App.vue'
 
+
 const app = createApp(App)
 const components = {
   ElAlert, ElButton, ElCheckbox, ElCollapse, ElCollapseItem, ElConfigProvider, ElDescriptions, ElDescriptionsItem,

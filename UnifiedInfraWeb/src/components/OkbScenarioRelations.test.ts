@@ -58,6 +58,12 @@ it('按服务端节点名和方向展示 indicate，保留待验证条件、中�
   for (const part of ['待验证', '失败的 Ping 通道', '带外', 'failed_ping_channel', 'source.key', 'target.key']) expect(text).toContain(part)
 })
 
+it('已发布关系提供治理入口，不再直接确认或否决', async () => {
+  const text = await relationText({ status: 'curated' })
+  expect(text).toContain('版本与提案')
+  expect(text).not.toMatch(/确认|否决/)
+})
+
 it('其他场景直接展示知识返回的核验说明，不需要前端另建条件表', async () => {
   const text = await relationText({ conditions: [{ fact_key: 'drive_is_member', label: '故障盘是在役成员盘', op: 'eq', value: 'yes' }] })
   expect(text).toContain('故障盘是在役成员盘 = 是')

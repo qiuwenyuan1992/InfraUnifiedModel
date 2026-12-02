@@ -24,6 +24,40 @@ async function okbRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T
 }
 
+// 此标记只选择 cookie 模式，不是凭据，不应序列化或发送给服务端。
+export const LOCAL_REVIEW_SESSION: unique symbol = Symbol('local-review-session')
+export type GovernanceAuth = string | typeof LOCAL_REVIEW_SESSION
+const reviewUIHeaders = { 'X-OKB-Review-UI': '1' }
+
+// 错误正文、重定向地址与底层异常均不得传给界面。
+async function reviewFetch(path: string, init: RequestInit): Promise<Response> {
+  let response: Response
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      credentials: 'same-origin', mode: 'same-origin', redirect: 'error', cache: 'no-store', ...init,
+    })
+  } catch {
+    throw new OkbApiError(0, '治理请求未完成，请检查服务与代理配置。')
+  }
+  if (!response.ok) throw new OkbApiError(response.status, `治理请求失败（HTTP ${response.status}）。`)
+  return response
+}
+
+async function governanceRequest<T>(path: string, auth: GovernanceAuth, method: 'GET' | 'POST', payload?: unknown): Promise<T> {
+  const local = auth === LOCAL_REVIEW_SESSION
+  if (!local && !auth?.trim()) throw new OkbApiError(401, '请先输入治理凭据。')
+  const response = await reviewFetch(path, {
+    method, credentials: local ? 'same-origin' : 'omit',
+    headers: { 'Content-Type': 'application/json', ...(local ? reviewUIHeaders : { Authorization: `Bearer ${auth.trim()}` }) },
+    body: JSON.stringify(payload),
+  })
+  try {
+    return await response.json() as T
+  } catch {
+    throw new OkbApiError(response.status, '治理服务响应无法解析。')
+  }
+}
+
 // ---------- 类型（与 UnifiedInfraOKB docs/design/api-boundaries.md 对齐） ----------
 
 export type EvidenceLevel = 'case_verified' | 'runtime_verified' | 'doc_explicit' | 'inferred' | 'expert_only'
@@ -253,6 +287,66 @@ export interface AnomalyTypeRow {
   updated_at: string
 }
 
+export interface EdgeBatchItem {
+  edge_id: string
+  revision_id: string
+}
+
+export interface PendingEdge extends EdgeBatchItem {
+  source_anomaly_id: string
+  target_anomaly_id: string
+  edge_kind: EdgeKind
+  edge_type: EdgeType
+  evidence_level: EvidenceLevel
+  status: KnowledgeStatus
+}
+
+export interface ApproveEdgeBatchInput {
+  batch_id: string
+  items: EdgeBatchItem[]
+}
+
+export interface ApproveEdgeBatchResult {
+  approved: number
+  already_approved: number
+}
+
+export interface EdgeProposalInput {
+  base_revision_id: string
+  conditions: RuleCondition[]
+  time_constraints: string
+  reason: string
+}
+
+export interface EdgeProposalResult extends EdgeProposalInput {
+  proposal_id: string
+  edge_id: string
+  status: 'pending' | 'approved' | 'rejected'
+  changed_by: string
+  reviewed_by: string
+  review_reason: string
+  published_revision_id: string
+  created_at: string
+}
+
+export interface GovernanceRevision {
+  revision_id: string
+  prev_revision_id: string | null
+  changed_by: string
+  reason: string
+  content_snapshot: string
+  created_at: string
+}
+
+export interface EdgeGovernanceResult {
+  edge_id: string
+  revision_id: string
+  conditions: RuleCondition[]
+  time_constraints: string
+  proposals: EdgeProposalResult[]
+  history: GovernanceRevision[]
+}
+
 export const okbApi = {
   graph: (signal?: AbortSignal) => okbRequest<GraphView>('/graph', { signal }),
   knowledge: (kind: 'anomaly' | 'rule' | 'mapping', params: { status?: string; q?: string; limit?: number; offset?: number } = {}, signal?: AbortSignal) => {
@@ -282,8 +376,26 @@ export const okbApi = {
     okbRequest<ReportResult>('/report', { method: 'POST', body: JSON.stringify(payload) }),
   ingest: (payload: { kind: SourceKind; title: string; content: string }) =>
     okbRequest<IngestOutput>('/sources', { method: 'POST', body: JSON.stringify(payload) }),
-  reviewQueue: (limit = 50, signal?: AbortSignal) =>
-    okbRequest<{ edges: KnowledgeRow[] }>(`/review/queue?limit=${limit}`, { signal }),
+  async probePendingEdges(): Promise<boolean> {
+    const response = await reviewFetch('/review/edges/pending', {
+      method: 'GET', headers: reviewUIHeaders, redirect: 'manual',
+    })
+    return response.status === 200 && response.headers.get('X-OKB-Review-Session') === 'local'
+  },
+  pendingEdges: (auth: GovernanceAuth) =>
+    governanceRequest<{ items: PendingEdge[] }>('/review/edges/pending', auth, 'GET'),
+  approveBatch: (payload: ApproveEdgeBatchInput, auth: GovernanceAuth) =>
+    governanceRequest<ApproveEdgeBatchResult>('/review/edges/approve-batch', auth, 'POST', payload),
+  edgeGovernance: (edgeId: string, auth: GovernanceAuth) =>
+    governanceRequest<EdgeGovernanceResult>(`/edges/${encodeURIComponent(edgeId)}/governance`, auth, 'GET'),
+  createEdgeProposal: (edgeId: string, payload: EdgeProposalInput, auth: GovernanceAuth) =>
+    governanceRequest<EdgeProposalResult>(`/edges/${encodeURIComponent(edgeId)}/proposals`, auth, 'POST', payload),
+  decideEdgeProposal: (edgeId: string, proposalId: string, payload: { decision: 'approve' | 'reject'; reason: string }, auth: GovernanceAuth) => {
+    const path = `/edges/${encodeURIComponent(edgeId)}/proposals/${encodeURIComponent(proposalId)}`
+    return payload.decision === 'approve'
+      ? governanceRequest<EdgeProposalResult>(`${path}/approve`, auth, 'POST')
+      : governanceRequest<EdgeProposalResult>(`${path}/reject`, auth, 'POST', { reason: payload.reason })
+  },
   scenarioCards: (signal?: AbortSignal) =>
     okbRequest<{ scenarios: ScenarioCard[] }>('/scenarios', { signal }),
   scenarioDetail: (code: string, signal?: AbortSignal) =>
@@ -292,10 +404,6 @@ export const okbApi = {
     okbRequest<{ code: string; status: string }>('/scenarios', { method: 'POST', body: JSON.stringify(payload) }),
   scenarioAssign: (code: string, stableCodes: string[]) =>
     okbRequest<{ assigned: number }>(`/scenarios/${encodeURIComponent(code)}/nodes`, { method: 'POST', body: JSON.stringify({ stable_codes: stableCodes }) }),
-  confirmEdge: (edgeId: string) =>
-    okbRequest<{ status: string }>(`/edges/${encodeURIComponent(edgeId)}/confirm`, { method: 'POST' }),
-  rejectEdge: (edgeId: string) =>
-    okbRequest<{ status: string }>(`/edges/${encodeURIComponent(edgeId)}/reject`, { method: 'POST' }),
   anomalies: (params: { domain?: string; status?: string; q?: string; limit?: number; offset?: number } = {}, signal?: AbortSignal) => {
     const search = new URLSearchParams()
     if (params.domain) search.set('domain', params.domain)

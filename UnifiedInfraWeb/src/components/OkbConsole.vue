@@ -121,8 +121,7 @@
               <el-table-column label="操作" width="180" fixed="right">
                 <template #default="{ row }">
                   <el-button link size="small" @click="doEvidence(row.id)">证据</el-button>
-                  <el-button link type="success" size="small" @click="doConfirmEdge(row.id)">确认</el-button>
-                  <el-button link type="danger" size="small" @click="doRejectEdge(row.id)">否决</el-button>
+                  <el-button v-if="row.status === 'curated'" link type="primary" size="small" @click="openGovernance(row.id)">版本与提案</el-button>
                   <el-button link size="small" @click="report.edgeId = row.id; goto('okb:report')">反馈</el-button>
                 </template>
               </el-table-column>
@@ -154,30 +153,6 @@
                 </template>
               </el-table-column>
               <template #empty><el-empty description="暂无告警映射" :image-size="60" /></template>
-            </el-table>
-          </el-collapse-item>
-          <el-collapse-item name="review">
-            <template #title>
-              <span class="okb-section-name"><el-icon><CircleCheck /></el-icon>复核队列（被否决待处理）</span>
-              <span class="muted">{{ reviewEdges?.length ?? '—' }} 条</span>
-            </template>
-            <el-table :data="reviewEdges ?? []" size="small" class="task-table" row-key="id">
-              <el-table-column label="因果（源 → 目标）" min-width="260">
-                <template #default="{ row }"><span class="mono">{{ row.source_code }}</span><el-icon class="okb-arrow"><ArrowRight /></el-icon><span class="mono">{{ row.target_code }}</span></template>
-              </el-table-column>
-              <el-table-column label="置信度" width="90">
-                <template #default="{ row }">{{ row.confidence.toFixed(2) }}</template>
-              </el-table-column>
-              <el-table-column label="状态" width="90">
-                <template #default="{ row }"><el-tag type="info" size="small">{{ row.status }}</el-tag></template>
-              </el-table-column>
-              <el-table-column label="操作" width="170" fixed="right">
-                <template #default="{ row }">
-                  <el-button link type="success" size="small" @click="doConfirmEdge(row.id)">确认恢复</el-button>
-                  <el-button link type="danger" size="small" @click="doRejectEdge(row.id)">维持否决</el-button>
-                </template>
-              </el-table-column>
-              <template #empty><el-empty description="复核队列为空" :image-size="60" /></template>
             </el-table>
           </el-collapse-item>
         </el-collapse>
@@ -262,8 +237,7 @@
             <el-table-column label="操作" width="170" fixed="right">
               <template #default="{ row }">
                 <el-button link size="small" @click="doEvidence(row.id)">证据</el-button>
-                <el-button link type="success" size="small" @click="doConfirmEdge(row.id)">确认</el-button>
-                <el-button link type="danger" size="small" @click="doRejectEdge(row.id)">否决</el-button>
+                <el-button v-if="row.status === 'curated'" link type="primary" size="small" @click="openGovernance(row.id)">版本与提案</el-button>
                 <el-button link size="small" @click="report.edgeId = row.id; goto('okb:report')">反馈</el-button>
               </template>
             </el-table-column>
@@ -474,31 +448,7 @@
       </section>
     </template>
 
-    <!-- 复核队列 -->
-    <section v-else-if="page === 'okb:review'" class="panel">
-      <div class="panel-title">
-        <div><h2>复核队列</h2><span class="muted">被否决降级后待人工复核的因果边</span></div>
-        <el-button type="primary" :icon="Refresh" :loading="loading.review" @click="doReviewQueue">刷新队列</el-button>
-      </div>
-      <el-table :data="reviewEdges ?? []" size="small" class="task-table" row-key="id">
-        <el-table-column label="因果（源 → 目标）" min-width="260">
-          <template #default="{ row }"><span class="mono">{{ row.source_code }}</span><el-icon class="okb-arrow"><ArrowRight /></el-icon><span class="mono">{{ row.target_code }}</span></template>
-        </el-table-column>
-        <el-table-column label="置信度" width="90">
-          <template #default="{ row }">{{ row.confidence.toFixed(2) }}</template>
-        </el-table-column>
-        <el-table-column label="状态" width="90">
-          <template #default="{ row }"><el-tag type="info" size="small">{{ row.status }}</el-tag></template>
-        </el-table-column>
-        <el-table-column label="操作" width="170" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="success" size="small" @click="doConfirmEdge(row.id)">确认恢复</el-button>
-            <el-button link type="danger" size="small" @click="doRejectEdge(row.id)">维持否决</el-button>
-          </template>
-        </el-table-column>
-        <template #empty><el-empty description="复核队列为空" :image-size="80" /></template>
-      </el-table>
-    </section>
+    <OkbReviewWorkbench v-else-if="page === 'okb:review'" :initial-edge-id="governanceEdgeId" @changed="invalidateKnowledge" />
 
     <!-- 资料摄取 -->
     <section v-else-if="page === 'okb:ingest'" class="panel">
@@ -582,7 +532,8 @@
 <script setup lang="ts">
 import { reactive, ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Warning, Link, Bell, CircleCheck, ArrowRight, Refresh } from '@element-plus/icons-vue'
+import { Warning, Link, Bell, ArrowRight, Refresh } from '@element-plus/icons-vue'
+import OkbReviewWorkbench from './OkbReviewWorkbench.vue'
 import * as echarts from 'echarts'
 import { streamSse } from '../composables/useSse'
 import {
@@ -596,7 +547,7 @@ import {
 const props = defineProps<{ page: string }>()
 const emit = defineEmits<{ (e: 'navigate', page: string): void }>()
 
-const loading = reactive({ lookup: false, trace: false, ingest: false, report: false, review: false, graph: false, list: false, mitigations: false, indications: false, anomalies: false })
+const loading = reactive({ lookup: false, trace: false, ingest: false, report: false, graph: false, list: false, mitigations: false, indications: false, anomalies: false })
 const connectionError = ref('')
 
 // 统一错误提示：网络失败（fetch 抛 TypeError）标记连接错误，其余弹消息
@@ -620,19 +571,18 @@ function goto(page: string, code?: string, doTraceNow = false) {
 }
 
 // ---------- 知识清单 ----------
-const listOpen = ref<string[]>(['anomaly', 'rule', 'mapping', 'review'])
-const listFilter = reactive({ q: '', status: '' })
-const listFiltered = computed(() => !!(listFilter.q || listFilter.status))
+const listOpen = ref<string[]>(['anomaly', 'rule', 'mapping'])
+const listFilter = reactive({ q: '', status: 'curated' })
+const listFiltered = computed(() => !!(listFilter.q || listFilter.status !== 'curated'))
 
 function clearListFilter() {
   listFilter.q = ''
-  listFilter.status = ''
+  listFilter.status = 'curated'
   void loadAllLists()
 }
 const listAnomaly = ref<KnowledgeList | null>(null)
 const listRule = ref<KnowledgeList | null>(null)
 const listMapping = ref<KnowledgeList | null>(null)
-const reviewEdges = ref<KnowledgeRow[] | null>(null)
 
 // ---------- 故障类型（全字段，2026-11-23 切片：GET /api/v1/anomalies） ----------
 const anomalyTypes = ref<{ total: number; rows: AnomalyTypeRow[] } | null>(null)
@@ -724,16 +674,14 @@ async function loadAllLists() {
   connectionError.value = ''
   const params = { q: listFilter.q || undefined, status: listFilter.status || undefined, limit: 200 }
   try {
-    const [a, r, m, q] = await Promise.all([
+    const [a, r, m] = await Promise.all([
       okbApi.knowledge('anomaly', params),
       okbApi.knowledge('rule', params),
       okbApi.knowledge('mapping', params),
-      okbApi.reviewQueue().catch(() => ({ edges: [] as KnowledgeRow[] })),
     ])
     listAnomaly.value = a
     listRule.value = r
     listMapping.value = m
-    reviewEdges.value = q.edges
   } catch (err: unknown) {
     notifyError(err)
   } finally {
@@ -1140,7 +1088,7 @@ const mitigations = ref<MitigationRow[]>([])
 
 async function doMitigations(code: string, rootCauseCode?: string) {
   mitigations.value = []
-  const res = await wrap('mitigations', () => okbApi.mitigations(code, rootCauseCode, true))
+  const res = await wrap('mitigations', () => okbApi.mitigations(code, rootCauseCode))
   if (res) mitigations.value = res.mitigations
 }
 
@@ -1149,7 +1097,7 @@ const indications = ref<IndicationRow[]>([])
 
 async function doIndications(code: string, direction: 'incoming' | 'outgoing') {
   indications.value = []
-  const res = await wrap('indications', () => okbApi.indications(code, direction, true))
+  const res = await wrap('indications', () => okbApi.indications(code, direction))
   if (res) indications.value = res.indications
 }
 
@@ -1200,32 +1148,17 @@ async function doReport() {
   }
 }
 
-// ---------- 复核与治理 ----------
-async function doReviewQueue() {
-  const res = await wrap('review', () => okbApi.reviewQueue())
-  if (res) reviewEdges.value = res.edges
+// 治理页退出时销毁凭证；已发布列表及详情仅传递关系 ID。
+const governanceEdgeId = ref('')
+function openGovernance(edgeId: string) {
+  governanceEdgeId.value = edgeId
+  scenarioVisible.value = false
+  goto('okb:review')
 }
-
-// 治理操作后同时刷新复核队列、已加载的清单与打开中的场景详情，避免页面间数据滞留
-async function refreshAfterGovernance() {
-  const refreshScenario = scenarioVisible.value && scenarioDetail.value
-    ? doScenarioDetail(scenarioDetail.value.scenario.code).then(() => { scenarioVisible.value = true })
-    : Promise.resolve()
-  await Promise.all([doReviewQueue(), listRule.value ? loadAllLists() : Promise.resolve(), refreshScenario, loadScenarioCards()])
-}
-
-async function doConfirmEdge(id: string) {
-  if (await wrap('review', () => okbApi.confirmEdge(id))) {
-    ElMessage.success('已确认')
-    void refreshAfterGovernance()
-  }
-}
-
-async function doRejectEdge(id: string) {
-  if (await wrap('review', () => okbApi.rejectEdge(id))) {
-    ElMessage.success('已维持否决')
-    void refreshAfterGovernance()
-  }
+function invalidateKnowledge() {
+  listAnomaly.value = null; listRule.value = null; listMapping.value = null
+  scenarioCards.value = null; graphLoaded.value = false
+  trace.value = null; lookup.value = null
 }
 
 // ---------- 展示辅助 ----------
@@ -1273,7 +1206,7 @@ watch(() => props.page, page => {
   if (page === 'okb:list' && !listAnomaly.value) loadAllLists()
   if (page === 'okb:list' && !scenarioCards.value) loadScenarioCards()
   if (page === 'okb:anomalies' && !anomalyTypes.value) loadAnomalyTypes()
-  if (page === 'okb:review' && !reviewEdges.value) doReviewQueue()
+  if (page !== 'okb:review') governanceEdgeId.value = ''
   if (page === 'okb:graph' && !graphLoaded.value) doGraph()
 }, { immediate: true })
 
