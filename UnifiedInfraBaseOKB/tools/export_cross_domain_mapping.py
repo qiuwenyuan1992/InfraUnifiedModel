@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""导出三域候选类型的跨域归并清单。"""
+
+import csv
+from pathlib import Path
+
+MODULE = Path(__file__).resolve().parents[1]
+
+MAPPINGS = {
+    "reachability": {
+        "unified_type": "infra.reachability",
+        "unified_name": "可达性与中断层级",
+        "server_types": "server.nic.link.down",
+        "network_types": "net.port.down|net.line.reachability.fail|net.reachability.probe.fail",
+        "dci_types": "",
+        "relation": "same_fault_hierarchy",
+        "merge_rule": "按可达性层级区分：server 网卡链路和 network 端口为链路层，专线为通道层，设备探活为节点层。链路层中断可作为通道层或节点层失败的原因，但不能把不同层级合并为同一 observation。",
+    },
+    "link.quality": {
+        "unified_type": "infra.link.quality.degrade",
+        "unified_name": "链路质量劣化",
+        "server_types": "server.nic.link.crc_error|server.nic.link.signal_quality.abnormal",
+        "network_types": "net.port.crc_error|net.port.drop.high|net.link.bit_error_rate.high|net.line.packet_loss.high|net.line.latency.high",
+        "dci_types": "",
+        "relation": "same_fault_body",
+        "merge_rule": "按对象区分服务器网卡侧、交换机端口侧和专线链路侧；CRC/丢包/误码/延迟是 discriminator，不作为故障本体合并依据。",
+    },
+    "optical_module": {
+        "unified_type": "infra.optical_module.fault_or_degrade",
+        "unified_name": "光模块故障或性能劣化",
+        "server_types": "server.nic.optical_module.fail",
+        "network_types": "net.optical.performance.abnormal",
+        "dci_types": "",
+        "relation": "same_fault_body_different_state",
+        "merge_rule": "模块失效归 fault，DOM 指标劣化归 degrade；聚合时保留 fault_state，不用统一类型覆盖状态差异。",
+    },
+    "power.supply": {
+        "unified_type": "infra.power.supply_chain",
+        "unified_name": "供电链路异常",
+        "server_types": "server.psu.fault|server.system.power_loss|server.power.voltage.abnormal|server.psu.powergood.abnormal",
+        "network_types": "net.device.psu.fault",
+        "dci_types": "dci.power.mains_input.abnormal|dci.power.transformer.supply_interrupt|dci.power.ups.input_interrupt|dci.power.ups.output_interrupt|dci.power.ups.supply_mode.abnormal|dci.power.ups.output_frequency.abnormal",
+        "relation": "same_fault_hierarchy",
+        "merge_rule": "按供电路径层级区分：DCI 市电/变压器/UPS 是机房供电路径，server/network PSU 是设备内电源部件。允许因果关联，不能直接合并为同一故障本体。",
+    },
+    "power.redundancy": {
+        "unified_type": "infra.power.redundancy_or_capacity_risk",
+        "unified_name": "供电冗余与容量风险",
+        "server_types": "server.redundancy.lost|server.psu.warning",
+        "network_types": "",
+        "dci_types": "dci.power.rack_current.overload|dci.power.ups.battery_soc.low|dci.power.diesel_fuel_level.abnormal",
+        "relation": "same_risk_body",
+        "merge_rule": "供电冗余丢失、电源预警、过载、SOC 不足和油箱液位异常统一为供配电风险层，状态保持 risk， subtype 区分风险来源。",
+    },
+    "thermal.component": {
+        "unified_type": "infra.component.thermal_degrade",
+        "unified_name": "部件内部温度异常",
+        "server_types": "server.thermal.high|server.gpu.thermal.throttling",
+        "network_types": "net.device.temperature.high",
+        "dci_types": "dci.power.ups.battery_cell_temperature.abnormal",
+        "relation": "same_fault_body_different_state",
+        "merge_rule": "部件内部测点/介质温度按部件健康处理，fault/degrade/protective 由证据决定；不与冷通道环境温度合并。",
+    },
+    "thermal.environment": {
+        "unified_type": "infra.cooling.environment_risk",
+        "unified_name": "机房环境与制冷能力风险",
+        "server_types": "",
+        "network_types": "",
+        "dci_types": "dci.cooling.cold_aisle.temperature.abnormal|dci.cooling.cold_aisle.humidity.abnormal|dci.cooling.chiller.load.high|dci.liquid_cooling.cdu.supply_temperature.abnormal",
+        "relation": "same_risk_body",
+        "merge_rule": "冷通道温湿度、冷机高负载和供液温度表示环境或冷却能力风险，统一归 risk；若已触发部件降频/关机，再关联部件侧 protective/fault。",
+    },
+    "liquid.leakage": {
+        "unified_type": "infra.liquid.leakage",
+        "unified_name": "液体泄漏",
+        "server_types": "server.liquid.leakage",
+        "network_types": "",
+        "dci_types": "dci.liquid_cooling.cdu.leakage",
+        "relation": "same_fault_body",
+        "merge_rule": "服务器漏液与 CDU 漏液按漏液测点/管路对象区分实例，本体同为液体泄漏。",
+    },
+    "fan.fault": {
+        "unified_type": "infra.fan.fault",
+        "unified_name": "风扇故障",
+        "server_types": "server.fan.fault",
+        "network_types": "net.device.fan.fault",
+        "dci_types": "dci.cooling.cooling_tower.fan.fault|dci.cooling.precision_ac.fan.fault",
+        "relation": "same_fault_body",
+        "merge_rule": "按风扇所属对象区分服务器风扇、网络设备风扇、冷却塔风机和精密空调风机。",
+    },
+    "compute_resource": {
+        "unified_type": "infra.compute_resource.risk",
+        "unified_name": "计算资源容量风险",
+        "server_types": "server.memory.capacity.high",
+        "network_types": "net.device.cpu.high|net.device.memory.high",
+        "dci_types": "",
+        "relation": "same_risk_body",
+        "merge_rule": "按设备对象和资源类型区分；容量风险不默认等同硬件故障。",
+    },
+    "memory_ecc": {
+        "unified_type": "infra.memory.ecc_error",
+        "unified_name": "内存 ECC 错误",
+        "server_types": "server.memory.ce.high|server.memory.ue|server.memory.hw.fault",
+        "network_types": "net.device.ecc.error",
+        "dci_types": "",
+        "relation": "same_fault_body_different_state",
+        "merge_rule": "CE 归 degrade，UE/硬件失效归 fault；ECC 是观测入口，归属对象和状态不能被统一类型覆盖。",
+    },
+    "external_event": {
+        "unified_type": "infra.external_event.unclassified",
+        "unified_name": "跨域或未归类外部事件",
+        "server_types": "server.external_event.unclassified",
+        "network_types": "net.external_event.unclassified|net.syslog.level.high|net.ib.system_event|net.device.system.abnormal",
+        "dci_types": "",
+        "relation": "pending_external_rules",
+        "merge_rule": "本体跨域或依赖外部规则的入口先留在来源域 external_event，subtype 记录真实本体或入口；解析后按本体迁入目标域。",
+    },
+}
+
+
+def main():
+    review_dir = MODULE / "generated/review"
+    output_path = review_dir / "cross_domain_type_mapping.csv"
+    fields = [
+        "mapping_key", "unified_type", "unified_name", "server_types",
+        "network_types", "dci_types", "relation", "merge_rule",
+    ]
+    with output_path.open("w", encoding="utf-8", newline="") as output:
+        writer = csv.DictWriter(output, fieldnames=fields)
+        writer.writeheader()
+        for mapping_key, mapping in MAPPINGS.items():
+            writer.writerow({"mapping_key": mapping_key, **mapping})
+    print(f"跨域类型归并清单 {len(MAPPINGS)} 组写入 {output_path}")
+
+
+if __name__ == "__main__":
+    main()
