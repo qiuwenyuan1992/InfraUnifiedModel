@@ -43,6 +43,7 @@ const okbTitles: Record<string, { title: string; desc: string }> = {
   'okb:graph': { title: '知识图谱', desc: '力导向因果图：节点为异常类型，连线为因果边，颜色按证据等级、粗细按置信度。' },
   'okb:query': { title: '图谱查询', desc: 'lookup 按告警查候选异常；trace 遍历候选根因链，每跳带条件求值与证据等级。' },
   'okb:review': { title: '关系审核与批量签发', desc: '预览待签发关系，核对版本后整批签发；已发布关系可提交修订。' },
+  'okb:addition': { title: '知识添加审核', desc: '诊断上报的知识空白与提案的新边候选在此裁决：通过落 draft 边并自动闭环空白，驳回留痕不落边；升 curated 仍走既有签发流。' },
   'okb:ingest': { title: '资料摄取', desc: '脱敏工单/厂商文档/专家经验入库，经提取生成候选知识；独立工单印证自动升 curated。' },
   'okb:report': { title: '诊断反馈', desc: '上报诊断使用的边与最终判定，确认升置信度、否决降级入复核，幂等去重。' },
 }
@@ -94,6 +95,7 @@ const summary = computed(() => [
           <button :class="{ active: section === 'okb:query' }" @click="section = 'okb:query'">图谱查询</button>
           <div class="nav-submenu-label">队列管理</div>
           <button :class="{ active: section === 'okb:review' }" @click="section = 'okb:review'">关系审核与批量签发</button>
+          <button :class="{ active: section === 'okb:addition' }" @click="section = 'okb:addition'">知识添加审核</button>
           <div class="nav-submenu-label">提取数据</div>
           <button :class="{ active: section === 'okb:ingest' }" @click="section = 'okb:ingest'">资料摄取</button>
           <button :class="{ active: section === 'okb:report' }" @click="section = 'okb:report'">诊断反馈</button>

@@ -450,6 +450,9 @@
 
     <OkbReviewWorkbench v-else-if="page === 'okb:review'" :initial-edge-id="governanceEdgeId" @changed="invalidateKnowledge" />
 
+    <!-- 知识添加环（v2.3）：知识空白队列 + 新边候选裁决 -->
+    <OkbKnowledgeAddition v-else-if="page === 'okb:addition'" @changed="invalidateKnowledge" />
+
     <!-- 资料摄取 -->
     <section v-else-if="page === 'okb:ingest'" class="panel">
       <div class="panel-title">
@@ -534,6 +537,7 @@ import { reactive, ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Warning, Link, Bell, ArrowRight, Refresh } from '@element-plus/icons-vue'
 import OkbReviewWorkbench from './OkbReviewWorkbench.vue'
+import OkbKnowledgeAddition from './OkbKnowledgeAddition.vue'
 import * as echarts from 'echarts'
 import { streamSse } from '../composables/useSse'
 import {

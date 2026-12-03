@@ -347,6 +347,44 @@ export interface EdgeGovernanceResult {
   history: GovernanceRevision[]
 }
 
+// 知识添加环（api-boundaries v2.3）：知识空白与新边候选
+export interface KnowledgeGapRow {
+  gap_id: string
+  anomaly_code: string
+  diagnosis_ref: string
+  notes: string
+  status: 'pending' | 'resolved'
+  candidate_id: string // resolved 时回指闭环它的候选
+  operator_id: string
+  created_at: string
+}
+
+export interface EdgeCandidateRow {
+  candidate_id: string
+  source_stable_code: string
+  target_stable_code: string
+  edge_kind: EdgeKind
+  edge_type: EdgeType | '' // 仅 causal 携带
+  reason: string
+  gap_id: string // 关联的知识空白（可空）
+  status: 'pending' | 'approved' | 'rejected'
+  proposed_by: string
+  reviewed_by: string
+  review_reason: string
+  published_edge_id: string // approve 落的 draft 边
+  published_revision_id: string
+}
+
+export interface EdgeCandidateInput {
+  source_stable_code: string
+  target_stable_code: string
+  edge_kind: EdgeKind
+  edge_type?: EdgeType
+  time_constraints?: string
+  reason: string
+  gap_id?: string
+}
+
 export const okbApi = {
   graph: (signal?: AbortSignal) => okbRequest<GraphView>('/graph', { signal }),
   knowledge: (kind: 'anomaly' | 'rule' | 'mapping', params: { status?: string; q?: string; limit?: number; offset?: number } = {}, signal?: AbortSignal) => {
@@ -395,6 +433,19 @@ export const okbApi = {
     return payload.decision === 'approve'
       ? governanceRequest<EdgeProposalResult>(`${path}/approve`, auth, 'POST')
       : governanceRequest<EdgeProposalResult>(`${path}/reject`, auth, 'POST', { reason: payload.reason })
+  },
+  // 知识添加环（v2.3）：队列读走治理通道（本机会话/凭证），提案走诊断可写通道（无凭据）
+  knowledgeGaps: (status: '' | 'pending' | 'resolved', auth: GovernanceAuth) =>
+    governanceRequest<{ items: KnowledgeGapRow[] }>(`/gaps${status ? `?status=${status}` : ''}`, auth, 'GET'),
+  edgeCandidates: (status: '' | 'pending' | 'approved' | 'rejected', auth: GovernanceAuth) =>
+    governanceRequest<{ items: EdgeCandidateRow[] }>(`/edge-candidates${status ? `?status=${status}` : ''}`, auth, 'GET'),
+  createEdgeCandidate: (payload: EdgeCandidateInput) =>
+    okbRequest<EdgeCandidateRow>('/edge-candidates', { method: 'POST', body: JSON.stringify(payload) }),
+  decideEdgeCandidate: (candidateId: string, decision: 'approve' | 'reject', reason: string, auth: GovernanceAuth) => {
+    const path = `/edge-candidates/${encodeURIComponent(candidateId)}`
+    return decision === 'approve'
+      ? governanceRequest<EdgeCandidateRow>(`${path}/approve`, auth, 'POST')
+      : governanceRequest<EdgeCandidateRow>(`${path}/reject`, auth, 'POST', { reason })
   },
   scenarioCards: (signal?: AbortSignal) =>
     okbRequest<{ scenarios: ScenarioCard[] }>('/scenarios', { signal }),
