@@ -9,10 +9,15 @@ from pathlib import Path
 MODULE = Path(__file__).resolve().parents[1]
 
 FAULT_TYPE_DRAFTS = {
-    "dci.power.mains_input.abnormal": (
-        "市电进线供电异常",
-        "市电进线电压异常、进线开关分闸或列头柜市电输入中断，市电供给偏离正常状态或中断。",
-        "以市电进线/高压进线柜为对象；需核对进线电压、电流、断路器状态、上游市电状态和柴发/UPS 动作。",
+    "dci.power.mains_input.voltage_abnormal": (
+        "市电进线电压异常",
+        "市电进线或列头柜市电输入相电压偏离正常范围，供电质量异常。",
+        "以市电进线/列头柜输入为对象；需核对相电压、额定范围、负载和上游变压器输出。",
+    ),
+    "dci.power.mains_input.supply_interrupt": (
+        "市电进线供电中断",
+        "市电进线开关分闸或列头柜市电输入中断，市电供给中断。",
+        "以市电进线/断路器/列头柜输入为对象；需核对断路器状态、进线电流、上游市电和柴发/UPS 动作。",
     ),
     "dci.power.transformer.supply_interrupt": (
         "变压器供电中断",
@@ -195,15 +200,15 @@ def classify(row):
         return "dci.external_event.unclassified", "test_rule", "test_rule", "test", None
 
     if name == "【电力】市电进线电压异常":
-        return "dci.power.mains_input.abnormal", "voltage_abnormal", "", "production", "degrade"
+        return "dci.power.mains_input.voltage_abnormal", "voltage_abnormal", "", "production", "degrade"
     if name == "【电力】市电进线开关分闸":
-        return "dci.power.mains_input.abnormal", "input_breaker_open", "", "production", "fault"
+        return "dci.power.mains_input.supply_interrupt", "input_breaker_open", "", "production", "fault"
     if "变压器输入供电中断" in name or "变压器输出低压进线柜供电中断" in name:
         return "dci.power.transformer.supply_interrupt", "transformer_supply_interrupt", "", "production", "fault"
     if "列头柜市电输入相电压异常" in name:
-        return "dci.power.mains_input.abnormal", "mains_input_voltage_abnormal", "", "production", "degrade"
+        return "dci.power.mains_input.voltage_abnormal", "mains_input_voltage_abnormal", "", "production", "degrade"
     if "列头柜市电输入中断" in name:
-        return "dci.power.mains_input.abnormal", "mains_input_interrupt", "", "production", "fault"
+        return "dci.power.mains_input.supply_interrupt", "mains_input_interrupt", "", "production", "fault"
     if "UPS输入相电压中断" in name or "UPS输入电流为0" in name:
         return "dci.power.ups.input_interrupt", "ups_input_interrupt", "", "production", "fault"
     if "UPS输出相电压中断" in name or "UPS输出电流为0" in name:
@@ -293,8 +298,9 @@ def main():
         "record_uid", "source_rule_id", "rule_name", "source_category", "channel",
         "enabled", "severity_source", "severity_normalized", "candidate_fault_type",
         "fault_type_name", "fault_description", "discriminator", "is_fault_state",
-        "fault_state", "subtype", "ambiguity", "analysis_scope", "trigger_signal",
-        "raw_ref",
+        "fault_state", "fault_domain", "cross_domain_ref",
+        "source_fault_type", "source_fault_part",
+        "subtype", "ambiguity", "analysis_scope", "trigger_signal", "raw_ref",
     ]
     with detail_path.open("w", encoding="utf-8", newline="") as output:
         writer = csv.DictWriter(output, fieldnames=fields)
@@ -303,6 +309,7 @@ def main():
             fault_type, subtype, ambiguity, scope, fault_state = classify(row)
             if scope == "test":
                 continue
+            observed = row["observed_features"]
             writer.writerow({
                 "record_uid": row["record_uid"],
                 "source_rule_id": row["source_rule_id"],
@@ -316,8 +323,12 @@ def main():
                 "fault_type_name": FAULT_TYPE_DRAFTS[fault_type][0],
                 "fault_description": FAULT_TYPE_DRAFTS[fault_type][1],
                 "discriminator": FAULT_TYPE_DRAFTS[fault_type][2],
-                "is_fault_state": int(fault_state == "fault"),
+                "is_fault_state": int((fault_state or "") == "fault"),
                 "fault_state": fault_state or "",
+                "fault_domain": "dci",
+                "cross_domain_ref": "",
+                "source_fault_type": observed.get("fault_type") or "",
+                "source_fault_part": observed.get("fault_part") or "",
                 "subtype": subtype,
                 "ambiguity": ambiguity,
                 "analysis_scope": scope,
@@ -334,19 +345,21 @@ def main():
         "domain", "candidate_fault_type", "rule_count", "enabled_count",
         "fault_type_name", "fault_description", "discriminator", "is_fault_state",
         "fault_rule_count", "enabled_fault_rule_count", "fault_state",
-        "state_is_mixed", "state_distribution",
+        "state_is_mixed", "state_distribution", "state_distribution_in_domain",
+        "cross_domain_state_distribution", "fault_domain", "cross_domain_refs",
+        "cross_domain_rule_count",
         "source_categories", "max_severity_normalized", "example_rules", "ambiguity_count",
     ]
     with summary_path.open("w", encoding="utf-8", newline="") as output:
         writer = csv.DictWriter(output, fieldnames=summary_fields)
         writer.writeheader()
         for fault_type, items in sorted(grouped.items()):
-            state_counts = Counter(item[3] or "null" for item in items)
+            state_counts = Counter(item[3] or "" for item in items)
             fault_state = sorted(state_counts.items(), key=lambda item: (-item[1], item[0]))[0][0]
             state_distribution = "|".join(
-                f"{state}:{count}" for state, count in sorted(
+                f"{state or 'unresolved'}:{count}" for state, count in sorted(
                     state_counts.items(),
-                    key=lambda item: ("null" == item[0], item[0]),
+                    key=lambda item: (item[0] == "", item[0]),
                 )
             )
             mixed = len(state_counts) > 1
@@ -358,14 +371,19 @@ def main():
                 "fault_type_name": FAULT_TYPE_DRAFTS[fault_type][0],
                 "fault_description": FAULT_TYPE_DRAFTS[fault_type][1],
                 "discriminator": FAULT_TYPE_DRAFTS[fault_type][2],
-                "is_fault_state": "" if mixed else int(fault_state == "fault"),
+                "is_fault_state": "" if mixed else int((fault_state or "") == "fault"),
                 "fault_rule_count": state_counts.get("fault", 0),
                 "enabled_fault_rule_count": sum(
                     item[0]["status"]["enabled"] and item[3] == "fault" for item in items
                 ),
-                "fault_state": fault_state,
+                "fault_state": "" if mixed else fault_state,
                 "state_is_mixed": int(mixed),
                 "state_distribution": state_distribution,
+                "state_distribution_in_domain": state_distribution,
+                "cross_domain_state_distribution": "",
+                "fault_domain": "dci",
+                "cross_domain_refs": "",
+                "cross_domain_rule_count": 0,
                 "source_categories": "|".join(sorted({item[0]["source_category"] for item in items})),
                 "max_severity_normalized": min(item[0]["severity"]["normalized"] or "P9" for item in items),
                 "example_rules": " | ".join(item[0]["rule_name"] for item in items[:3]),

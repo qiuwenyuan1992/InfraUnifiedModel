@@ -9,7 +9,9 @@ MODULE = Path(__file__).resolve().parents[1]
 FAMILIES = {
     "dci.power.mains_input.abnormal": {
         "types": [
-            "dci.power.mains_input.abnormal", "dci.power.transformer.supply_interrupt",
+            "dci.power.mains_input.voltage_abnormal",
+            "dci.power.mains_input.supply_interrupt",
+            "dci.power.transformer.supply_interrupt",
         ],
         "name": "市电与变压器供电异常",
         "description": "市电进线、变压器输入/输出、低压进线侧或列头柜市电输入出现电压异常、开关分闸或供电中断。",
@@ -78,15 +80,29 @@ FAMILIES = {
         "discriminator": "以冷机为对象；需核对运行状态、故障码、运行百分比、冷冻/冷却水温和冗余冷机。",
         "confidence": "medium",
     },
-    "dci.cooling.auxiliary.fault": {
-        "types": [
-            "dci.cooling.water_pump.fault", "dci.cooling.cooling_tower.fan.fault",
-            "dci.cooling.precision_ac.fan.fault", "dci.cooling.precision_ac.filter.blocked",
-        ],
-        "name": "制冷辅助设备故障",
-        "description": "水泵、冷却塔风机、精密空调风机或滤网等辅助制冷设备故障/劣化。",
-        "discriminator": "以水泵/风机/滤网为对象；需核对故障状态、电流、水温水压、送风量、并联冗余和维护记录。",
+    "dci.cooling.water_pump.fault": {
+        "types": ["dci.cooling.water_pump.fault"],
+        "name": "冷冻/冷却水泵故障",
+        "description": "冷冻水泵或冷却水泵故障，水循环能力下降或中断。",
+        "discriminator": "以水泵为对象；需核对故障状态、运行电流、水流量、阀门、并联泵和冷机联锁。",
         "confidence": "high",
+        "review_status": "inactive",
+    },
+    "dci.cooling.cooling_tower.fan.fault": {
+        "types": ["dci.cooling.cooling_tower.fan.fault"],
+        "name": "冷却塔风机故障",
+        "description": "冷却塔风机故障，散热能力下降。",
+        "discriminator": "以冷却塔风机为对象；需核对故障状态、运行电流、皮带/电机、水温和并联冷却塔。",
+        "confidence": "high",
+        "review_status": "inactive",
+    },
+    "dci.cooling.precision_ac.abnormal": {
+        "types": ["dci.cooling.precision_ac.fan.fault", "dci.cooling.precision_ac.filter.blocked"],
+        "name": "精密空调风机与滤网异常",
+        "description": "精密空调内风机故障或滤网堵塞，送风能力和制冷效率下降。",
+        "discriminator": "以精密空调风机/滤网为对象；需核对故障状态、送风量、风压、滤网压差、温湿度和并联冗余。",
+        "confidence": "high",
+        "review_status": "inactive",
     },
     "dci.liquid_cooling.cdu.abnormal": {
         "types": [
@@ -102,6 +118,8 @@ FAMILIES = {
     },
 }
 
+REVIEW_STATUSES = {"active", "pending", "inactive", "blocked"}
+
 
 def main():
     summary_path = MODULE / "generated/review/dci_type_summary.csv"
@@ -109,14 +127,29 @@ def main():
     with summary_path.open(encoding="utf-8", newline="") as input_file:
         rows = list(csv.DictReader(input_file))
     type_to_row = {row["candidate_fault_type"]: row for row in rows}
-    mapped = {fault_type for family in FAMILIES.values() for fault_type in family["types"]}
+    all_types = [fault_type for family in FAMILIES.values() for fault_type in family["types"]]
+    mapped = set(all_types)
     missing = sorted(set(type_to_row) - mapped)
     if missing:
         raise SystemExit(f"候选类型未归入类型族: {missing}")
+    dangling = sorted(mapped - set(type_to_row))
+    if dangling:
+        raise SystemExit(f"类型族引用了不存在的候选类型: {dangling}")
+    duplicates = sorted({fault_type for fault_type in all_types if all_types.count(fault_type) > 1})
+    if duplicates:
+        raise SystemExit(f"候选类型被多个类型族重复引用: {duplicates}")
+    bad_status = sorted(
+        family_type
+        for family_type, family in FAMILIES.items()
+        if family.get("review_status", "active") not in REVIEW_STATUSES
+    )
+    if bad_status:
+        raise SystemExit(f"review_status 不在枚举内: {bad_status}")
 
     fields = [
         "domain", "family_type", "family_name", "fault_description", "discriminator",
-        "rule_count", "enabled_count", "max_severity_normalized", "confidence",
+        "rule_count", "enabled_count", "max_severity_normalized", "confidence", "review_status",
+        "fault_domain", "cross_domain_refs", "cross_domain_rule_count",
         "candidate_types", "example_rules", "review_order",
     ]
     with output_path.open("w", encoding="utf-8", newline="") as output:
@@ -124,9 +157,15 @@ def main():
         writer.writeheader()
         for order, (family_type, family) in enumerate(FAMILIES.items(), 1):
             members = [type_to_row[fault_type] for fault_type in family["types"]]
+            cross_refs = sorted({
+                ref
+                for row in members
+                for ref in row.get("cross_domain_refs", "").split("|")
+                if ref
+            })
             writer.writerow({
                 "domain": "dci",
-                "family_type": family_type,
+                "family_type": f"fam.{family_type}",
                 "family_name": family["name"],
                 "fault_description": family["description"],
                 "discriminator": family["discriminator"],
@@ -134,6 +173,12 @@ def main():
                 "enabled_count": sum(int(row["enabled_count"]) for row in members),
                 "max_severity_normalized": min(row["max_severity_normalized"] for row in members),
                 "confidence": family["confidence"],
+                "review_status": family.get("review_status", "active"),
+                "fault_domain": "dci",
+                "cross_domain_refs": "|".join(cross_refs),
+                "cross_domain_rule_count": sum(
+                    int(row.get("cross_domain_rule_count") or 0) for row in members
+                ),
                 "candidate_types": "|".join(family["types"]),
                 "example_rules": " | ".join(row["example_rules"] for row in members[:3]),
                 "review_order": order,

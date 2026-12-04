@@ -1,8 +1,8 @@
-# L0 observation 签名键草案
+# L0 observation 签名键草案（adapter 阶段待办，暂缓执行）
 
 ## 目标
 
-本文定义 BaseOKB 三域告警规则进入 L0 observation 的身份键。当前是草案，仅用于聚合试算和评审，不建库、不宣称词表定稿。
+本文保留 BaseOKB 三域告警规则进入 L0 observation 的身份键设计，作为 adapter 阶段待办。按当前推进顺序，本库先完成 L3 度量、全量邻居等价与词表定稿；词表和 `observation_candidates` 映射未定稿前，不在本库生成 L0 归一产物。
 
 ## 身份键与分析投影
 
@@ -54,17 +54,13 @@ L0 observation 的持久身份沿用既有数据模型：
 7. 启停状态不进入 observation 身份。禁用规则不生成活跃 observation，但保留规则表审计记录。
 8. `pending_external_rules` 保留为 L0 unmapped observation，用 gap_hint 跟踪，不进入正式 L1/L2 候选映射。
 
-## 生成命令
+## 暂缓说明
 
-```bash
-python3 UnifiedInfraBaseOKB/tools/build_observation_signatures.py
-```
+`object_role`、`metric_key`、`event_direction`、`comparison_direction` 属于 adapter / 生产端归一，不属于知识库建设任务。`build_observation_signatures.py` 仅保留为 adapter 阶段参考实现，不进入当前命令流水线；对应 generated 产物已撤下，避免把未定稿的 `cross_domain_type_mapping.csv` 当作 L0 归一依据。
 
-输出为 `generated/review/l0_observation/provisional_observation_projection.csv` 与 `generated/review/l0_observation/provisional_observation_members.csv`。前者是 provisional 审核投影，后者是成员级归一清单；两者都不是入库结果。
+## 历史试算结果（已撤下）
 
-## 当前试算结果
-
-2026-12-03 按现有草稿规则试算，产物更名为 `provisional_observation_projection.csv`。完成结构化 signal 提取和方向拆分后：
+2026-12-03 曾按现有草稿规则试算，产物更名为 `provisional_observation_projection.csv`。完成结构化 signal 提取和方向拆分后：
 
 - 生产规则 1,279 条，启用 1,166 条。
 - provisional projection 282 组。该数字包含 `comparison_direction`，且不再接受扁平化 trigger_signal 的首个 token 或多 path 规则的第一个 path，不能与前一版 229/205/288/294 直接比较。
@@ -74,3 +70,5 @@ python3 UnifiedInfraBaseOKB/tools/build_observation_signatures.py
 - pending_external_rules 68 条均填 `gap_hint=dict_gap`；已有候选但依赖外部复核的规则保留 `ambiguity`，不再误填 gap_hint。
 
 该结果只说明当前规则粒度下的类型骨架，不是正式 observation 数量，更不能作为压缩基线。大量 `object_role`、`metric_key`、`event_direction` 和 `comparison_direction` 仍为 `unspecified`；必须完成对象角色和指标归一后再评估真实规模。
+
+该试算的结论只用于 adapter 需求说明，不进入当前 BaseOKB 工作底稿。

@@ -10,11 +10,12 @@ from pathlib import Path
 MODULE = Path(__file__).resolve().parents[1]
 
 FAULT_TYPE_DRAFTS = {
+    "server.accelerator.npu.health_event": ("NPU 健康事件入口", "泛化 NPU 健康入口，健康方向和具体器件语义依赖外部规则确认。", "以 NPU 芯片/卡号为对象；需核对健康状态字段、外部规则方向、器件错误和任务影响。"),
     "server.accelerator.npu.health.degrade": ("NPU 健康状态降级", "NPU/AI 处理器健康状态异常或降级，可能影响推理或训练任务。", "以 NPU 芯片/卡号为对象；需核对健康状态、器件错误、温度、功耗和任务运行状态。"),
     "server.accelerator.npu.hw.fault": ("NPU 硬件故障", "NPU/AI 处理器出现硬件级故障，可能影响推理或训练任务。", "以 NPU 芯片/卡号为对象；需核对健康状态、器件错误、温度、功耗和任务运行状态。"),
     "server.chassis.critical.abnormal": ("机箱进入严重状态", "机箱整体进入 critical 状态，通常是其他部件或供电异常的结果事件。", "以整机为对象；需关联电源、温度、风扇、主板和存储部件告警，不能把机箱状态当作根因。"),
     "server.cpu.fault": ("CPU 故障", "CPU 部件、处理器状态或厂商 CPU 告警异常，可能导致宕机或计算任务失败。", "以 CPU 插槽/核心为对象；需核对 CPU 状态、MCE、温度、微码/固件和厂商 trap 语义。"),
-    "server.cpu.machine_check": ("CPU 机器检查异常", "系统记录 Machine Check Exception，指向 CPU、内存或总线级硬件错误。", "以 MCE 事件为入口；需解析 MCE bank、错误类型、地址、CPU/内存归属和关联部件告警。"),
+    "server.hardware.machine_check_event": ("机器检查事件", "系统记录 Machine Check Exception，可能指向 CPU、内存控制器、缓存或总线。", "以 MCE 事件为入口；需解析 MCE bank、错误类型、地址、原始 fault_part 和关联部件告警。归属未定，候选 CPU、memory、mainboard、bus。"),
     "server.external_event.unclassified": ("外部事件未归类", "依赖厂商 OID、MIB 或外部 syslog/trap 规则库才能确定故障本体的服务器事件。", "以外部规则引用为对象；必须核对 OID、厂商 MIB、trap 变量和外部表达式，不根据厂商缩写猜测。"),
     "server.fan.fault": ("风扇故障", "风扇故障、转速低于临界值或冗余丢失，散热能力下降。", "以风扇模块为对象；需核对风扇在位、转速、冗余状态、进风/出风温度和机柜风道。"),
     "server.gpu.hw.fault": ("GPU 硬件故障", "GPU/NPU/MLU 出现模块故障、健康异常、驱动异常、供电电压异常或复位失败。", "以加速器卡号/芯片为对象；需核对健康状态、驱动日志、温度、功耗、电压、复位记录和卡数变化。"),
@@ -76,6 +77,9 @@ FAULT_TYPE_DRAFTS = {
     "server.storage.disk.slot_loss": ("物理盘掉件", "物理盘从槽位消失或不再被系统识别，可能是盘体、槽位、背板或连接问题。", "以盘槽位为对象；需核对在位状态、NVMe 枚举、背板/线缆、同槽换盘测试和 RAID 状态。"),
     "server.memory.slot_loss": ("内存掉件", "内存 DIMM 从槽位消失或不再被系统识别，可能是内存、插槽或主板问题。", "以内存槽位为对象；需核对在位状态、SMBIOS/内存枚举、插槽信号、同槽换件测试和 BMC 记录。"),
     "server.gpu.slot_loss": ("加速器掉卡", "GPU/NPU 从 PCIe 槽位消失或不再被系统识别，可能是卡、插槽、PCIe 链路或供电问题。", "以加速器槽位为对象；需核对在位状态、PCIe 枚举、AER 记录、插槽信号、供电和重启前后变化。"),
+    "server.hardware.slot_loss": ("部件掉件待判定", "部件从槽位或系统枚举中消失，但部件类型未明。", "以槽位/系统枚举为对象；需核对部件类型、槽位、PCIe/背板枚举、BMC 记录和外部规则语义。"),
+    "server.mainboard.clock.abnormal": ("主板时钟或时钟源事件", "主板时钟源切换或时钟异常，原因可能来自时钟芯片、电池、BIOS 或固件。", "以时钟源/主板时钟为对象；需核对时钟源、BIOS 时间、CMOS 电池、固件日志和业务影响。"),
+    "server.nic.optical_module.voltage.abnormal": ("光模块电压异常", "光模块 DOM 电压异常，可能影响光模块或链路质量。", "以光模块端口为对象；需核对 DOM 电压、光功率、温度、模块厂商信息和链路状态。"),
     "server.nic.slot_loss": ("网卡掉件", "网卡从 PCIe 槽位消失或不再被系统识别，可能是网卡、插槽或 PCIe 链路问题。", "以网卡槽位为对象；需核对在位状态、PCIe 枚举、驱动日志、AER 记录和对端链路状态。"),
     "server.psu.slot_loss": ("电源掉件", "电源模块从槽位消失或不再被系统识别，可能影响供电冗余。", "以 PSU 槽位为对象；需核对在位状态、电源线、冗余状态、BMC 记录和机柜供电。"),
 }
@@ -105,9 +109,24 @@ FAULT_STATES = {
     "server.mainboard.pcie.state_event": "recovery",
     "server.thermal.state_event": "recovery",
     "server.external_event.unclassified": None,
+    "server.hardware.machine_check_event": None,
+    "server.gpu.xid.fault": None,
+    "server.accelerator.npu.health_event": None,
+    "server.hardware.slot_loss": None,
+    "server.mainboard.clock.abnormal": None,
+    "server.nic.optical_module.voltage.abnormal": "degrade",
     "server.accelerator.npu.hw.fault": "fault",
     "server.raid.pd_state.unknown": None,
     "server.thermal.state_event.recovery": "recovery",
+}
+
+# 规则级跨域标注：故障本体属于其他域，但因来源通道和服务器覆盖守卫暂留本域审核。
+CROSS_DOMAIN_OVERRIDES = {
+    "cloudbee:2035": (
+        "network",
+        "net.port.down",
+        "交换机端口Down误归服务器 external_event，待跨域迁移",
+    ),
 }
 
 
@@ -148,8 +167,21 @@ def classify(row):
         else:
             fault_type = "server.gpu.hw.fault"
     elif category == "server_gpu_exporter":
-        if "XID" in name or "SXID" in name:
+        if "XID" in name.upper() or "SXID" in name.upper():
             fault_type = "server.gpu.xid.fault"
+            state_override = None
+            ambiguity = "xid_code_mapping_pending"
+        elif "掉卡" in name:
+            fault_type = "server.gpu.slot_loss"
+            state_override = None
+            ambiguity = "slot_loss_reason_pending"
+        elif "超温降频" in name:
+            fault_type = "server.gpu.thermal.throttling"
+        elif "PCIe链路" in name:
+            fault_type = "server.mainboard.pcie.fault"
+            state_override = "degrade"
+        elif "HCCS" in name or "RoH" in name or "链路异常" in name or "链路断开" in name or "链路失效" in name:
+            fault_type = "server.gpu.interconnect.link.fail"
         elif "重映射" in name or "ECC" in name or "多比特" in name:
             fault_type = "server.gpu.memory.hw_error"
         elif "功率" in name or "接收功率" in name or "发送功率" in name:
@@ -220,15 +252,19 @@ def classify_agent_syslog(name):
     if "网卡" in name:
         return "server.nic.hw_or_link.fault", "", "external_rule_only", ""
     if "GPU" in name:
+        if "XID" in name.upper():
+            return "server.gpu.xid.fault", "", "xid_code_mapping_pending", None
         return "server.gpu.hw.fault", "", "external_rule_only", ""
-    if "主板" in name:
+    if "XID" in name.upper():
+        return "server.gpu.xid.fault", "", "xid_code_mapping_pending", None
+    if "主板" in name and "时钟切换" not in name:
         return "server.mainboard.fault", "", "external_rule_only", ""
     if "光模块" in name:
         return "server.nic.optical_module.fail", "", "external_rule_only", ""
     if "单上联接口认定" in name:
         return "server.nic.link.topology.abnormal", "", "external_rule_only", ""
     if "时钟切换" in name:
-        return "server.mainboard.clock.abnormal", "", "external_rule_only", ""
+        return "server.mainboard.clock.abnormal", "", "clock_reason_pending", None
     if "资源超限" in name and "MEM" in name:
         return "server.memory.capacity.high", "", "external_rule_only", ""
     if "网线" in name and "Link_Down" in name:
@@ -253,8 +289,6 @@ def classify_agent_syslog(name):
         return "server.cpu.fault", "", "external_rule_only", ""
     if "blk_update_request" in name or "superblock" in name or "I/O error" in name:
         return "server.storage.disk.io_error", "", "external_rule_only", ""
-    if "XID" in name:
-        return "server.gpu.xid.fault", "", "external_rule_only", ""
     if "掉卡" in name or "Card not present" in name:
         if "GPU" in name or "NPU" in name:
             return "server.gpu.slot_loss", "slot_or_part_loss", "external_rule_only", ""
@@ -264,15 +298,15 @@ def classify_agent_syslog(name):
             return "server.memory.slot_loss", "slot_or_part_loss", "external_rule_only", ""
         if "电源" in name:
             return "server.psu.slot_loss", "slot_or_part_loss", "external_rule_only", ""
-        return "server.storage.disk.slot_loss", "slot_or_part_loss", "external_rule_only", ""
+        return "server.hardware.slot_loss", "slot_or_part_loss", "external_rule_only", None
     if "Machine check" in name:
-        return "server.cpu.machine_check", "", "external_rule_only", ""
+        return "server.hardware.machine_check_event", "", "external_rule_only", ""
     return "server.external_event.unclassified", "", "external_rule_only", ""
 
 
 def classify_bmc_syslog(name):
     if "NPU" in name:
-        return "server.accelerator.npu.health.degrade", "generic_npu_health_entry", "external_rule_only", None
+        return "server.accelerator.npu.health_event", "generic_npu_health_entry", "external_rule_only", None
     if "PowerGood" in name:
         return "server.psu.powergood.abnormal", "", "external_rule_only", ""
     if "Tlimit" in name:
@@ -344,7 +378,7 @@ def classify_ipmi_syslog(name):
 def classify_snmp_syslog(name):
     lower_name = name.lower()
     if name == "带外-snmptrap-NPU":
-        return "server.accelerator.npu.health.degrade", "generic_npu_health_entry", "external_rule_only", None
+        return "server.accelerator.npu.health_event", "generic_npu_health_entry", "external_rule_only", None
     if "uncorrectable" in lower_name or "不可纠正" in name:
         if "gpu" in lower_name:
             return "server.gpu.memory.ue", "uncorrectable_memory_error", "external_rule_only", "fault"
@@ -357,10 +391,14 @@ def classify_snmp_syslog(name):
         return "server.storage.disk.lifetime.high", "power_on_hours", "external_rule_only", "degrade"
     if "temperatureok" in lower_name:
         return "server.thermal.state_event", "temperature_recovered", "external_rule_only", "recovery"
+    if "temperaturedegraded" in lower_name:
+        return "server.thermal.high", "", "external_rule_only", "degrade"
     if "powerfailureerror" in lower_name or "systempowerfailure" in lower_name or "powermajorfault" in lower_name:
         return "server.system.power_loss", "system_power_failure", "external_rule_only", ""
     if "powerminorfault" in lower_name:
         return "server.system.hw_or_power.fault", "power_minor_fault", "external_rule_only", ""
+    if "virtualdiskisabnormal" in lower_name:
+        return "server.storage.raid.pd_state.abnormal", "virtual_disk_state_abnormal", "external_rule_only", ""
     if "psufanfault" in lower_name:
         return "server.fan.fault", "psu_fan_fault", "external_rule_only", ""
     if "boardpoweredonfailure" in lower_name:
@@ -413,6 +451,8 @@ def classify_snmp_syslog(name):
     if any(word in lower_name for word in ("mainboard", "board", "moduleorboard")) or "主板" in name:
         return "server.mainboard.fault", "", "external_rule_only", ""
     if any(word in lower_name for word in ("raid", "array", "virtualdisk")) or "阵列" in name:
+        if "virtualdisk" in lower_name:
+            return "server.storage.raid.pd_state.abnormal", "virtual_disk_state_abnormal", "external_rule_only", ""
         return "server.storage.raid.controller.fault", "", "external_rule_only", ""
     if any(word in lower_name for word in ("pcie", "pci")) or "PCI" in name:
         return "server.mainboard.pcie.fault", "", "external_rule_only", ""
@@ -421,6 +461,8 @@ def classify_snmp_syslog(name):
     if "battery" in lower_name or "bbu" in lower_name or "电池" in name:
         return "server.storage.raid.bbu.abnormal", "", "external_rule_only", ""
     if "voltage" in lower_name or "电压" in name:
+        if "opticalmodule" in lower_name or "光模块" in name:
+            return "server.nic.optical_module.voltage.abnormal", "", "external_rule_only", "degrade"
         return "server.power.voltage.abnormal", "", "external_rule_only", ""
     if "cable" in lower_name or "网线" in name:
         return "server.nic.hw_or_link.fault", "", "external_rule_only", ""
@@ -514,7 +556,8 @@ def main():
         "record_uid", "source_rule_id", "rule_name", "source_category", "channel",
         "enabled", "severity_source", "severity_normalized", "candidate_fault_type",
         "fault_type_name", "fault_description", "discriminator", "is_fault_state",
-        "fault_state",
+        "fault_state", "fault_domain", "cross_domain_ref",
+        "source_fault_type", "source_fault_part",
         "subtype", "ambiguity", "analysis_scope", "trigger_signal", "raw_ref",
     ]
     with detail_path.open("w", encoding="utf-8", newline="") as output:
@@ -524,6 +567,14 @@ def main():
             fault_type, subtype, ambiguity, scope, fault_state = classify(row)
             if scope == "test":
                 continue
+            fault_domain, cross_domain_ref, cross_ambiguity = CROSS_DOMAIN_OVERRIDES.get(
+                row["record_uid"], ("server", "", "")
+            )
+            if cross_ambiguity and not ambiguity:
+                ambiguity = cross_ambiguity
+            if not fault_state and not ambiguity:
+                ambiguity = "state_pending_review"
+            observed = row["observed_features"]
             writer.writerow({
                 "record_uid": row["record_uid"],
                 "source_rule_id": row["source_rule_id"],
@@ -537,8 +588,12 @@ def main():
                 "fault_type_name": FAULT_TYPE_DRAFTS[fault_type][0],
                 "fault_description": FAULT_TYPE_DRAFTS[fault_type][1],
                 "discriminator": FAULT_TYPE_DRAFTS[fault_type][2],
-                "is_fault_state": int(fault_state == "fault"),
+                "is_fault_state": int((fault_state or "") == "fault"),
                 "fault_state": fault_state or "",
+                "fault_domain": fault_domain,
+                "cross_domain_ref": cross_domain_ref,
+                "source_fault_type": observed.get("fault_type") or "",
+                "source_fault_part": observed.get("fault_part") or "",
                 "subtype": subtype,
                 "ambiguity": ambiguity,
                 "analysis_scope": scope,
@@ -549,28 +604,58 @@ def main():
     grouped = defaultdict(list)
     for row in rows:
         fault_type, subtype, ambiguity, scope, fault_state = classify(row)
+        fault_domain, cross_domain_ref, cross_ambiguity = CROSS_DOMAIN_OVERRIDES.get(
+            row["record_uid"], ("server", "", "")
+        )
+        if cross_ambiguity and not ambiguity:
+            ambiguity = cross_ambiguity
+        if not fault_state and not ambiguity:
+            ambiguity = "state_pending_review"
         if scope == "production":
-            grouped[fault_type].append((row, subtype, ambiguity, fault_state))
+            grouped[fault_type].append(
+                (row, subtype, ambiguity, fault_state, fault_domain, cross_domain_ref)
+            )
     summary_fields = [
         "domain", "candidate_fault_type", "rule_count", "enabled_count",
         "fault_type_name", "fault_description", "discriminator", "is_fault_state",
         "fault_rule_count", "enabled_fault_rule_count", "fault_state",
-        "state_is_mixed", "state_distribution",
+        "state_is_mixed", "state_distribution", "state_distribution_in_domain",
+        "cross_domain_state_distribution", "fault_domain", "cross_domain_refs",
+        "cross_domain_rule_count",
         "source_categories", "max_severity_normalized", "example_rules", "ambiguity_count",
     ]
     with summary_path.open("w", encoding="utf-8", newline="") as output:
         writer = csv.DictWriter(output, fieldnames=summary_fields)
         writer.writeheader()
         for fault_type, items in sorted(grouped.items()):
-            state_counts = Counter(item[3] or "null" for item in items)
-            fault_state = state_counts.most_common(1)[0][0]
+            state_counts = Counter(item[3] or "" for item in items)
+            in_domain_items = [item for item in items if item[4] == "server"]
+            in_domain_counts = Counter(item[3] or "" for item in in_domain_items)
+            fault_state = (
+                sorted(in_domain_counts.items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
+                if in_domain_counts
+                else ""
+            )
             state_distribution = "|".join(
-                f"{state}:{count}" for state, count in sorted(
+                f"{state or 'unresolved'}:{count}" for state, count in sorted(
                     state_counts.items(),
-                    key=lambda item: ("null" == item[0], item[0]),
+                    key=lambda item: (item[0] == "", item[0]),
                 )
             )
+            in_domain_distribution = "|".join(
+                f"{state or 'unresolved'}:{count}" for state, count in sorted(
+                    in_domain_counts.items(),
+                    key=lambda item: (item[0] == "", item[0]),
+                )
+            )
+            cross_state = Counter(
+                (item[5], item[3] or "unresolved") for item in items if item[4] != "server"
+            )
+            cross_state_distribution = "|".join(
+                f"{ref}:{state}:{count}" for (ref, state), count in sorted(cross_state.items())
+            )
             mixed = len(state_counts) > 1
+            cross_refs = sorted({item[5] for item in items if item[5]})
             writer.writerow({
                 "domain": "server",
                 "candidate_fault_type": fault_type,
@@ -579,14 +664,20 @@ def main():
                 "fault_type_name": FAULT_TYPE_DRAFTS[fault_type][0],
                 "fault_description": FAULT_TYPE_DRAFTS[fault_type][1],
                 "discriminator": FAULT_TYPE_DRAFTS[fault_type][2],
-                "is_fault_state": "" if mixed else int(fault_state == "fault"),
-                "fault_rule_count": state_counts.get("fault", 0),
+                "is_fault_state": "" if mixed else int((fault_state or "") == "fault"),
+                "fault_rule_count": in_domain_counts.get("fault", 0),
                 "enabled_fault_rule_count": sum(
-                    item[0]["status"]["enabled"] and item[3] == "fault" for item in items
+                    item[0]["status"]["enabled"] and item[3] == "fault"
+                    for item in in_domain_items
                 ),
-                "fault_state": fault_state,
+                "fault_state": "" if mixed else fault_state,
                 "state_is_mixed": int(mixed),
                 "state_distribution": state_distribution,
+                "state_distribution_in_domain": in_domain_distribution,
+                "cross_domain_state_distribution": cross_state_distribution,
+                "fault_domain": "server",
+                "cross_domain_refs": "|".join(cross_refs),
+                "cross_domain_rule_count": sum(1 for item in items if item[5]),
                 "source_categories": "|".join(sorted({item[0]["source_category"] for item in items})),
                 "max_severity_normalized": min(item[0]["severity"]["normalized"] or "P9" for item in items),
                 "example_rules": " | ".join(item[0]["rule_name"] for item in items[:3]),

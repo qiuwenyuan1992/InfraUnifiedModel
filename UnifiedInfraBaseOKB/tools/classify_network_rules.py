@@ -86,23 +86,77 @@ FAULT_TYPE_DRAFTS = {
 FAULT_STATES = {
     "net.port.crc_error": "degrade",
     "net.port.drop.high": "degrade",
+    "net.port.queue_drop.high": "degrade",
+    "net.qos.drop.high": "degrade",
     "net.link.bit_error_rate.high": "degrade",
     "net.line.packet_loss.high": "degrade",
     "net.line.latency.high": "degrade",
     "net.optical.performance.abnormal": "degrade",
     "net.device.cpu.high": "risk",
     "net.device.memory.high": "risk",
+    "net.device.temperature.high": "degrade",
+    "net.device.resource_capacity.high": "risk",
     "net.firewall.session.create_rate.high": "risk",
     "net.firewall.session.total.high": "risk",
     "net.acl.resource.exhausted": "risk",
+    "net.vpn.traffic.high": "risk",
     "net.control_plane.switchover": "protective",
     "net.wdm.protection_switch.abnormal": "fault",
     "net.port.up_event": "recovery",
+    "net.port.traffic.anomaly": "risk",
+    "net.line.traffic.anomaly": "risk",
+    "net.exit.traffic.anomaly": "risk",
+    "net.traffic.burst": "risk",
+    "net.traffic.surge": "risk",
+    "net.traffic.zero": None,
+    "net.traffic.sudden_drop": None,
+    "net.card.reboot": None,
+    "net.device.ecc.error": None,
+    "net.probe.nqa.fail": None,
+    "net.security.attack_or_scan": None,
     "net.external_event.unclassified": None,
     "net.ib.system_event": None,
     "net.syslog.level.high": None,
     "net.device.system.abnormal": None,
 }
+
+TRAFFIC_CATEGORIES = {
+    "traffic_dci",
+    "traffic_export",
+    "traffic_finance",
+    "traffic_port",
+    "traffic_port_group_queue",
+    "traffic_port_group_sum",
+    "telemetry_normal",
+}
+
+# 流量对象类型同时承载阈值、掉零、突降、突增和采集策略，状态必须按规则名判定。
+TRAFFIC_OBJECT_TYPES = {
+    "net.port.traffic.anomaly",
+    "net.line.traffic.anomaly",
+    "net.exit.traffic.anomaly",
+}
+
+
+def traffic_state_override(rule_name, fault_type):
+    """返回 (是否覆盖, 覆盖后的 fault_state, 追加的 ambiguity)。"""
+    if fault_type not in TRAFFIC_OBJECT_TYPES:
+        return False, None, ""
+    if "掉零" in rule_name or "掉0" in rule_name:
+        return True, None, "traffic_zero_or_drop_review"
+    if any(keyword in rule_name for keyword in ("陡降", "徒降", "环比下降")):
+        return True, None, "traffic_zero_or_drop_review"
+    if "突增" in rule_name:
+        return True, "risk", ""
+    if "队列" in rule_name:
+        return True, "risk", ""
+    if "中断" in rule_name or "探活" in rule_name:
+        return True, "fault", ""
+    if any(keyword in rule_name for keyword in ("超", "高", "低", "使用率", "利用率", "%", "告警")):
+        return True, "risk", ""
+    if any(keyword in rule_name for keyword in ("采集", "Telemetry", "1分钟", "5分钟", "10s")):
+        return True, "risk", ""
+    return True, None, "traffic_rule_condition_review"
 
 
 def fault_state_for(fault_type):
@@ -193,7 +247,7 @@ def classify_traffic(name, category):
         return "net.line.packet_loss.high", "", ""
     if "延迟" in name:
         return "net.line.latency.high", "", ""
-    return object_type, "", "threshold_semantics_unclear"
+    return object_type, "", ""
 
 
 def classify(row):
@@ -268,6 +322,9 @@ def classify(row):
         ambiguity = "unclassified"
 
     scope = "test" if "【测试】" in name or "【自监控勿删】" in name or "告警通道测试" in name else "production"
+    overridden, _, state_ambiguity = traffic_state_override(name, fault_type)
+    if state_ambiguity and not ambiguity:
+        ambiguity = state_ambiguity
     return fault_type, subtype, ambiguity, scope
 
 
@@ -292,7 +349,8 @@ def main():
         "record_uid", "source_rule_id", "rule_name", "source_category", "channel",
         "enabled", "severity_source", "severity_normalized", "candidate_fault_type",
         "fault_type_name", "fault_description", "discriminator", "is_fault_state",
-        "fault_state",
+        "fault_state", "fault_domain", "cross_domain_ref",
+        "source_fault_type", "source_fault_part",
         "subtype", "ambiguity", "analysis_scope", "trigger_signal", "raw_ref",
     ]
     with detail_path.open("w", encoding="utf-8", newline="") as output:
@@ -302,7 +360,21 @@ def main():
             fault_type, subtype, ambiguity, scope = classify(row)
             if scope == "test":
                 continue
-            fault_state = fault_state_for(fault_type)
+            overridden, override_state, state_ambiguity = traffic_state_override(
+                row["rule_name"], fault_type
+            )
+            fault_state = override_state if overridden else fault_state_for(fault_type)
+            if state_ambiguity and not ambiguity:
+                ambiguity = state_ambiguity
+            if not fault_state and not ambiguity:
+                ambiguity = {
+                    "net.card.reboot": "reboot_reason_pending",
+                    "net.device.ecc.error": "ecc_type_unknown",
+                    "net.probe.nqa.fail": "probe_semantics_pending",
+                    "net.security.attack_or_scan": "security_impact_pending",
+                    "net.device.system.abnormal": "external_rule_only",
+                }.get(fault_type, "")
+            observed = row["observed_features"]
             writer.writerow({
                 "record_uid": row["record_uid"],
                 "source_rule_id": row["source_rule_id"],
@@ -316,8 +388,12 @@ def main():
                 "fault_type_name": FAULT_TYPE_DRAFTS[fault_type][0],
                 "fault_description": FAULT_TYPE_DRAFTS[fault_type][1],
                 "discriminator": FAULT_TYPE_DRAFTS[fault_type][2],
-                "is_fault_state": int(fault_state == "fault"),
+                "is_fault_state": int((fault_state or "") == "fault"),
                 "fault_state": fault_state or "",
+                "fault_domain": "network",
+                "cross_domain_ref": "",
+                "source_fault_type": observed.get("fault_type") or "",
+                "source_fault_part": observed.get("fault_part") or "",
                 "subtype": subtype,
                 "ambiguity": ambiguity,
                 "analysis_scope": scope,
@@ -328,25 +404,44 @@ def main():
     grouped = defaultdict(list)
     for row in rows:
         fault_type, subtype, ambiguity, scope = classify(row)
+        overridden, override_state, state_ambiguity = traffic_state_override(
+            row["rule_name"], fault_type
+        )
+        if overridden:
+            fault_state = override_state
+        else:
+            fault_state = fault_state_for(fault_type)
+        if state_ambiguity and not ambiguity:
+            ambiguity = state_ambiguity
+        if not fault_state and not ambiguity:
+            ambiguity = {
+                "net.card.reboot": "reboot_reason_pending",
+                "net.device.ecc.error": "ecc_type_unknown",
+                "net.probe.nqa.fail": "probe_semantics_pending",
+                "net.security.attack_or_scan": "security_impact_pending",
+                "net.device.system.abnormal": "external_rule_only",
+            }.get(fault_type, "")
         if scope == "production":
-            grouped[fault_type].append((row, subtype, ambiguity, fault_state_for(fault_type)))
+            grouped[fault_type].append((row, subtype, ambiguity, fault_state))
     summary_fields = [
         "domain", "candidate_fault_type", "rule_count", "enabled_count",
         "fault_type_name", "fault_description", "discriminator", "is_fault_state",
         "fault_rule_count", "enabled_fault_rule_count", "fault_state",
-        "state_is_mixed", "state_distribution",
+        "state_is_mixed", "state_distribution", "state_distribution_in_domain",
+        "cross_domain_state_distribution", "fault_domain", "cross_domain_refs",
+        "cross_domain_rule_count",
         "source_categories", "max_severity_normalized", "example_rules", "ambiguity_count",
     ]
     with summary_path.open("w", encoding="utf-8", newline="") as output:
         writer = csv.DictWriter(output, fieldnames=summary_fields)
         writer.writeheader()
         for fault_type, items in sorted(grouped.items()):
-            state_counts = Counter(item[3] or "null" for item in items)
+            state_counts = Counter(item[3] or "" for item in items)
             fault_state = state_counts.most_common(1)[0][0]
             state_distribution = "|".join(
-                f"{state}:{count}" for state, count in sorted(
+                f"{state or 'unresolved'}:{count}" for state, count in sorted(
                     state_counts.items(),
-                    key=lambda item: ("null" == item[0], item[0]),
+                    key=lambda item: (item[0] == "", item[0]),
                 )
             )
             mixed = len(state_counts) > 1
@@ -361,9 +456,14 @@ def main():
                 "enabled_fault_rule_count": sum(
                     item[0]["status"]["enabled"] and item[3] == "fault" for item in items
                 ),
-                "fault_state": fault_state,
+                "fault_state": "" if mixed else fault_state,
                 "state_is_mixed": int(mixed),
                 "state_distribution": state_distribution,
+                "state_distribution_in_domain": state_distribution,
+                "cross_domain_state_distribution": "",
+                "fault_domain": "network",
+                "cross_domain_refs": "",
+                "cross_domain_rule_count": 0,
                 "rule_count": len(items),
                 "enabled_count": sum(item[0]["status"]["enabled"] for item in items),
                 "source_categories": "|".join(sorted({item[0]["source_category"] for item in items})),
@@ -374,7 +474,10 @@ def main():
                 "ambiguity_count": sum(bool(item[2]) for item in items),
             })
     production_count = sum(classify(row)[3] == "production" for row in rows)
-    print(f"网络生产规则草稿 {production_count} 条写入 {detail_path}")
+    non_alarm_count = sum(classify(row)[3] == "non_alarm" for row in rows)
+    print(
+        f"网络生产告警规则 {production_count} 条、非告警规则 {non_alarm_count} 条写入 {detail_path}"
+    )
     print(f"生产规则候选类型统计 {len(grouped)} 个写入 {summary_path}")
 
 
