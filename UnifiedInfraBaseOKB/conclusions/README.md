@@ -6,6 +6,7 @@
 
 - [L2 结构基线结论](l2-structure-baseline.md)
 - [告警到场景与传播结论](alert-to-scenario-and-propagation.md)
+- [Candidate、Family 与 L2 的区别](type-layer-semantics.md)
 - [L2 类型总表](l2-types.csv)
 - [服务器 L2 类型投影](server-l2-types.csv)
 - [服务器告警规则投影](server-alert-rules.csv)
