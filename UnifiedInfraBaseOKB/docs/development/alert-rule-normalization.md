@@ -51,6 +51,7 @@ python3 UnifiedInfraBaseOKB/tools/generate_fault_state_dictionary.py
 python3 UnifiedInfraBaseOKB/tools/export_l2_type_draft.py
 python3 UnifiedInfraBaseOKB/tools/build_l2_scenario_skeleton.py
 python3 UnifiedInfraBaseOKB/tools/export_l2_human_overview.py
+python3 UnifiedInfraBaseOKB/tools/export_l2_conclusions.py
 ```
 
 只抓一个来源时使用 `--source cloudbee`、`--source netops` 或 `--source dci`。默认分页 50 条、页间等待 0.5 秒、超时 30 秒。
