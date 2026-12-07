@@ -225,14 +225,12 @@
     },
     {
       "scenario_id": "sc_forwarding_table_reachability",
-      "name": "转发表到节点可达性",
-      "description": "转发表异常影响受影响前缀或目的地的通道可达性，不默认实体化为节点不可达。",
+      "name": "转发表到通道可达性",
+      "description": "转发表异常影响受影响前缀或目的地的通道可达性；控制面资源压力仅作风险标注。",
       "involved_types": [
         "infra.network.forwarding_table_failure",
         "infra.network.channel_reachability_failure",
-        "infra.network.control_plane_resource_pressure",
-        "infra.network.firewall_ha_failure",
-        "infra.network.firewall_tunnel_failure"
+        "infra.network.control_plane_resource_pressure"
       ]
     },
     {
@@ -243,6 +241,15 @@
         "infra.compute.memory_ecc_error",
         "infra.compute.memory_slot_loss",
         "infra.compute.memory_failure"
+      ]
+    },
+    {
+      "scenario_id": "sc_firewall_ha_tunnel_failure",
+      "name": "防火墙 HA 到隧道故障",
+      "description": "防火墙 HA 主备切换失败或双节点不可用时，依赖该 HA 对的隧道出现故障。",
+      "involved_types": [
+        "infra.network.firewall_ha_failure",
+        "infra.network.firewall_tunnel_failure"
       ]
     }
   ]

@@ -71,7 +71,7 @@
       "relation_id": "rel_diesel_002"
     },
     {
-      "scenario_id": "sc_forwarding_table_reachability",
+      "scenario_id": "sc_firewall_ha_tunnel_failure",
       "relation_id": "rel_firewall_ha_001"
     },
     {
