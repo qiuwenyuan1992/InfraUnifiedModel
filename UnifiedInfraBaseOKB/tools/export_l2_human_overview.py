@@ -282,7 +282,7 @@ def main():
 
     output.append("## 规则级溯源")
     output.append("")
-    output.append("完整规则级视图见 [l2_alert_lineage.csv](../generated/review/l2_alert_lineage.csv)。")
+    output.append("完整规则级视图见 [l2_alert_lineage.csv](../generated/review/l2_alert_lineage.csv)。当前结论摘要见 [conclusions](../../conclusions/README.md)。")
     output.append("链路为 `record_uid/source_rule_id → candidate_fault_type → L2 type → scenario → relation → condition`；"
                   "`relation_conditions` 按 `relation_id:condition_id,condition_id` 保留边与条件的对应关系。")
     output.append("")
