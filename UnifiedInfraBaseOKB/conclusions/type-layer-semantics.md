@@ -77,6 +77,81 @@ L2 type 用于跨系统建模，是场景、关系、条件和根因传播的载
 - recovery / protective 状态事件不建 L2 故障本体；
 - 少数传播知识需要的推断型 L2 可以没有 candidate 来源。
 
+## 跨域传播
+
+跨域传播分两层理解：入口收敛和对象域传播。
+
+### 入口收敛：不同来源域进入同一 L2
+
+不同来源域的 candidate 可以收敛到同一个 L2 本体。此时跨域发生在“告警入口 → L2”阶段，而不是 L2 传播阶段。
+
+以 `infra.power.device_module_failure` 为例：
+
+```text
+server.psu.fault
+  → infra.power.device_module_failure
+
+net.device.psu.fault
+  → infra.power.device_module_failure
+```
+
+真实规则示例：
+
+```text
+cloudbee:2099  T62cpqhepowerfailureerror_JI
+  → server.system.power_loss
+  → infra.power.device_power_loss
+
+dci:1834       【液冷】CDU供电异常
+  → dci.liquid_cooling.cdu.power.abnormal
+  → infra.power.device_power_loss
+```
+
+这两个来源域不同，但 L2 本体相同，都是设备掉电。跨域收敛的判断依据是故障本体，不是来源系统。
+
+### 对象域传播：L2 本体之间跨域
+
+L2 之间可以跨对象域传播，例如：
+
+```text
+infra.power.device_power_loss
+  ──trigger [node_is_same_device, independent_data_plane_or_multi_probe_failure]──▶
+infra.network.node_reachability_failure
+```
+
+这表示供电对象域的设备掉电传播到网络可达性对象域的节点不可达。
+
+另一个例子：
+
+```text
+infra.network.link_quality_degrade
+  ──trigger [same_channel_path, channel_quality_threshold_exceeded]──▶
+infra.network.channel_quality_degrade
+```
+
+这个例子虽然都在 `infra.network` 命名空间下，但对象层级从链路层传播到通道层，同样是跨层级传播。
+
+### 跨域共享类型
+
+部分 L2 类型本身由多个来源域共同构成，例如：
+
+| L2 类型 | 来源 candidate | 来源域 |
+|---|---|---|
+| `infra.power.device_module_failure` | `server.psu.fault` / `net.device.psu.fault` | server / network |
+| `infra.network.link_quality_degrade` | `server.nic.link.crc_error` / `net.port.crc_error` 等 | server / network |
+| `infra.management.channel_failure` | `net.management.snmp.abnormal` / `dci.liquid_cooling.cdu.communication.abnormal` | network / dci |
+| `infra.power.device_power_loss` | `server.system.power_loss` / `dci.liquid_cooling.cdu.power.abnormal` | server / dci |
+
+这些类型会在对应的分域结论 CSV 中重复出现。重复出现表示该 L2 包含该来源域 candidate，不表示存在两个不同的 L2 本体。
+
+### 跨域传播边界
+
+- 跨域传播必须发生在 L2 本体之间，不能从原始规则或 candidate 直接跨域；
+- 传播必须满足边上的条件；
+- 部分路径、前缀或网段受影响时，默认指向通道可达性，不直接实体化为节点不可达；
+- 管理面观测缺失不写成节点可达性故障；
+- trigger 才参与根因传播，risk / indicate 只作标注。
+
 ## 实际规则示例
 
 ### 网络域：端口 CRC 规则
