@@ -1,0 +1,249 @@
+{
+  "schema": "baseokb.l2.scenarios/v1",
+  "model_version": "l2_draft_v0.1",
+  "scenarios": [
+    {
+      "scenario_id": "sc_power_chain",
+      "name": "供电链路中断",
+      "description": "市电或变压器中断后，沿 UPS 输入、UPS 输出、机柜双路掉电传播到服务器掉电。",
+      "involved_types": [
+        "infra.power.facility_supply_interrupt",
+        "infra.power.ups_input_interrupt",
+        "infra.power.ups_output_interrupt",
+        "infra.power.rack_power_loss",
+        "infra.power.device_power_loss"
+      ]
+    },
+    {
+      "scenario_id": "sc_link_reachability",
+      "name": "链路与可达性传播",
+      "description": "光模块健康劣化导致链路质量下降，进一步导致链路中断、通道不可达和节点不可达。",
+      "involved_types": [
+        "infra.network.optical_module_health_degrade",
+        "infra.network.link_quality_degrade",
+        "infra.network.link_failure",
+        "infra.network.channel_reachability_failure",
+        "infra.network.node_reachability_failure",
+        "infra.network.optical_module_failure",
+        "infra.network.ip_address_conflict",
+        "infra.network.vpn_service_failure",
+        "infra.network.nat_service_failure"
+      ]
+    },
+    {
+      "scenario_id": "sc_component_degradation",
+      "name": "部件劣化风险",
+      "description": "物理盘劣化与内存 ECC 错误只作为故障风险标注，不参与因果遍历。",
+      "involved_types": [
+        "infra.storage.disk_degrade",
+        "infra.storage.disk_failure",
+        "infra.compute.memory_ecc_error",
+        "infra.compute.memory_failure",
+        "infra.compute.mainboard_failure",
+        "infra.compute.bus_failure"
+      ]
+    },
+    {
+      "scenario_id": "sc_ups_battery_runtime",
+      "name": "UPS 电池后备",
+      "description": "市电中断后 UPS 电池容量和健康状态影响输出中断风险。",
+      "involved_types": [
+        "infra.power.facility_supply_interrupt",
+        "infra.power.ups_input_interrupt",
+        "infra.power.ups_output_interrupt",
+        "infra.power.battery_capacity_pressure",
+        "infra.power.battery_degrade"
+      ]
+    },
+    {
+      "scenario_id": "sc_rack_pdu_redundancy",
+      "name": "机柜 PDU 冗余",
+      "description": "PDU 单路掉电导致机柜供电冗余丢失，双路掉电导致设备掉电。",
+      "involved_types": [
+        "infra.power.rack_power_redundancy_loss",
+        "infra.power.rack_power_loss",
+        "infra.power.redundancy_loss",
+        "infra.power.device_power_loss"
+      ]
+    },
+    {
+      "scenario_id": "sc_server_psu_redundancy",
+      "name": "服务器 PSU 冗余",
+      "description": "服务器 PSU 故障或掉件导致冗余丢失，冗余耗尽后导致设备掉电。",
+      "involved_types": [
+        "infra.power.device_module_failure",
+        "infra.power.device_module_slot_loss",
+        "infra.power.device_module_health_abnormal",
+        "infra.power.device_module_degrade",
+        "infra.power.redundancy_loss",
+        "infra.power.device_power_loss"
+      ]
+    },
+    {
+      "scenario_id": "sc_cooling_to_overheat",
+      "name": "制冷不足到过热风险",
+      "description": "冷机故障或容量不足导致机房环境异常，进一步形成部件过热风险。",
+      "involved_types": [
+        "infra.cooling.chiller_failure",
+        "infra.cooling.chiller_capacity_pressure",
+        "infra.cooling.environment_abnormal",
+        "infra.thermal.component_overheat",
+        "infra.cooling.fan_failure",
+        "infra.observation.thermal_effect_pending"
+      ]
+    },
+    {
+      "scenario_id": "sc_network_device_power",
+      "name": "网络设备电源到可达性",
+      "description": "网络设备电源模块故障导致设备掉电，并进一步导致节点不可达。",
+      "involved_types": [
+        "infra.power.device_module_failure",
+        "infra.power.device_rail_abnormal",
+        "infra.power.device_power_loss",
+        "infra.network.node_reachability_failure",
+        "infra.power.device_powergood_abnormal"
+      ]
+    },
+    {
+      "scenario_id": "sc_network_card_to_link",
+      "name": "板卡故障到链路中断",
+      "description": "网络板卡故障导致链路中断并影响通道可达性；网卡掉件仅指示可能故障，需独立证据才进入网卡故障。",
+      "involved_types": [
+        "infra.network.card_failure",
+        "infra.network.link_failure",
+        "infra.network.channel_reachability_failure",
+        "infra.network.link_instability",
+        "infra.compute.nic_failure",
+        "infra.compute.nic_slot_loss"
+      ]
+    },
+    {
+      "scenario_id": "sc_wdm_service_failure",
+      "name": "波分层故障到业务通道",
+      "description": "波分硬件、线路、端口或保护异常导致波分业务故障，并影响通道可达性。",
+      "involved_types": [
+        "infra.network.wdm_hardware_failure",
+        "infra.network.wdm_line_failure",
+        "infra.network.wdm_port_failure",
+        "infra.network.wdm_protection_abnormal",
+        "infra.network.wdm_service_failure",
+        "infra.network.channel_reachability_failure"
+      ]
+    },
+    {
+      "scenario_id": "sc_storage_raid_io_failure",
+      "name": "存储与 RAID 到 I/O 路径",
+      "description": "物理盘、RAID 控制器或电池异常导致存储 I/O 路径异常。",
+      "involved_types": [
+        "infra.storage.disk_degrade",
+        "infra.storage.disk_failure",
+        "infra.storage.disk_slot_loss",
+        "infra.storage.raid_controller_failure",
+        "infra.storage.raid_battery_failure",
+        "infra.storage.io_path_abnormal",
+        "infra.storage.enclosure_failure",
+        "infra.storage.disk_health_abnormal"
+      ]
+    },
+    {
+      "scenario_id": "sc_accelerator_interconnect_failure",
+      "name": "加速器互连故障",
+      "description": "加速器互连劣化导致互连故障，并进一步影响加速器硬件故障。",
+      "involved_types": [
+        "infra.compute.accelerator_interconnect_degrade",
+        "infra.compute.accelerator_interconnect_failure",
+        "infra.compute.accelerator_failure",
+        "infra.compute.accelerator_memory_ecc_error",
+        "infra.compute.accelerator_memory_failure",
+        "infra.compute.accelerator_health_degrade"
+      ]
+    },
+    {
+      "scenario_id": "sc_management_observation_gap",
+      "name": "管理通道观测缺口",
+      "description": "管理通道故障仅导致观测可见性下降，不直接推出设备故障。",
+      "involved_types": [
+        "infra.management.channel_failure",
+        "infra.observation.visibility_loss"
+      ]
+    },
+    {
+      "scenario_id": "sc_diesel_backup",
+      "name": "柴发后备风险",
+      "description": "柴发燃油异常或启机失败影响后备供电能力，只作为 UPS 输出中断风险，不用跨代 trigger 表达输出中断。",
+      "involved_types": [
+        "infra.power.facility_supply_interrupt",
+        "infra.power.generator_fuel_level_abnormal",
+        "infra.power.ups_output_interrupt",
+        "infra.power.device_power_loss"
+      ]
+    },
+    {
+      "scenario_id": "sc_cdu_liquid_loop",
+      "name": "CDU 液冷回路",
+      "description": "液冷循环泵故障导致液冷回路劣化，漏液带来设备掉电风险。",
+      "involved_types": [
+        "infra.cooling.liquid_pump_failure",
+        "infra.cooling.liquid_loop_degrade",
+        "infra.cooling.filter_pressure_drop_abnormal",
+        "infra.liquid.leakage",
+        "infra.observation.thermal_effect_pending",
+        "infra.power.device_power_loss"
+      ]
+    },
+    {
+      "scenario_id": "sc_link_flapping_routing",
+      "name": "链路震荡到路由协议",
+      "description": "链路震荡导致 BFD 绑定的控制面会话与路由协议故障，默认影响通道可达性，不直接实体化为节点不可达。",
+      "involved_types": [
+        "infra.network.link_instability",
+        "infra.network.control_plane_session_failure",
+        "infra.network.routing_protocol_failure",
+        "infra.network.channel_reachability_failure"
+      ]
+    },
+    {
+      "scenario_id": "sc_port_congestion_quality",
+      "name": "端口拥塞到通道质量",
+      "description": "端口拥塞导致链路质量下降，并进一步影响通道质量。",
+      "involved_types": [
+        "infra.network.port_congestion",
+        "infra.network.link_quality_degrade",
+        "infra.network.channel_quality_degrade",
+        "infra.network.channel_reachability_failure"
+      ]
+    },
+    {
+      "scenario_id": "sc_switching_control_reachability",
+      "name": "二层控制到可达性",
+      "description": "二层控制异常影响受影响转发路径的通道可达性，节点不可达需要全路径隔离证据。",
+      "involved_types": [
+        "infra.network.switching_control_failure",
+        "infra.network.channel_reachability_failure",
+        "infra.network.link_failure"
+      ]
+    },
+    {
+      "scenario_id": "sc_forwarding_table_reachability",
+      "name": "转发表到节点可达性",
+      "description": "转发表异常影响受影响前缀或目的地的通道可达性，不默认实体化为节点不可达。",
+      "involved_types": [
+        "infra.network.forwarding_table_failure",
+        "infra.network.channel_reachability_failure",
+        "infra.network.control_plane_resource_pressure",
+        "infra.network.firewall_ha_failure",
+        "infra.network.firewall_tunnel_failure"
+      ]
+    },
+    {
+      "scenario_id": "sc_memory_ecc_to_failure",
+      "name": "内存 ECC 到内存故障",
+      "description": "内存 ECC 错误作为内存故障风险；内存掉件仅指示可能故障，需独立证据才进入内存故障。",
+      "involved_types": [
+        "infra.compute.memory_ecc_error",
+        "infra.compute.memory_slot_loss",
+        "infra.compute.memory_failure"
+      ]
+    }
+  ]
+}

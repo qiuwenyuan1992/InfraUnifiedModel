@@ -1,0 +1,65 @@
+{
+  "schema": "baseokb.l2.fixture/v1",
+  "incident_id": "fixture_sc_storage_raid_io_failure_011",
+  "scenario_id": "sc_storage_raid_io_failure",
+  "model_version": "l2_draft_v0.1",
+  "observations": [
+    {
+      "record_uid": "fixture:sc_storage_raid_io_failure-001",
+      "l2_type": "infra.storage.disk_degrade",
+      "scope": "sc_storage_raid_io_failure",
+      "timestamp": "2026-12-07T10:01:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_storage_raid_io_failure-002",
+      "l2_type": "infra.storage.disk_failure",
+      "scope": "sc_storage_raid_io_failure",
+      "timestamp": "2026-12-07T10:02:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_storage_raid_io_failure-003",
+      "l2_type": "infra.storage.disk_slot_loss",
+      "scope": "sc_storage_raid_io_failure",
+      "timestamp": "2026-12-07T10:03:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_storage_raid_io_failure-004",
+      "l2_type": "infra.storage.raid_controller_failure",
+      "scope": "sc_storage_raid_io_failure",
+      "timestamp": "2026-12-07T10:04:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_storage_raid_io_failure-005",
+      "l2_type": "infra.storage.raid_battery_failure",
+      "scope": "sc_storage_raid_io_failure",
+      "timestamp": "2026-12-07T10:05:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_storage_raid_io_failure-006",
+      "l2_type": "infra.storage.io_path_abnormal",
+      "scope": "sc_storage_raid_io_failure",
+      "timestamp": "2026-12-07T10:06:00+08:00"
+    }
+  ],
+  "expected": {
+    "root_keys": [
+      "infra.storage.disk_degrade",
+      "infra.storage.disk_slot_loss",
+      "infra.storage.raid_battery_failure",
+      "infra.storage.raid_controller_failure"
+    ],
+    "propagation_chains": [
+      [
+        "infra.storage.raid_controller_failure",
+        "infra.storage.io_path_abnormal"
+      ]
+    ]
+  },
+  "conditions": {
+    "media_error_growth": true,
+    "array_redundancy_exhausted": true,
+    "same_disk_slot": true,
+    "same_storage_path": true,
+    "write_cache_degraded": true
+  }
+}

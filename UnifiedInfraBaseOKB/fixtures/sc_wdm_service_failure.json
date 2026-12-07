@@ -1,0 +1,81 @@
+{
+  "schema": "baseokb.l2.fixture/v1",
+  "incident_id": "fixture_sc_wdm_service_failure_010",
+  "scenario_id": "sc_wdm_service_failure",
+  "model_version": "l2_draft_v0.1",
+  "observations": [
+    {
+      "record_uid": "fixture:sc_wdm_service_failure-001",
+      "l2_type": "infra.network.wdm_hardware_failure",
+      "scope": "sc_wdm_service_failure",
+      "timestamp": "2026-12-07T10:01:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_wdm_service_failure-002",
+      "l2_type": "infra.network.wdm_line_failure",
+      "scope": "sc_wdm_service_failure",
+      "timestamp": "2026-12-07T10:02:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_wdm_service_failure-003",
+      "l2_type": "infra.network.wdm_port_failure",
+      "scope": "sc_wdm_service_failure",
+      "timestamp": "2026-12-07T10:03:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_wdm_service_failure-004",
+      "l2_type": "infra.network.wdm_protection_abnormal",
+      "scope": "sc_wdm_service_failure",
+      "timestamp": "2026-12-07T10:04:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_wdm_service_failure-005",
+      "l2_type": "infra.network.wdm_service_failure",
+      "scope": "sc_wdm_service_failure",
+      "timestamp": "2026-12-07T10:05:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_wdm_service_failure-006",
+      "l2_type": "infra.network.channel_reachability_failure",
+      "scope": "sc_wdm_service_failure",
+      "timestamp": "2026-12-07T10:06:00+08:00"
+    }
+  ],
+  "expected": {
+    "root_keys": [
+      "infra.network.wdm_hardware_failure",
+      "infra.network.wdm_line_failure",
+      "infra.network.wdm_port_failure",
+      "infra.network.wdm_protection_abnormal"
+    ],
+    "propagation_chains": [
+      [
+        "infra.network.wdm_hardware_failure",
+        "infra.network.wdm_service_failure",
+        "infra.network.channel_reachability_failure"
+      ],
+      [
+        "infra.network.wdm_line_failure",
+        "infra.network.wdm_service_failure",
+        "infra.network.channel_reachability_failure"
+      ],
+      [
+        "infra.network.wdm_port_failure",
+        "infra.network.wdm_service_failure",
+        "infra.network.channel_reachability_failure"
+      ],
+      [
+        "infra.network.wdm_protection_abnormal",
+        "infra.network.wdm_service_failure",
+        "infra.network.channel_reachability_failure"
+      ]
+    ]
+  },
+  "conditions": {
+    "same_wdm_system": true,
+    "same_wdm_line": true,
+    "same_wdm_port": true,
+    "protection_failed": true,
+    "same_channel": true
+  }
+}

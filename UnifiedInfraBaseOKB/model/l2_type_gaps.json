@@ -1,0 +1,77 @@
+{
+  "schema": "baseokb.l2.type_gaps/v1",
+  "model_version": "l2_draft_v0.1",
+  "gaps": [
+    {
+      "gap_type": "infra.compute.node_unavailable",
+      "name": "计算节点不可用",
+      "status": "gap",
+      "evidence_basis": "expert_hypothesis",
+      "definition": "有明确证据的节点宕机、无响应或带外不可用事件。",
+      "excluded_semantics": [
+        "泛化系统异常",
+        "无证据的探活失败",
+        "管理面观测缺口"
+      ],
+      "candidate_upstreams": [
+        "infra.compute.cpu_failure",
+        "infra.compute.mainboard_failure",
+        "infra.power.device_power_loss"
+      ],
+      "reason": "现有 L2 缺少计算节点整体不可用结果本体，不能用网络可达性或任务影响凑链。"
+    },
+    {
+      "gap_type": "infra.compute.node_boot_abnormal",
+      "name": "计算节点启动异常",
+      "status": "gap",
+      "evidence_basis": "expert_hypothesis",
+      "definition": "有启动日志、POST 或 BIOS 证据的启动失败或启动参数异常事件。",
+      "excluded_semantics": [
+        "泛化 OS critical",
+        "正常运行中的状态变化",
+        "无启动证据的电源风险"
+      ],
+      "candidate_upstreams": [
+        "infra.compute.cmos_failure",
+        "infra.power.device_powergood_abnormal",
+        "infra.compute.mainboard_failure"
+      ],
+      "reason": "CMOS、PowerGood 和主板供电自检需要一个明确的启动过程终点，不能直接推成节点不可用。"
+    },
+    {
+      "gap_type": "infra.network.multicast_service_unavailable",
+      "name": "组播业务不可用",
+      "status": "gap",
+      "evidence_basis": "expert_hypothesis",
+      "definition": "依赖组播转发的业务出现明确不可用或组播流中断的事件。",
+      "excluded_semantics": [
+        "单播通道可达性",
+        "泛化组播状态异常",
+        "未确认的组播表项变化"
+      ],
+      "candidate_upstreams": [
+        "infra.network.multicast_service_failure"
+      ],
+      "reason": "组播转发面与单播通道可达性不同本体；若需表达业务影响，应独立建终点。"
+    },
+    {
+      "gap_type": "infra.storage.raid_array_state_abnormal",
+      "name": "RAID 阵列状态异常",
+      "status": "gap",
+      "evidence_basis": "expert_hypothesis",
+      "definition": "RAID 阵列降级、重建、VD 异常或阵列配置状态异常事件。",
+      "excluded_semantics": [
+        "单块物理盘本体故障",
+        "RAID 控制器本体故障",
+        "存储 I/O 路径结果异常",
+        "未确认的阵列配置变化"
+      ],
+      "candidate_upstreams": [
+        "infra.storage.disk_failure",
+        "infra.storage.disk_slot_loss",
+        "infra.storage.raid_controller_failure"
+      ],
+      "reason": "现有存储类型缺少盘故障与 I/O 路径异常之间的阵列状态本体，不能用物理盘故障直接代替整个阵列状态。"
+    }
+  ]
+}

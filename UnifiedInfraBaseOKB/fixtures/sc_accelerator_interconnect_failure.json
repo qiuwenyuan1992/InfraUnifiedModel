@@ -1,0 +1,59 @@
+{
+  "schema": "baseokb.l2.fixture/v1",
+  "incident_id": "fixture_sc_accelerator_interconnect_failure_012",
+  "scenario_id": "sc_accelerator_interconnect_failure",
+  "model_version": "l2_draft_v0.1",
+  "observations": [
+    {
+      "record_uid": "fixture:sc_accelerator_interconnect_failure-001",
+      "l2_type": "infra.compute.accelerator_interconnect_degrade",
+      "scope": "sc_accelerator_interconnect_failure",
+      "timestamp": "2026-12-07T10:01:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_accelerator_interconnect_failure-002",
+      "l2_type": "infra.compute.accelerator_interconnect_failure",
+      "scope": "sc_accelerator_interconnect_failure",
+      "timestamp": "2026-12-07T10:02:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_accelerator_interconnect_failure-003",
+      "l2_type": "infra.compute.accelerator_failure",
+      "scope": "sc_accelerator_interconnect_failure",
+      "timestamp": "2026-12-07T10:03:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_accelerator_interconnect_failure-004",
+      "l2_type": "infra.compute.accelerator_memory_ecc_error",
+      "scope": "sc_accelerator_interconnect_failure",
+      "timestamp": "2026-12-07T10:04:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_accelerator_interconnect_failure-005",
+      "l2_type": "infra.compute.accelerator_memory_failure",
+      "scope": "sc_accelerator_interconnect_failure",
+      "timestamp": "2026-12-07T10:05:00+08:00"
+    }
+  ],
+  "expected": {
+    "root_keys": [
+      "infra.compute.accelerator_interconnect_degrade",
+      "infra.compute.accelerator_memory_ecc_error"
+    ],
+    "propagation_chains": [
+      [
+        "infra.compute.accelerator_interconnect_degrade",
+        "infra.compute.accelerator_interconnect_failure",
+        "infra.compute.accelerator_failure"
+      ]
+    ]
+  },
+  "conditions": {
+    "same_interconnect": true,
+    "interconnect_failure_threshold": true,
+    "same_accelerator": true,
+    "interconnect_redundancy_exhausted": true,
+    "accelerator_function_impacted": true,
+    "ecc_rate_growth": true
+  }
+}

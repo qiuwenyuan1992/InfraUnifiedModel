@@ -1,0 +1,64 @@
+{
+  "schema": "baseokb.l2.fixture/v1",
+  "incident_id": "fixture_sc_server_psu_redundancy_006",
+  "scenario_id": "sc_server_psu_redundancy",
+  "model_version": "l2_draft_v0.1",
+  "observations": [
+    {
+      "record_uid": "fixture:sc_server_psu_redundancy-001",
+      "l2_type": "infra.power.device_module_failure",
+      "scope": "sc_server_psu_redundancy",
+      "timestamp": "2026-12-07T10:01:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_server_psu_redundancy-002",
+      "l2_type": "infra.power.device_module_slot_loss",
+      "scope": "sc_server_psu_redundancy",
+      "timestamp": "2026-12-07T10:02:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_server_psu_redundancy-003",
+      "l2_type": "infra.power.device_module_health_abnormal",
+      "scope": "sc_server_psu_redundancy",
+      "timestamp": "2026-12-07T10:03:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_server_psu_redundancy-004",
+      "l2_type": "infra.power.device_module_degrade",
+      "scope": "sc_server_psu_redundancy",
+      "timestamp": "2026-12-07T10:04:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_server_psu_redundancy-005",
+      "l2_type": "infra.power.redundancy_loss",
+      "scope": "sc_server_psu_redundancy",
+      "timestamp": "2026-12-07T10:05:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_server_psu_redundancy-006",
+      "l2_type": "infra.power.device_power_loss",
+      "scope": "sc_server_psu_redundancy",
+      "timestamp": "2026-12-07T10:06:00+08:00"
+    }
+  ],
+  "expected": {
+    "root_keys": [
+      "infra.power.device_module_degrade",
+      "infra.power.device_module_health_abnormal",
+      "infra.power.device_module_slot_loss"
+    ],
+    "propagation_chains": [
+      [
+        "infra.power.device_module_slot_loss",
+        "infra.power.redundancy_loss"
+      ]
+    ]
+  },
+  "conditions": {
+    "same_device": true,
+    "redundant_psu": true,
+    "health_declining": true,
+    "degrade_worsening": true,
+    "remaining_psu_failed": true
+  }
+}

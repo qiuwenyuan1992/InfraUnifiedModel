@@ -1,0 +1,30 @@
+{
+  "schema": "baseokb.l2.fixture/v1",
+  "incident_id": "fixture_independent_disk_failure_despite_slot_loss_023",
+  "scenario_id": "sc_storage_raid_io_failure",
+  "model_version": "l2_draft_v0.1",
+  "observations": [
+    {
+      "record_uid": "fixture:independent-disk-001",
+      "l2_type": "infra.storage.disk_slot_loss",
+      "scope": "disk-36",
+      "timestamp": "2026-12-07T10:01:00+08:00"
+    },
+    {
+      "record_uid": "fixture:independent-disk-002",
+      "l2_type": "infra.storage.disk_failure",
+      "scope": "disk-36",
+      "timestamp": "2026-12-07T10:02:00+08:00"
+    }
+  ],
+  "expected": {
+    "root_keys": [
+      "infra.storage.disk_slot_loss",
+      "infra.storage.disk_failure"
+    ],
+    "propagation_chains": []
+  },
+  "conditions": {
+    "same_disk_slot": true
+  }
+}

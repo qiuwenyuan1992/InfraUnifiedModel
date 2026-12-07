@@ -137,6 +137,10 @@ def classify(row):
     ambiguity = ""
     state_override = ""
 
+    source_fault_part = row["observed_features"].get("fault_part") or ""
+    if source_fault_part == "CMOS电池":
+        return "server.mainboard_cmos.fault", subtype, ambiguity, "production", "fault"
+
     if any(word in name for word in ("测试不推送", "新标准测试", "大数据测试观察", "【测试】", "【自监控勿删】", "[event]")):
         return "server.external_event.unclassified", subtype, ambiguity, "test", "fault"
     if any(word in name.lower() for word in ("debug", "ce_delta_test", "traptest", "inspurtraptest")):

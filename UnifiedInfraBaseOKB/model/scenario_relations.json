@@ -1,0 +1,306 @@
+{
+  "schema": "baseokb.l2.scenario_relations/v1",
+  "model_version": "l2_draft_v0.1",
+  "relations": [
+    {
+      "scenario_id": "sc_accelerator_interconnect_failure",
+      "relation_id": "rel_accelerator_001"
+    },
+    {
+      "scenario_id": "sc_accelerator_interconnect_failure",
+      "relation_id": "rel_accelerator_002"
+    },
+    {
+      "scenario_id": "sc_accelerator_interconnect_failure",
+      "relation_id": "rel_accelerator_003"
+    },
+    {
+      "scenario_id": "sc_accelerator_interconnect_failure",
+      "relation_id": "rel_accelerator_004"
+    },
+    {
+      "scenario_id": "sc_accelerator_interconnect_failure",
+      "relation_id": "rel_accelerator_health_001"
+    },
+    {
+      "scenario_id": "sc_cdu_liquid_loop",
+      "relation_id": "rel_cdu_001"
+    },
+    {
+      "scenario_id": "sc_cdu_liquid_loop",
+      "relation_id": "rel_cdu_002"
+    },
+    {
+      "scenario_id": "sc_cdu_liquid_loop",
+      "relation_id": "rel_cdu_003"
+    },
+    {
+      "scenario_id": "sc_cdu_liquid_loop",
+      "relation_id": "rel_filter_001"
+    },
+    {
+      "scenario_id": "sc_component_degradation",
+      "relation_id": "rel_bus_001"
+    },
+    {
+      "scenario_id": "sc_component_degradation",
+      "relation_id": "rel_component_001"
+    },
+    {
+      "scenario_id": "sc_component_degradation",
+      "relation_id": "rel_component_002"
+    },
+    {
+      "scenario_id": "sc_cooling_to_overheat",
+      "relation_id": "rel_cooling_001"
+    },
+    {
+      "scenario_id": "sc_cooling_to_overheat",
+      "relation_id": "rel_cooling_002"
+    },
+    {
+      "scenario_id": "sc_cooling_to_overheat",
+      "relation_id": "rel_cooling_003"
+    },
+    {
+      "scenario_id": "sc_cooling_to_overheat",
+      "relation_id": "rel_fan_001"
+    },
+    {
+      "scenario_id": "sc_diesel_backup",
+      "relation_id": "rel_diesel_002"
+    },
+    {
+      "scenario_id": "sc_forwarding_table_reachability",
+      "relation_id": "rel_firewall_ha_001"
+    },
+    {
+      "scenario_id": "sc_forwarding_table_reachability",
+      "relation_id": "rel_forward_001"
+    },
+    {
+      "scenario_id": "sc_forwarding_table_reachability",
+      "relation_id": "rel_forward_002"
+    },
+    {
+      "scenario_id": "sc_link_flapping_routing",
+      "relation_id": "rel_flap_route_001"
+    },
+    {
+      "scenario_id": "sc_link_flapping_routing",
+      "relation_id": "rel_flap_route_002"
+    },
+    {
+      "scenario_id": "sc_link_flapping_routing",
+      "relation_id": "rel_flap_route_003"
+    },
+    {
+      "scenario_id": "sc_link_reachability",
+      "relation_id": "rel_ip_conflict_channel_001"
+    },
+    {
+      "scenario_id": "sc_link_reachability",
+      "relation_id": "rel_link_001"
+    },
+    {
+      "scenario_id": "sc_link_reachability",
+      "relation_id": "rel_link_002"
+    },
+    {
+      "scenario_id": "sc_link_reachability",
+      "relation_id": "rel_link_003"
+    },
+    {
+      "scenario_id": "sc_link_reachability",
+      "relation_id": "rel_link_004"
+    },
+    {
+      "scenario_id": "sc_link_reachability",
+      "relation_id": "rel_nat_service_channel_001"
+    },
+    {
+      "scenario_id": "sc_link_reachability",
+      "relation_id": "rel_optical_failure_001"
+    },
+    {
+      "scenario_id": "sc_link_reachability",
+      "relation_id": "rel_vpn_service_channel_001"
+    },
+    {
+      "scenario_id": "sc_management_observation_gap",
+      "relation_id": "rel_management_001"
+    },
+    {
+      "scenario_id": "sc_memory_ecc_to_failure",
+      "relation_id": "rel_component_002"
+    },
+    {
+      "scenario_id": "sc_memory_ecc_to_failure",
+      "relation_id": "rel_memory_002"
+    },
+    {
+      "scenario_id": "sc_network_card_to_link",
+      "relation_id": "rel_card_001"
+    },
+    {
+      "scenario_id": "sc_network_card_to_link",
+      "relation_id": "rel_card_003"
+    },
+    {
+      "scenario_id": "sc_network_card_to_link",
+      "relation_id": "rel_link_003"
+    },
+    {
+      "scenario_id": "sc_network_card_to_link",
+      "relation_id": "rel_nic_001"
+    },
+    {
+      "scenario_id": "sc_network_card_to_link",
+      "relation_id": "rel_nic_slot_001"
+    },
+    {
+      "scenario_id": "sc_network_device_power",
+      "relation_id": "rel_net_power_001"
+    },
+    {
+      "scenario_id": "sc_network_device_power",
+      "relation_id": "rel_net_power_002"
+    },
+    {
+      "scenario_id": "sc_network_device_power",
+      "relation_id": "rel_net_power_003"
+    },
+    {
+      "scenario_id": "sc_network_device_power",
+      "relation_id": "rel_powergood_power_loss_001"
+    },
+    {
+      "scenario_id": "sc_port_congestion_quality",
+      "relation_id": "rel_congestion_001"
+    },
+    {
+      "scenario_id": "sc_port_congestion_quality",
+      "relation_id": "rel_congestion_002"
+    },
+    {
+      "scenario_id": "sc_port_congestion_quality",
+      "relation_id": "rel_congestion_003"
+    },
+    {
+      "scenario_id": "sc_power_chain",
+      "relation_id": "rel_power_001"
+    },
+    {
+      "scenario_id": "sc_power_chain",
+      "relation_id": "rel_power_002"
+    },
+    {
+      "scenario_id": "sc_power_chain",
+      "relation_id": "rel_power_003"
+    },
+    {
+      "scenario_id": "sc_power_chain",
+      "relation_id": "rel_power_004"
+    },
+    {
+      "scenario_id": "sc_rack_pdu_redundancy",
+      "relation_id": "rel_power_004"
+    },
+    {
+      "scenario_id": "sc_rack_pdu_redundancy",
+      "relation_id": "rel_rack_pdu_001"
+    },
+    {
+      "scenario_id": "sc_server_psu_redundancy",
+      "relation_id": "rel_server_psu_001"
+    },
+    {
+      "scenario_id": "sc_server_psu_redundancy",
+      "relation_id": "rel_server_psu_002"
+    },
+    {
+      "scenario_id": "sc_server_psu_redundancy",
+      "relation_id": "rel_server_psu_003"
+    },
+    {
+      "scenario_id": "sc_server_psu_redundancy",
+      "relation_id": "rel_server_psu_004"
+    },
+    {
+      "scenario_id": "sc_server_psu_redundancy",
+      "relation_id": "rel_server_psu_005"
+    },
+    {
+      "scenario_id": "sc_storage_raid_io_failure",
+      "relation_id": "rel_component_001"
+    },
+    {
+      "scenario_id": "sc_storage_raid_io_failure",
+      "relation_id": "rel_disk_predictive_failure_001"
+    },
+    {
+      "scenario_id": "sc_storage_raid_io_failure",
+      "relation_id": "rel_enclosure_001"
+    },
+    {
+      "scenario_id": "sc_storage_raid_io_failure",
+      "relation_id": "rel_storage_002"
+    },
+    {
+      "scenario_id": "sc_storage_raid_io_failure",
+      "relation_id": "rel_storage_003"
+    },
+    {
+      "scenario_id": "sc_storage_raid_io_failure",
+      "relation_id": "rel_storage_004"
+    },
+    {
+      "scenario_id": "sc_storage_raid_io_failure",
+      "relation_id": "rel_storage_005"
+    },
+    {
+      "scenario_id": "sc_switching_control_reachability",
+      "relation_id": "rel_switch_001"
+    },
+    {
+      "scenario_id": "sc_switching_control_reachability",
+      "relation_id": "rel_switch_002"
+    },
+    {
+      "scenario_id": "sc_ups_battery_runtime",
+      "relation_id": "rel_power_001"
+    },
+    {
+      "scenario_id": "sc_ups_battery_runtime",
+      "relation_id": "rel_power_002"
+    },
+    {
+      "scenario_id": "sc_ups_battery_runtime",
+      "relation_id": "rel_ups_battery_003"
+    },
+    {
+      "scenario_id": "sc_ups_battery_runtime",
+      "relation_id": "rel_ups_battery_004"
+    },
+    {
+      "scenario_id": "sc_wdm_service_failure",
+      "relation_id": "rel_wdm_001"
+    },
+    {
+      "scenario_id": "sc_wdm_service_failure",
+      "relation_id": "rel_wdm_002"
+    },
+    {
+      "scenario_id": "sc_wdm_service_failure",
+      "relation_id": "rel_wdm_003"
+    },
+    {
+      "scenario_id": "sc_wdm_service_failure",
+      "relation_id": "rel_wdm_004"
+    },
+    {
+      "scenario_id": "sc_wdm_service_failure",
+      "relation_id": "rel_wdm_005"
+    }
+  ]
+}

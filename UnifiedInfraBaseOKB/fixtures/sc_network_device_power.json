@@ -1,0 +1,52 @@
+{
+  "schema": "baseokb.l2.fixture/v1",
+  "incident_id": "fixture_sc_network_device_power_008",
+  "scenario_id": "sc_network_device_power",
+  "model_version": "l2_draft_v0.1",
+  "observations": [
+    {
+      "record_uid": "fixture:sc_network_device_power-001",
+      "l2_type": "infra.power.device_module_failure",
+      "scope": "sc_network_device_power",
+      "timestamp": "2026-12-07T10:01:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_network_device_power-002",
+      "l2_type": "infra.power.device_rail_abnormal",
+      "scope": "sc_network_device_power",
+      "timestamp": "2026-12-07T10:02:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_network_device_power-003",
+      "l2_type": "infra.power.device_power_loss",
+      "scope": "sc_network_device_power",
+      "timestamp": "2026-12-07T10:03:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_network_device_power-004",
+      "l2_type": "infra.network.node_reachability_failure",
+      "scope": "sc_network_device_power",
+      "timestamp": "2026-12-07T10:04:00+08:00"
+    }
+  ],
+  "expected": {
+    "root_keys": [
+      "infra.power.device_module_failure",
+      "infra.power.device_rail_abnormal"
+    ],
+    "propagation_chains": [
+      [
+        "infra.power.device_module_failure",
+        "infra.power.device_power_loss",
+        "infra.network.node_reachability_failure"
+      ]
+    ]
+  },
+  "conditions": {
+    "same_device": true,
+    "psu_redundancy_exhausted": true,
+    "rail_abnormal_sustained": true,
+    "node_is_same_device": true,
+    "independent_data_plane_or_multi_probe_failure": true
+  }
+}

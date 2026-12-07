@@ -1,0 +1,49 @@
+{
+  "schema": "baseokb.l2.fixture/v1",
+  "incident_id": "fixture_sc_cooling_to_overheat_007",
+  "scenario_id": "sc_cooling_to_overheat",
+  "model_version": "l2_draft_v0.1",
+  "observations": [
+    {
+      "record_uid": "fixture:sc_cooling_to_overheat-001",
+      "l2_type": "infra.cooling.chiller_failure",
+      "scope": "sc_cooling_to_overheat",
+      "timestamp": "2026-12-07T10:01:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_cooling_to_overheat-002",
+      "l2_type": "infra.cooling.chiller_capacity_pressure",
+      "scope": "sc_cooling_to_overheat",
+      "timestamp": "2026-12-07T10:02:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_cooling_to_overheat-003",
+      "l2_type": "infra.cooling.environment_abnormal",
+      "scope": "sc_cooling_to_overheat",
+      "timestamp": "2026-12-07T10:03:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_cooling_to_overheat-004",
+      "l2_type": "infra.thermal.component_overheat",
+      "scope": "sc_cooling_to_overheat",
+      "timestamp": "2026-12-07T10:04:00+08:00"
+    }
+  ],
+  "expected": {
+    "root_keys": [
+      "infra.cooling.chiller_capacity_pressure",
+      "infra.cooling.chiller_failure"
+    ],
+    "propagation_chains": [
+      [
+        "infra.cooling.chiller_failure",
+        "infra.cooling.environment_abnormal"
+      ]
+    ]
+  },
+  "conditions": {
+    "cooling_redundancy_exhausted": true,
+    "capacity_near_limit": true,
+    "temperature_trend_rising": true
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "schema": "baseokb.l2.fixture/v1",
+  "incident_id": "fixture_sc_rack_pdu_redundancy_005",
+  "scenario_id": "sc_rack_pdu_redundancy",
+  "model_version": "l2_draft_v0.1",
+  "observations": [
+    {
+      "record_uid": "fixture:sc_rack_pdu_redundancy-001",
+      "l2_type": "infra.power.rack_power_redundancy_loss",
+      "scope": "sc_rack_pdu_redundancy",
+      "timestamp": "2026-12-07T10:01:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_rack_pdu_redundancy-002",
+      "l2_type": "infra.power.rack_power_loss",
+      "scope": "sc_rack_pdu_redundancy",
+      "timestamp": "2026-12-07T10:02:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_rack_pdu_redundancy-003",
+      "l2_type": "infra.power.redundancy_loss",
+      "scope": "sc_rack_pdu_redundancy",
+      "timestamp": "2026-12-07T10:03:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_rack_pdu_redundancy-004",
+      "l2_type": "infra.power.device_power_loss",
+      "scope": "sc_rack_pdu_redundancy",
+      "timestamp": "2026-12-07T10:04:00+08:00"
+    }
+  ],
+  "expected": {
+    "root_keys": [
+      "infra.power.rack_power_loss",
+      "infra.power.rack_power_redundancy_loss"
+    ],
+    "propagation_chains": [
+      [
+        "infra.power.rack_power_loss",
+        "infra.power.device_power_loss"
+      ],
+      [
+        "infra.power.rack_power_redundancy_loss",
+        "infra.power.redundancy_loss"
+      ]
+    ]
+  },
+  "conditions": {
+    "same_rack": true,
+    "device_fed_by_pdu": true,
+    "device_has_redundant_feeds": true
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "schema": "baseokb.l2.fixture/v1",
+  "incident_id": "fixture_sc_link_reachability_002",
+  "scenario_id": "sc_link_reachability",
+  "model_version": "l2_draft_v0.1",
+  "observations": [
+    {
+      "record_uid": "fixture:sc_link_reachability-001",
+      "l2_type": "infra.network.optical_module_health_degrade",
+      "scope": "sc_link_reachability",
+      "timestamp": "2026-12-07T10:01:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_link_reachability-002",
+      "l2_type": "infra.network.link_quality_degrade",
+      "scope": "sc_link_reachability",
+      "timestamp": "2026-12-07T10:02:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_link_reachability-003",
+      "l2_type": "infra.network.link_failure",
+      "scope": "sc_link_reachability",
+      "timestamp": "2026-12-07T10:03:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_link_reachability-004",
+      "l2_type": "infra.network.channel_reachability_failure",
+      "scope": "sc_link_reachability",
+      "timestamp": "2026-12-07T10:04:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_link_reachability-005",
+      "l2_type": "infra.network.node_reachability_failure",
+      "scope": "sc_link_reachability",
+      "timestamp": "2026-12-07T10:05:00+08:00"
+    }
+  ],
+  "expected": {
+    "root_keys": [
+      "infra.network.optical_module_health_degrade"
+    ],
+    "propagation_chains": [
+      [
+        "infra.network.optical_module_health_degrade",
+        "infra.network.link_quality_degrade",
+        "infra.network.link_failure",
+        "infra.network.channel_reachability_failure",
+        "infra.network.node_reachability_failure"
+      ]
+    ]
+  },
+  "conditions": {
+    "same_interface": true,
+    "quality_below_threshold": true,
+    "in_channel_path": true,
+    "all_channels_down": true
+  }
+}

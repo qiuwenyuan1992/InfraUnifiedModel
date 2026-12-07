@@ -1,0 +1,37 @@
+{
+  "schema": "baseokb.l2.fixture/v1",
+  "incident_id": "fixture_sc_memory_ecc_to_failure_020",
+  "scenario_id": "sc_memory_ecc_to_failure",
+  "model_version": "l2_draft_v0.1",
+  "observations": [
+    {
+      "record_uid": "fixture:sc_memory_ecc_to_failure-001",
+      "l2_type": "infra.compute.memory_ecc_error",
+      "scope": "sc_memory_ecc_to_failure",
+      "timestamp": "2026-12-07T10:01:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_memory_ecc_to_failure-002",
+      "l2_type": "infra.compute.memory_slot_loss",
+      "scope": "sc_memory_ecc_to_failure",
+      "timestamp": "2026-12-07T10:02:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_memory_ecc_to_failure-003",
+      "l2_type": "infra.compute.memory_failure",
+      "scope": "sc_memory_ecc_to_failure",
+      "timestamp": "2026-12-07T10:03:00+08:00"
+    }
+  ],
+  "expected": {
+    "root_keys": [
+      "infra.compute.memory_ecc_error",
+      "infra.compute.memory_slot_loss"
+    ],
+    "propagation_chains": []
+  },
+  "conditions": {
+    "ecc_rate_growth": true,
+    "same_dimm_slot": true
+  }
+}

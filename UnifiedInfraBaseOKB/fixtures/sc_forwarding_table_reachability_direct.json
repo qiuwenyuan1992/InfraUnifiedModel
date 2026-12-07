@@ -1,0 +1,36 @@
+{
+  "schema": "baseokb.l2.fixture/v1",
+  "incident_id": "fixture_sc_forwarding_table_reachability_021",
+  "scenario_id": "sc_forwarding_table_reachability",
+  "model_version": "l2_draft_v0.1",
+  "observations": [
+    {
+      "record_uid": "fixture:sc_forwarding_table_reachability-101",
+      "l2_type": "infra.network.forwarding_table_failure",
+      "scope": "sc_forwarding_table_reachability",
+      "timestamp": "2026-12-07T10:01:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_forwarding_table_reachability-102",
+      "l2_type": "infra.network.channel_reachability_failure",
+      "scope": "sc_forwarding_table_reachability",
+      "timestamp": "2026-12-07T10:02:00+08:00"
+    }
+  ],
+  "expected": {
+    "root_keys": [
+      "infra.network.forwarding_table_failure"
+    ],
+    "propagation_chains": [
+      [
+        "infra.network.forwarding_table_failure",
+        "infra.network.channel_reachability_failure"
+      ]
+    ]
+  },
+  "conditions": {
+    "in_channel_path": true,
+    "affected_prefix_or_destination": true,
+    "forwarding_loss_confirmed": true
+  }
+}

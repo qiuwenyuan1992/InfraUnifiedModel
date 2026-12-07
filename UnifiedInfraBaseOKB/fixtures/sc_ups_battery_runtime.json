@@ -1,0 +1,60 @@
+{
+  "schema": "baseokb.l2.fixture/v1",
+  "incident_id": "fixture_sc_ups_battery_runtime_004",
+  "scenario_id": "sc_ups_battery_runtime",
+  "model_version": "l2_draft_v0.1",
+  "observations": [
+    {
+      "record_uid": "fixture:sc_ups_battery_runtime-001",
+      "l2_type": "infra.power.facility_supply_interrupt",
+      "scope": "sc_ups_battery_runtime",
+      "timestamp": "2026-12-07T10:01:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_ups_battery_runtime-002",
+      "l2_type": "infra.power.ups_input_interrupt",
+      "scope": "sc_ups_battery_runtime",
+      "timestamp": "2026-12-07T10:02:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_ups_battery_runtime-003",
+      "l2_type": "infra.power.ups_output_interrupt",
+      "scope": "sc_ups_battery_runtime",
+      "timestamp": "2026-12-07T10:03:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_ups_battery_runtime-004",
+      "l2_type": "infra.power.battery_capacity_pressure",
+      "scope": "sc_ups_battery_runtime",
+      "timestamp": "2026-12-07T10:04:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_ups_battery_runtime-005",
+      "l2_type": "infra.power.battery_degrade",
+      "scope": "sc_ups_battery_runtime",
+      "timestamp": "2026-12-07T10:05:00+08:00"
+    }
+  ],
+  "expected": {
+    "root_keys": [
+      "infra.power.battery_capacity_pressure",
+      "infra.power.battery_degrade",
+      "infra.power.facility_supply_interrupt"
+    ],
+    "propagation_chains": [
+      [
+        "infra.power.facility_supply_interrupt",
+        "infra.power.ups_input_interrupt",
+        "infra.power.ups_output_interrupt"
+      ]
+    ]
+  },
+  "conditions": {
+    "same_power_path": true,
+    "battery_runtime_exhausted": true,
+    "capacity_below_runtime_requirement": true,
+    "battery_health_below_threshold": true,
+    "ups_no_bypass": true,
+    "same_rack": true
+  }
+}
