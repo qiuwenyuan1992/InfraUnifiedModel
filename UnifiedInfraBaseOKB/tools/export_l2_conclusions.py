@@ -64,46 +64,49 @@ def main():
         "candidate_count", "rule_count", "enabled_count", "semantic_role",
         "scenario_ids", "outgoing_relations", "evidence_basis", "incident_support_count",
     ]
-    with (CONCLUSION_DIR / "l2-types.csv").open("w", encoding="utf-8", newline="") as output:
-        writer = csv.DictWriter(output, fieldnames=type_fields)
-        writer.writeheader()
-        for type_row in types:
-            l2_type = type_row["l2_type"]
-            writer.writerow({
-                "l2_type": l2_type,
-                "l2_name": type_row["l2_name"],
-                "origin": "inferred" if type_row["evidence_basis"] == "expert_hypothesis" else "alert_rules",
-                "domains": type_row["domains"],
-                "candidate_types": type_row["candidate_types"],
-                "candidate_count": type_row["candidate_count"],
-                "rule_count": type_row["rule_count"],
-                "enabled_count": type_row["enabled_count"],
-                "semantic_role": coverage[l2_type]["semantic_role"],
-                "scenario_ids": "|".join(sorted(scenarios_by_type[l2_type])),
-                "outgoing_relations": outgoing_text(relations_by_from[l2_type]),
-                "evidence_basis": type_row["evidence_basis"],
-                "incident_support_count": type_row["incident_support_count"],
-            })
+    type_output = (CONCLUSION_DIR / "l2-types.csv").open("w", encoding="utf-8", newline="\n")
+    writer = csv.DictWriter(type_output, fieldnames=type_fields, lineterminator="\n")
+    writer.writeheader()
+    for type_row in types:
+        l2_type = type_row["l2_type"]
+        writer.writerow({
+            "l2_type": l2_type,
+            "l2_name": type_row["l2_name"],
+            "origin": "inferred" if type_row["evidence_basis"] == "expert_hypothesis" else "alert_rules",
+            "domains": type_row["domains"],
+            "candidate_types": type_row["candidate_types"],
+            "candidate_count": type_row["candidate_count"],
+            "rule_count": type_row["rule_count"],
+            "enabled_count": type_row["enabled_count"],
+            "semantic_role": coverage[l2_type]["semantic_role"],
+            "scenario_ids": "|".join(sorted(scenarios_by_type[l2_type])),
+            "outgoing_relations": outgoing_text(relations_by_from[l2_type]),
+            "evidence_basis": type_row["evidence_basis"],
+            "incident_support_count": type_row["incident_support_count"],
+        })
+    type_output.close()
 
-    network_candidates = {
-        row["candidate_fault_type"] for row in mapping_rows
-        if row["domain"] == "network" and row["l2_decision"] == "map_to_l2"
-    }
-    network_l2_types = {
-        row["l2_type"] for row in mapping_rows
-        if row["domain"] == "network" and row["l2_decision"] == "map_to_l2"
-    }
-
-    network_type_fields = [
+    domain_type_fields = [
         "l2_type", "l2_name", "domains", "candidate_fault_type", "candidate_fault_state",
-        "network_rule_count", "network_enabled_count", "l2_rule_count", "l2_enabled_count",
+        "domain_rule_count", "domain_enabled_count", "l2_rule_count", "l2_enabled_count",
         "semantic_role", "scenario_ids", "outgoing_relations", "evidence_basis",
         "incident_support_count",
     ]
-    with (CONCLUSION_DIR / "network-l2-types.csv").open("w", encoding="utf-8", newline="") as output:
-        writer = csv.DictWriter(output, fieldnames=network_type_fields)
+    domain_rule_fields = [
+        "record_uid", "source_rule_id", "rule_name", "channel", "enabled",
+        "candidate_fault_type", "family_type", "fault_state", "l2_type", "l2_name",
+        "semantic_role", "scenario_ids", "outgoing_relations", "evidence_basis",
+        "incident_support_count", "raw_ref",
+    ]
+    for domain in ("server", "network", "dci"):
+        domain_l2_types = {
+            row["l2_type"] for row in mapping_rows
+            if row["domain"] == domain and row["l2_decision"] == "map_to_l2"
+        }
+        domain_type_output = (CONCLUSION_DIR / f"{domain}-l2-types.csv").open("w", encoding="utf-8", newline="\n")
+        writer = csv.DictWriter(domain_type_output, fieldnames=domain_type_fields, lineterminator="\n")
         writer.writeheader()
-        for l2_type in sorted(network_l2_types):
+        for l2_type in sorted(domain_l2_types):
             type_row = next(row for row in types if row["l2_type"] == l2_type)
             candidates = mapping_by_l2[l2_type]
             for candidate in candidates:
@@ -113,8 +116,8 @@ def main():
                     "domains": type_row["domains"],
                     "candidate_fault_type": candidate["candidate_fault_type"],
                     "candidate_fault_state": candidate["candidate_fault_state"],
-                    "network_rule_count": candidate["rule_count"] if candidate["domain"] == "network" else 0,
-                    "network_enabled_count": candidate["enabled_count"] if candidate["domain"] == "network" else 0,
+                    "domain_rule_count": candidate["rule_count"] if candidate["domain"] == domain else 0,
+                    "domain_enabled_count": candidate["enabled_count"] if candidate["domain"] == domain else 0,
                     "l2_rule_count": type_row["rule_count"],
                     "l2_enabled_count": type_row["enabled_count"],
                     "semantic_role": coverage[l2_type]["semantic_role"],
@@ -123,18 +126,13 @@ def main():
                     "evidence_basis": type_row["evidence_basis"],
                     "incident_support_count": type_row["incident_support_count"],
                 })
+        domain_type_output.close()
 
-    network_rule_fields = [
-        "record_uid", "source_rule_id", "rule_name", "channel", "enabled",
-        "candidate_fault_type", "family_type", "fault_state", "l2_type", "l2_name",
-        "semantic_role", "scenario_ids", "outgoing_relations", "evidence_basis",
-        "incident_support_count", "raw_ref",
-    ]
-    with (CONCLUSION_DIR / "network-alert-rules.csv").open("w", encoding="utf-8", newline="") as output:
-        writer = csv.DictWriter(output, fieldnames=network_rule_fields)
+        domain_rule_output = (CONCLUSION_DIR / f"{domain}-alert-rules.csv").open("w", encoding="utf-8", newline="\n")
+        writer = csv.DictWriter(domain_rule_output, fieldnames=domain_rule_fields, lineterminator="\n")
         writer.writeheader()
         for row in lineage_rows:
-            if row["domain"] != "network":
+            if row["domain"] != domain:
                 continue
             l2_type = row["l2_type"]
             writer.writerow({
@@ -158,10 +156,13 @@ def main():
                 "incident_support_count": row["incident_support_count"],
                 "raw_ref": row["raw_ref"],
             })
+        domain_rule_output.close()
+        print(
+            f"{domain} L2 types {len(domain_l2_types)} rows, "
+            f"alert rules {sum(row['domain'] == domain for row in lineage_rows)} rows"
+        )
 
     print(f"L2 conclusion types {len(types)} rows -> {CONCLUSION_DIR / 'l2-types.csv'}")
-    print(f"Network L2 types {len(network_l2_types)} rows -> {CONCLUSION_DIR / 'network-l2-types.csv'}")
-    print(f"Network alert rules {sum(row['domain'] == 'network' for row in lineage_rows)} rows -> {CONCLUSION_DIR / 'network-alert-rules.csv'}")
 
 
 if __name__ == "__main__":

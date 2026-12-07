@@ -7,8 +7,12 @@
 - [L2 结构基线结论](l2-structure-baseline.md)
 - [告警到场景与传播结论](alert-to-scenario-and-propagation.md)
 - [L2 类型总表](l2-types.csv)
+- [服务器 L2 类型投影](server-l2-types.csv)
+- [服务器告警规则投影](server-alert-rules.csv)
 - [网络 L2 类型投影](network-l2-types.csv)
 - [网络告警规则投影](network-alert-rules.csv)
+- [DCI L2 类型投影](dci-l2-types.csv)
+- [DCI 告警规则投影](dci-alert-rules.csv)
 
 ## 维护规则
 
@@ -26,4 +30,4 @@
 
 当前结论仍是 `l2_draft_v0.1`、`expert_hypothesis`、`incident_support_count=0`，尚无真实事故验证。权威源是 `model/*.json` 与标准化规则数据；`generated/review/l2_alert_lineage.csv` 与本目录 CSV 都是派生投影。
 
-`network-l2-types.csv` 按包含 network candidate 的 L2 类型筛选，包含跨域共享类型；`network-alert-rules.csv` 只包含映射到 L2 的 103 条 network 生产规则，不含 hold、状态事件或测试规则。`outgoing_relations` 只表示出边，不表示完整依赖图。
+分域投影按“该 L2 类型包含对应域 candidate”筛选，包含跨域共享类型。分域规则文件只包含已映射到 L2 的该域生产规则，不含 hold、状态事件或测试规则；共享类型的全局规则数在 `l2-types.csv` 中查看。`outgoing_relations` 只表示出边，不表示完整依赖图。
