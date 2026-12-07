@@ -79,6 +79,8 @@ L2 type 用于跨系统建模，是场景、关系、条件和根因传播的载
 
 ## 实际规则示例
 
+### 网络域：端口 CRC 规则
+
 以网络域规则 `netops:20` 为例：
 
 ```text
@@ -117,14 +119,78 @@ infra.network.channel_quality_degrade
 
 - `netops:20` 是具体监控规则；
 - `net.port.crc_error` 是候选故障入口；
-- `fam.net.link.quality` 是审核分组；
+- `fam.net.port.link_quality` 是审核分组；
 - `infra.network.link_quality_degrade` 是最终 L2 故障本体。
+
+### 服务器域：GPU 温度异常规则
+
+服务器域规则 `cloudbee:1786`：
+
+```text
+record_uid: cloudbee:1786
+source_rule_id: 1786
+rule_name: 带内-gpu-GPU-gpu_MaxTemp_error
+channel: agent_metric
+candidate_fault_type: server.gpu.hw.fault
+family_type: fam.server.accelerator.health_fault
+l2_type: infra.compute.accelerator_failure
+```
+
+完整链路解释：
+
+1. 原始规则是 CloudBee 的 `带内-gpu-GPU-gpu_MaxTemp_error`；
+2. 候选故障入口是 `server.gpu.hw.fault`；
+3. 该 candidate 属于 `fam.server.accelerator.health_fault` 审核家族；
+4. candidate 映射到 L2 本体 `infra.compute.accelerator_failure`；
+5. 该 L2 当前为 terminal，没有出边，是加速器互连故障和显存故障的下游结果。
+
+因此：
+
+- `cloudbee:1786` 是具体监控规则；
+- `server.gpu.hw.fault` 是候选故障入口；
+- `fam.server.accelerator.health_fault` 是审核分组；
+- `infra.compute.accelerator_failure` 是最终 L2 故障本体。
+
+### DCI 域：UPS 输入中断规则
+
+DCI 域规则 `dci:1781`：
+
+```text
+record_uid: dci:1781
+source_rule_id: 1781
+rule_name: 【电力】UPS输入相电压中断
+channel: dci_point
+candidate_fault_type: dci.power.ups.input_interrupt
+family_type: fam.dci.power.ups.fault
+l2_type: infra.power.ups_input_interrupt
+```
+
+完整链路解释：
+
+1. 原始规则是 DCI 的 `【电力】UPS输入相电压中断`；
+2. 候选故障入口是 `dci.power.ups.input_interrupt`；
+3. 该 candidate 属于 `fam.dci.power.ups.fault` 审核家族；
+4. candidate 映射到 L2 本体 `infra.power.ups_input_interrupt`；
+5. 该 L2 参与供电传播：
+
+```text
+infra.power.ups_input_interrupt
+  ──trigger [ups_no_bypass, battery_runtime_exhausted]──▶
+infra.power.ups_output_interrupt
+```
+
+因此：
+
+- `dci:1781` 是具体监控规则；
+- `dci.power.ups.input_interrupt` 是候选故障入口；
+- `fam.dci.power.ups.fault` 是审核分组；
+- `infra.power.ups_input_interrupt` 是最终 L2 故障本体。
 
 ## 区别总结
 
 | 层 | 示例 | 回答的问题 | 是否最终本体 | 是否进入传播 |
 |---|---|---|---|---|
-| 原始规则 | `netops:20` | 哪条监控策略触发告警 | 否 | 否 |
+| 原始规则 | `netops:20` / `cloudbee:1786` / `dci:1781` | 哪条监控策略触发告警 | 否 | 否 |
 | candidate | `net.port.crc_error` | 规则指向哪个候选故障入口 | 否 | 否 |
 | family | `fam.net.port.link_quality` | 审核时归为哪组规则 | 否 | 否 |
 | L2 type | `infra.network.link_quality_degrade` | 换系统后仍成立的故障本体是什么 | 是 | 是 |
