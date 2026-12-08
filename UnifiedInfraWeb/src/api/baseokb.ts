@@ -69,6 +69,22 @@ export interface BaseOkbRelation {
   scenario_ids: string[]
 }
 
+export interface BaseOkbFamily {
+  domain: string
+  family_type: string
+  family_name: string
+  fault_description: string
+  discriminator: string
+  rule_count: number
+  enabled_count: number
+  max_severity_normalized: string
+  confidence: 'low' | 'medium' | 'high'
+  review_status: 'active' | 'pending' | 'inactive' | 'blocked'
+  candidate_types: string[]
+  example_rules: string[]
+  review_order: number
+}
+
 export interface BaseOkbOverview {
   status: string
   evidence_basis: string
@@ -113,6 +129,8 @@ export const baseOkbApi = {
     request<Page<BaseOkbType>>('/types', query),
   rules: (query: { q?: string; domain?: string; l2_type?: string; enabled?: string; limit: number; offset: number }) =>
     request<Page<BaseOkbRule>>('/rules', query),
+  families: (query: { q?: string; domain?: string; review_status?: string; confidence?: string; limit: number; offset: number }) =>
+    request<Page<BaseOkbFamily>>('/families', query),
   scenarios: (query: { q?: string; limit: number; offset: number }) =>
     request<Page<BaseOkbScenario>>('/scenarios', query),
   relations: (query: { q?: string; relation_type?: string; propagation_kind?: string; limit: number; offset: number }) =>

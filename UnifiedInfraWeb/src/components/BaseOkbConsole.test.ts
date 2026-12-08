@@ -16,6 +16,24 @@ describe('BaseOKB API', () => {
     }
   })
 
+  it('requests the family review endpoint with filters', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ rows: [], total: 0 }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      await baseOkbApi.families({ domain: 'server', review_status: 'pending', confidence: 'high', limit: 20, offset: 0 })
+      const url = fetchMock.mock.calls[0][0] as string
+      expect(url).toContain('/api/baseokb/v1/families?')
+      expect(url).toContain('domain=server')
+      expect(url).toContain('review_status=pending')
+      expect(url).toContain('confidence=high')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('reports transport failures without exposing response bodies', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
     try {

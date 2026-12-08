@@ -4,6 +4,7 @@ import { Refresh } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
 import type { BaseOkbOverview } from '../api/baseokb'
 import type { BaseOkbRelation, BaseOkbRule, BaseOkbScenario, BaseOkbType } from '../api/baseokb'
+import type { BaseOkbFamily } from '../api/baseokb'
 import { baseOkbApi } from '../api/baseokb'
 
 const props = defineProps<{ page: string }>()
@@ -34,6 +35,14 @@ const ruleRows = ref<BaseOkbRule[]>([])
 const ruleTotal = ref(0)
 const ruleLoading = ref(false)
 const ruleError = ref('')
+
+const familyFilters = ref({ q: '', domain: '', review_status: '', confidence: '' })
+const familyPage = ref({ limit: 20, offset: 0 })
+const familyRows = ref<BaseOkbFamily[]>([])
+const familyTotal = ref(0)
+const familyLoading = ref(false)
+const familyError = ref('')
+const familySort = ref('review_order')
 
 const scenarioFilters = ref({ q: '' })
 const scenarioPage = ref({ limit: 20, offset: 0 })
@@ -87,6 +96,24 @@ async function loadRules() {
     ruleError.value = error instanceof Error ? error.message : String(error)
   } finally {
     ruleLoading.value = false
+  }
+}
+
+async function loadFamilies() {
+  familyLoading.value = true
+  familyError.value = ''
+  try {
+    const result = await baseOkbApi.families({ ...familyFilters.value, ...familyPage.value })
+    familyRows.value = [...result.rows].sort((left, right) => {
+      if (familySort.value === 'rule_count') return right.rule_count - left.rule_count
+      if (familySort.value === 'enabled_count') return right.enabled_count - left.enabled_count
+      return left.review_order - right.review_order
+    })
+    familyTotal.value = result.total
+  } catch (error) {
+    familyError.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    familyLoading.value = false
   }
 }
 
@@ -224,6 +251,7 @@ const titles: Record<string, { title: string; desc: string }> = {
   'baseokb:overview': { title: 'BaseOKB 总览', desc: '当前 L2 结构基线的规模、权威源与证据状态。' },
   'baseokb:types': { title: '告警类型', desc: '按 L2 类型查看 candidate、规则数、来源域与事故支持状态。' },
   'baseokb:rules': { title: '告警规则', desc: '从原始告警规则到 candidate、family 与 L2 类型的 lineage。' },
+  'baseokb:families': { title: 'Family 审核', desc: '按人工审核分组查看 candidate、规则、置信度与审核状态；family 不参与传播。' },
   'baseokb:scenarios': { title: '故障场景', desc: '按场景查看 trigger 主链与关系引用。' },
   'baseokb:relations': { title: '传播关系', desc: '查看 trigger / risk / indicate 与跨域语义裁决。' },
 }
@@ -234,6 +262,7 @@ watch(() => props.page, () => {
   if (props.page === 'baseokb:overview') void loadOverview()
   if (props.page === 'baseokb:types') void loadTypes()
   if (props.page === 'baseokb:rules') void loadRules()
+  if (props.page === 'baseokb:families') void loadFamilies()
   if (props.page === 'baseokb:scenarios') void loadScenarios()
   if (props.page === 'baseokb:relations') void loadRelations()
 })
@@ -241,6 +270,7 @@ watch(() => props.page, () => {
 onMounted(() => {
   if (props.page === 'baseokb:types') void loadTypes()
   if (props.page === 'baseokb:rules') void loadRules()
+  if (props.page === 'baseokb:families') void loadFamilies()
   if (props.page === 'baseokb:scenarios') void loadScenarios()
   if (props.page === 'baseokb:relations') void loadRelations()
 })
@@ -271,6 +301,7 @@ watch(() => props.page, async value => {
           <span class="muted">{{ current.desc }}</span>
         </div>
         <el-button v-if="page === 'baseokb:overview'" :icon="Refresh" :loading="overviewLoading" @click="loadOverview">刷新</el-button>
+        <el-tag v-if="overview" type="warning" effect="plain">l2_draft_v0.1 · 专家假设 · 零事故证据</el-tag>
       </div>
       <el-alert v-if="overviewError" type="error" :title="overviewError" :closable="false" show-icon class="spaced" />
 
@@ -300,9 +331,6 @@ watch(() => props.page, async value => {
             <el-table-column prop="propagation" label="参与传播" width="90" />
           </el-table>
         </div>
-        <el-alert type="warning" :closable="false" show-icon class="spaced"
-          title="证据与权威源边界"
-          description="当前 BaseOKB 是 l2_draft_v0.1 结构基线：类型与传播关系来自 expert_hypothesis，incident_support_count=0，尚无真实事故验证。页面只读消费 BaseOKB 权威文件，不把 draft 提升为 curated。" />
         <el-descriptions v-if="overview" title="权威源" :column="1" border class="spaced">
           <el-descriptions-item v-for="source in overview.authority" :key="source" :label="source">{{ source }}</el-descriptions-item>
         </el-descriptions>
@@ -374,6 +402,69 @@ watch(() => props.page, async value => {
           <span>
             <el-button :disabled="rulePage.offset === 0 || ruleLoading" @click="rulePage.offset -= rulePage.limit; loadRules()">上一页</el-button>
             <el-button :disabled="rulePage.offset + rulePage.limit >= ruleTotal || ruleLoading" @click="rulePage.offset += rulePage.limit; loadRules()">下一页</el-button>
+          </span>
+        </div>
+      </template>
+
+      <template v-else-if="page === 'baseokb:families'">
+        <div class="filters">
+          <el-input v-model="familyFilters.q" placeholder="搜索 family / candidate / 描述 / 判别条件" clearable @keyup.enter="familyPage.offset = 0; loadFamilies()" />
+          <el-select v-model="familyFilters.domain" clearable placeholder="全部来源域" @change="familyPage.offset = 0; loadFamilies()">
+            <el-option label="server" value="server" />
+            <el-option label="network" value="network" />
+            <el-option label="dci" value="dci" />
+          </el-select>
+          <el-select v-model="familyFilters.review_status" clearable placeholder="全部审核状态" @change="familyPage.offset = 0; loadFamilies()">
+            <el-option label="active" value="active" />
+            <el-option label="pending" value="pending" />
+            <el-option label="inactive" value="inactive" />
+            <el-option label="blocked" value="blocked" />
+          </el-select>
+          <el-select v-model="familyFilters.confidence" clearable placeholder="全部置信度" @change="familyPage.offset = 0; loadFamilies()">
+            <el-option label="high" value="high" />
+            <el-option label="medium" value="medium" />
+            <el-option label="low" value="low" />
+          </el-select>
+          <el-button type="primary" :icon="Refresh" :loading="familyLoading" @click="familyPage.offset = 0; loadFamilies()">刷新</el-button>
+          <el-select v-model="familySort" class="baseokb-sort">
+            <el-option label="按审核顺序" value="review_order" />
+            <el-option label="按规则数" value="rule_count" />
+            <el-option label="按启用数" value="enabled_count" />
+          </el-select>
+        </div>
+        <el-alert v-if="familyError" type="error" :title="familyError" :closable="false" show-icon class="spaced" />
+        <el-table v-loading="familyLoading" :data="familyRows" row-key="family_type" class="task-table">
+          <el-table-column prop="review_order" label="顺序" width="70" sortable />
+          <el-table-column prop="family_type" label="Family" min-width="230" show-overflow-tooltip />
+          <el-table-column prop="family_name" label="名称" min-width="160" />
+          <el-table-column prop="domain" label="域" width="90" />
+          <el-table-column label="审核状态" width="100"><template #default="{ row }"><el-tag :type="row.review_status === 'active' ? 'success' : row.review_status === 'pending' ? 'warning' : 'info'" size="small">{{ row.review_status }}</el-tag></template></el-table-column>
+          <el-table-column prop="confidence" label="置信度" width="90" />
+          <el-table-column prop="rule_count" label="规则" width="80" sortable />
+          <el-table-column prop="enabled_count" label="启用" width="80" sortable />
+          <el-table-column label="candidate" min-width="260"><template #default="{ row }"><div class="mono">{{ row.candidate_types.join(' | ') }}</div></template></el-table-column>
+          <el-table-column label="操作" width="90" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="ruleFilters.q = row.family_type; ruleFilters.l2_type = ''; emit('navigate', 'baseokb:rules')">看规则</el-button>
+            </template>
+          </el-table-column>
+          <el-table-column type="expand">
+            <template #default="{ row }">
+              <div class="baseokb-family-detail">
+                <p><b>故障描述：</b>{{ row.fault_description }}</p>
+                <p><b>判别条件：</b>{{ row.discriminator }}</p>
+                <p><b>示例规则：</b>{{ row.example_rules.join(' | ') }}</p>
+                <p class="muted">review_status 只读展示；变更需审核权威文件后重新生成，不通过前端直接修改。</p>
+              </div>
+            </template>
+          </el-table-column>
+          <template #empty><el-empty description="暂无 Family" :image-size="60" /></template>
+        </el-table>
+        <div class="pagination">
+          <span class="muted">{{ familyTotal }} 条 · 第 {{ Math.floor(familyPage.offset / familyPage.limit) + 1 }} 页</span>
+          <span>
+            <el-button :disabled="familyPage.offset === 0 || familyLoading" @click="familyPage.offset -= familyPage.limit; loadFamilies()">上一页</el-button>
+            <el-button :disabled="familyPage.offset + familyPage.limit >= familyTotal || familyLoading" @click="familyPage.offset += familyPage.limit; loadFamilies()">下一页</el-button>
           </span>
         </div>
       </template>

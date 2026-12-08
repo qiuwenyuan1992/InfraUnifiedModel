@@ -50,6 +50,7 @@ class Repository:
         self.rules: list[dict] = []
         self.relations: list[dict] = []
         self.scenarios: list[dict] = []
+        self.families: list[dict] = []
         self.judgments: dict[str, dict] = {}
         self.relation_by_id: dict[str, dict] = {}
         self.scenario_by_id: dict[str, dict] = {}
@@ -96,6 +97,25 @@ class Repository:
                 "l2_name": row["l2_name"],
                 "raw_ref": row["raw_ref"],
             })
+
+        for domain in ("server", "network", "dci"):
+            for row in load_csv(REVIEW_DIR / f"{domain}_type_families.csv"):
+                self.families.append({
+                    "domain": row["domain"],
+                    "family_type": row["family_type"],
+                    "family_name": row["family_name"],
+                    "fault_description": row["fault_description"],
+                    "discriminator": row["discriminator"],
+                    "rule_count": int(row["rule_count"]),
+                    "enabled_count": int(row["enabled_count"]),
+                    "max_severity_normalized": row["max_severity_normalized"],
+                    "confidence": row["confidence"],
+                    "review_status": row["review_status"],
+                    "candidate_types": row["candidate_types"].split("|"),
+                    "example_rules": row["example_rules"].split("|"),
+                    "review_order": int(row["review_order"]),
+                })
+        self.families.sort(key=lambda row: (row["domain"], row["review_order"]))
 
         scenario_relation_rows = load_json(MODEL_DIR / "scenario_relations.json")["relations"]
         scenario_relations: dict[str, list[str]] = defaultdict(list)
@@ -224,6 +244,27 @@ def filter_rules(repo: Repository, params: dict) -> list[dict]:
         result = [row for row in result if row["enabled"] is expected]
     return result
 
+def filter_families(repo: Repository, params: dict) -> list[dict]:
+    q = params.get("q", [""])[0].lower()
+    domain = params.get("domain", [""])[0]
+    review_status = params.get("review_status", [""])[0]
+    confidence = params.get("confidence", [""])[0]
+    result = repo.families
+    if q:
+        result = [
+            row for row in result
+            if q in row["family_type"].lower() or q in row["family_name"].lower()
+            or q in row["fault_description"].lower() or q in row["discriminator"].lower()
+            or any(q in candidate.lower() for candidate in row["candidate_types"])
+        ]
+    if domain:
+        result = [row for row in result if row["domain"] == domain]
+    if review_status:
+        result = [row for row in result if row["review_status"] == review_status]
+    if confidence:
+        result = [row for row in result if row["confidence"] == confidence]
+    return result
+
 
 def filter_scenarios(repo: Repository, params: dict) -> list[dict]:
     q = params.get("q", [""])[0].lower()
@@ -273,6 +314,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(paginate(rows, limit, offset))
             elif parsed.path == "/api/baseokb/v1/rules":
                 rows = filter_rules(self.repo, params)
+                limit, offset = limit_offset(params)
+                self.send_json(paginate(rows, limit, offset))
+            elif parsed.path == "/api/baseokb/v1/families":
+                rows = filter_families(self.repo, params)
                 limit, offset = limit_offset(params)
                 self.send_json(paginate(rows, limit, offset))
             elif parsed.path == "/api/baseokb/v1/scenarios":

@@ -53,6 +53,7 @@ const baseOkbTitles: Record<string, { title: string; desc: string }> = {
   'baseokb:overview': { title: 'BaseOKB 总览', desc: '独立 BaseOKB 的当前结构基线、规模、权威源与证据状态。' },
   'baseokb:types': { title: 'BaseOKB 告警类型', desc: 'L2 类型、candidate 与规则计数管理。' },
   'baseokb:rules': { title: 'BaseOKB 告警规则', desc: '规则 → candidate → family → L2 类型的 lineage 管理。' },
+  'baseokb:families': { title: 'BaseOKB Family 审核', desc: '人工审核分组、candidate 归组、置信度与审核状态管理。' },
   'baseokb:scenarios': { title: 'BaseOKB 故障场景', desc: '场景与 trigger 多跳主链管理。' },
   'baseokb:relations': { title: 'BaseOKB 传播关系', desc: 'trigger / risk / indicate 与跨域语义裁决管理。' },
 }
@@ -119,6 +120,7 @@ const summary = computed(() => [
           <button :class="{ active: section === 'baseokb:overview' }" @click="section = 'baseokb:overview'">总览</button>
           <button :class="{ active: section === 'baseokb:types' }" @click="section = 'baseokb:types'">告警类型</button>
           <button :class="{ active: section === 'baseokb:rules' }" @click="section = 'baseokb:rules'">告警规则</button>
+          <button :class="{ active: section === 'baseokb:families' }" @click="section = 'baseokb:families'">Family 审核</button>
           <button :class="{ active: section === 'baseokb:scenarios' }" @click="section = 'baseokb:scenarios'">故障场景</button>
           <button :class="{ active: section === 'baseokb:relations' }" @click="section = 'baseokb:relations'">传播关系</button>
         </div>

@@ -66,6 +66,20 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(result["object_cross_domain"], 5)
         self.assertFalse(result["verified_by_real_incidents"])
 
+    def test_families_review_view(self):
+        result = self.get("/api/baseokb/v1/families?limit=200")
+        self.assertEqual(result["total"], 77)
+        self.assertTrue(result["rows"][0]["family_type"].startswith("fam."))
+        self.assertGreater(result["rows"][0]["review_order"], 0)
+
+        pending = self.get("/api/baseokb/v1/families?review_status=pending&limit=200")
+        self.assertEqual(pending["total"], 11)
+        self.assertTrue(all(row["review_status"] == "pending" for row in pending["rows"]))
+
+        high = self.get("/api/baseokb/v1/families?confidence=high&domain=server&limit=200")
+        self.assertGreater(high["total"], 0)
+        self.assertTrue(all(row["confidence"] == "high" and row["domain"] == "server" for row in high["rows"]))
+
     def test_scenario_trigger_chains(self):
         result = self.get("/api/baseokb/v1/scenarios?limit=200")
         by_id = {row["scenario_id"]: row for row in result["rows"]}

@@ -54,6 +54,7 @@ API：
 - `GET /healthz`
 - `GET /api/baseokb/v1/types`
 - `GET /api/baseokb/v1/rules`
+- `GET /api/baseokb/v1/families`
 - `GET /api/baseokb/v1/scenarios`
 - `GET /api/baseokb/v1/relations`
 - `GET /api/baseokb/v1/overview`
