@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UnifiedInfraBaseOKB 管理</title>
+<style>
+:root { color-scheme: light; --border:#d8dee8; --muted:#65738a; --primary:#245b8f; --bg:#f6f8fb; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:#17202b; font:14px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+header { display:flex; justify-content:space-between; align-items:center; padding:18px 28px; background:#fff; border-bottom:1px solid var(--border); }
+h1 { margin:0; font-size:20px; }
+main { max-width:1400px; margin:24px auto; padding:0 24px; }
+.status { color:var(--muted); font-size:12px; text-align:right; }
+.status strong { color:#a25700; }
+nav { display:flex; gap:8px; margin-bottom:16px; }
+button { border:1px solid var(--border); background:#fff; border-radius:6px; padding:8px 14px; cursor:pointer; }
+button.active { border-color:var(--primary); color:var(--primary); font-weight:600; }
+.filters { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+input,select { border:1px solid var(--border); border-radius:6px; padding:8px 10px; min-width:180px; background:#fff; }
+section { background:#fff; border:1px solid var(--border); border-radius:10px; padding:16px; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th,td { padding:9px 10px; border-bottom:1px solid #e9edf3; text-align:left; vertical-align:top; }
+th { color:#536173; font-size:12px; }
+td.mono { font-family:ui-monospace,SFMono-Regular,monospace; }
+.page { display:flex; justify-content:space-between; align-items:center; margin-top:12px; color:var(--muted); }
+.link { color:var(--primary); cursor:pointer; }
+.badge { display:inline-block; padding:1px 7px; border-radius:999px; background:#eef4fa; color:var(--primary); font-size:12px; }
+#error { display:none; color:#a6231f; background:#fdf0ef; border:1px solid #f0c8c5; padding:10px; border-radius:6px; margin-bottom:12px; }
+</style>
+</head>
+<body>
+<header><div><h1>UnifiedInfraBaseOKB 管理</h1><div class="status">告警类型 · 故障场景 · 传播关系</div></div><div class="status"><strong>l2_draft_v0.1 · expert_hypothesis · incident_support_count=0 · 尚无真实事故验证</strong></div></header>
+<main>
+<nav><button data-view="types" class="active">告警类型</button><button data-view="rules">告警规则</button><button data-view="scenarios">故障场景</button><button data-view="relations">传播关系</button></nav>
+<div id="error"></div>
+<section id="panel"></section>
+<div class="page"><span id="pageinfo"></span><span><button id="prev">上一页</button><button id="next">下一页</button></span></div>
+</main>
+<script>
+const panel=document.querySelector('#panel'), pageinfo=document.querySelector('#pageinfo'), prev=document.querySelector('#prev'), next=document.querySelector('#next'), error=document.querySelector('#error')
+let view='types', offset=0, rows=[], total=0, filters={q:'',domain:'',relation_type:'',propagation_kind:'',l2_type:'',enabled:''}
+document.querySelectorAll('nav button').forEach(button=>button.addEventListener('click',()=>switchView(button.dataset.view)))
+async function load(){error.style.display='none'; const params=new URLSearchParams({limit:20,offset}); Object.entries(filters).forEach(([k,v])=>{if(v)params.set(k,v)}); try { const res=await fetch('/api/v1/'+view+'?'+params); if(!res.ok) throw new Error(await res.text()); const data=await res.json(); rows=data.rows; total=data.total; renderTable() } catch(e){ error.textContent='加载失败：'+e.message; error.style.display='block' } }
+function renderFilters(){ const labels={types:'搜索 L2 / 名称',rules:'搜索规则 / record_uid / candidate / family',scenarios:'搜索场景 / 描述',relations:'搜索关系 / 类型'}; let html=`<div class="filters"><input id="q" placeholder="${labels[view]}" value="${filters.q}">`; if(view==='types'||view==='rules') html+=`<select id="domain"><option value="">全部来源域</option><option value="server">server</option><option value="network">network</option><option value="dci">dci</option></select>`; if(view==='rules') html+=`<input id="l2_type" placeholder="按 L2 类型过滤" value="${filters.l2_type}">`; if(view==='relations'){html+=`<select id="relation_type"><option value="">全部关系</option><option>trigger</option><option>risk</option><option>indicate</option></select><select id="propagation_kind"><option value="">全部跨域语义</option><option value="object_cross_domain">对象域跨域</option><option value="instance_dependent">实例待判</option></select>`} html+='</div>'; panel.innerHTML=html+`<table><thead></thead><tbody></tbody></table>`; const q=document.querySelector('#q'); q.addEventListener('input',e=>filters.q=e.target.value); q.addEventListener('keydown',e=>{if(e.key==='Enter')load()}); const l2Input=document.querySelector('#l2_type'); if(l2Input){l2Input.addEventListener('input',e=>filters.l2_type=e.target.value); l2Input.addEventListener('keydown',e=>{if(e.key==='Enter')load()})} document.querySelectorAll('select').forEach(s=>{s.value=filters[s.id]||''; s.addEventListener('change',e=>{filters[e.target.id]=e.target.value;offset=0;load()})}) }
+function renderTable(){ const head=[], map={types:['L2 类型','名称','来源域','candidate','规则','启用','事故支持','操作'],rules:['规则','record_uid','域','启用','candidate','family','L2','操作'],scenarios:['场景 ID','名称','描述','关系数'],relations:['关系 ID','传播','类型','条件','跨域语义','场景','事故支持']}; map[view].forEach(x=>head.push(`<th>${x}</th>`)); let body=''; if(view==='types') body=rows.map(r=>`<tr><td class="mono">${r.l2_type}</td><td>${r.l2_name}</td><td>${r.domains}</td><td>${r.candidate_count}</td><td>${r.rule_count}</td><td>${r.enabled_count}</td><td>${r.incident_support_count}</td><td><span class="link" onclick="openRules('${r.l2_type}')">看规则</span></td></tr>`).join(''); if(view==='rules') body=rows.map(r=>`<tr><td>${r.rule_name}</td><td class="mono">${r.record_uid}</td><td>${r.domain}</td><td>${r.enabled?'启用':'停用'}</td><td class="mono">${r.candidate_fault_type}</td><td class="mono">${r.family_type}</td><td class="mono">${r.l2_type}</td><td><span class="link" onclick="openTypes('${r.l2_type}')">看类型</span></td></tr>`).join(''); if(view==='scenarios') body=rows.map(r=>`<tr><td class="mono">${r.scenario_id}</td><td>${r.name}</td><td>${r.description}</td><td>${r.relation_ids.length}</td></tr>`).join(''); if(view==='relations') body=rows.map(r=>`<tr><td class="mono">${r.relation_id}</td><td class="mono">${r.from_type}<br>→ ${r.to_type}</td><td>${r.relation_type}</td><td>${r.conditions.join(', ')||'—'}</td><td>${r.propagation_kind||'—'}</td><td>${r.scenario_ids.join(', ')||'—'}</td><td>${r.incident_support_count}</td></tr>`).join(''); panel.querySelector('thead').innerHTML=head.map(x=>`<th>${x}</th>`).join(''); panel.querySelector('tbody').innerHTML=body||'<tr><td colspan="9">暂无数据</td></tr>'; pageinfo.textContent=`${total} 条 · 第 ${Math.floor(offset/20)+1} 页` }
+function switchView(target){view=target;offset=0;filters={q:'',domain:'',relation_type:'',propagation_kind:'',l2_type:'',enabled:''};document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===target));renderFilters();load()}
+function openRules(l2Type){view='rules';offset=0;filters={q:'',domain:'',relation_type:'',propagation_kind:'',l2_type:l2Type,enabled:''};document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view==='rules'));renderFilters();load()}
+function openTypes(l2Type){view='types';offset=0;filters={q:l2Type,domain:'',relation_type:'',propagation_kind:'',l2_type:'',enabled:''};document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view==='types'));renderFilters();load()}
+prev.onclick=()=>{offset=Math.max(0,offset-20);load()};next.onclick=()=>{if(offset+20<total){offset+=20;load()}}
+renderFilters();load()
+</script>
+</body>
+</html>

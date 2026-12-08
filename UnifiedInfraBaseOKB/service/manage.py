@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""BaseOKB 独立管理服务：只读管理视图，不依赖 UnifiedInfraOKB。
+
+从 BaseOKB 权威模型和 generated/review/l2_alert_lineage.csv 读取数据。
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+from collections import defaultdict
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+MODULE_DIR = Path(__file__).resolve().parents[1]
+ROOT_DIR = MODULE_DIR.parent
+MODEL_DIR = MODULE_DIR / "model"
+REVIEW_DIR = MODULE_DIR / "generated/review"
+STATIC_DIR = MODULE_DIR / "service/static"
+MAX_LIMIT = 200
+DEFAULT_LIMIT = 50
+
+OBSERVATION_TYPES = {
+    "infra.observation.visibility_loss": {
+        "l2_name": "观测可见性丢失",
+        "domains": "dci|network|server",
+    },
+    "infra.observation.thermal_effect_pending": {
+        "l2_name": "热影响待判定",
+        "domains": "dci|network|server",
+    },
+}
+
+
+def load_csv(path: Path) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8", newline="") as source:
+        return list(csv.DictReader(source))
+
+
+def load_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+class Repository:
+    def __init__(self):
+        self.types: list[dict] = []
+        self.rules: list[dict] = []
+        self.relations: list[dict] = []
+        self.scenarios: list[dict] = []
+        self.judgments: dict[str, dict] = {}
+        self.relation_by_id: dict[str, dict] = {}
+        self.scenario_by_id: dict[str, dict] = {}
+
+    def load(self):
+        type_rows = load_csv(REVIEW_DIR / "l2_type_draft.csv")
+        for row in type_rows:
+            self.types.append({
+                "l2_type": row["l2_type"],
+                "l2_name": row["l2_name"],
+                "status": row["status"],
+                "evidence_basis": row["evidence_basis"],
+                "incident_support_count": int(row["incident_support_count"]),
+                "candidate_count": int(row["candidate_count"]),
+                "rule_count": int(row["rule_count"]),
+                "enabled_count": int(row["enabled_count"]),
+                "domains": row["domains"],
+            })
+        for l2_type, meta in OBSERVATION_TYPES.items():
+            self.types.append({
+                "l2_type": l2_type,
+                "l2_name": meta["l2_name"],
+                "status": "draft",
+                "evidence_basis": "expert_hypothesis",
+                "incident_support_count": 0,
+                "candidate_count": 0,
+                "rule_count": 0,
+                "enabled_count": 0,
+                "domains": meta["domains"],
+            })
+
+        for row in load_csv(REVIEW_DIR / "l2_alert_lineage.csv"):
+            self.rules.append({
+                "record_uid": row["record_uid"],
+                "source_rule_id": row["source_rule_id"],
+                "rule_name": row["rule_name"],
+                "domain": row["domain"],
+                "channel": row["channel"],
+                "enabled": row["enabled"] == "True",
+                "candidate_fault_type": row["candidate_fault_type"],
+                "family_type": row["family_type"],
+                "l2_type": row["l2_type"],
+                "l2_name": row["l2_name"],
+                "raw_ref": row["raw_ref"],
+            })
+
+        scenario_relation_rows = load_json(MODEL_DIR / "scenario_relations.json")["relations"]
+        scenario_relations: dict[str, list[str]] = defaultdict(list)
+        for row in scenario_relation_rows:
+            scenario_relations[row["relation_id"]].append(row["scenario_id"])
+
+        judgments = load_json(MODEL_DIR / "cross_domain_propagation_judgments.json")["judgments"]
+        self.judgments = {row["relation_id"]: row for row in judgments}
+        for row in load_json(MODEL_DIR / "l2_relations.json")["relations"]:
+            judgment = self.judgments.get(row["id"], {})
+            self.relations.append({
+                "relation_id": row["id"],
+                "relation_type": row["relation"],
+                "traversable": row["traversable"],
+                "from_type": row["from"],
+                "to_type": row["to"],
+                "conditions": list(row.get("conditions", {}).keys()),
+                "propagation_kind": judgment.get("propagation_kind", ""),
+                "from_object_domain": judgment.get("from_object_domain", ""),
+                "to_object_domain": judgment.get("to_object_domain", ""),
+                "cross_domain_review_basis": judgment.get("review_basis", ""),
+                "evidence_basis": row["evidence_basis"],
+                "incident_support_count": row["incident_support_count"],
+                "scenario_ids": sorted(scenario_relations.get(row["id"], [])),
+            })
+        self.relation_by_id = {row["relation_id"]: row for row in self.relations}
+
+        relation_ids = set(self.relation_by_id)
+        for row in load_json(MODEL_DIR / "scenarios.json")["scenarios"]:
+            refs = [
+                ref["relation_id"] for ref in scenario_relation_rows
+                if ref["scenario_id"] == row["scenario_id"] and ref["relation_id"] in relation_ids
+            ]
+            self.scenarios.append({
+                "scenario_id": row["scenario_id"],
+                "name": row["name"],
+                "description": row["description"],
+                "relation_ids": refs,
+            })
+        self.scenario_by_id = {row["scenario_id"]: row for row in self.scenarios}
+        return self
+
+
+def paginate(rows: list[dict], limit: int, offset: int) -> dict:
+    return {"rows": rows[offset:offset + limit], "total": len(rows)}
+
+
+def filter_types(repo: Repository, params: dict) -> list[dict]:
+    q = params.get("q", [""])[0].lower()
+    domain = params.get("domain", [""])[0]
+    result = repo.types
+    if q:
+        result = [row for row in result if q in row["l2_type"].lower() or q in row["l2_name"].lower()]
+    if domain:
+        result = [row for row in result if domain in row["domains"].split("|")]
+    return result
+
+
+def filter_rules(repo: Repository, params: dict) -> list[dict]:
+    q = params.get("q", [""])[0].lower()
+    domain = params.get("domain", [""])[0]
+    l2_type = params.get("l2_type", [""])[0]
+    enabled = params.get("enabled", [""])[0]
+    result = repo.rules
+    if q:
+        result = [
+            row for row in result
+            if q in row["record_uid"].lower() or q in row["rule_name"].lower()
+            or q in row["candidate_fault_type"].lower() or q in row["family_type"].lower()
+        ]
+    if domain:
+        result = [row for row in result if row["domain"] == domain]
+    if l2_type:
+        result = [row for row in result if row["l2_type"] == l2_type]
+    if enabled in ("true", "false"):
+        expected = enabled == "true"
+        result = [row for row in result if row["enabled"] is expected]
+    return result
+
+
+def filter_scenarios(repo: Repository, params: dict) -> list[dict]:
+    q = params.get("q", [""])[0].lower()
+    if not q:
+        return repo.scenarios
+    return [row for row in repo.scenarios if q in row["scenario_id"].lower() or q in row["name"].lower() or q in row["description"].lower()]
+
+
+def filter_relations(repo: Repository, params: dict) -> list[dict]:
+    q = params.get("q", [""])[0].lower()
+    relation_type = params.get("relation_type", [""])[0]
+    propagation_kind = params.get("propagation_kind", [""])[0]
+    result = repo.relations
+    if q:
+        result = [row for row in result if q in row["relation_id"].lower() or q in row["from_type"].lower() or q in row["to_type"].lower()]
+    if relation_type:
+        result = [row for row in result if row["relation_type"] == relation_type]
+    if propagation_kind:
+        result = [row for row in result if row["propagation_kind"] == propagation_kind]
+    return result
+
+
+def limit_offset(params: dict) -> tuple[int, int]:
+    try:
+        limit = int(params.get("limit", [DEFAULT_LIMIT])[0])
+    except ValueError:
+        limit = DEFAULT_LIMIT
+    try:
+        offset = int(params.get("offset", ["0"])[0])
+    except ValueError:
+        offset = 0
+    return max(1, min(limit, MAX_LIMIT)), max(0, offset)
+
+
+class Handler(BaseHTTPRequestHandler):
+    repo: Repository
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        params = parse_qs(parsed.query)
+        try:
+            if parsed.path == "/healthz":
+                self.send_json({"status": "ok", "service": "baseokb", "mode": "local-authority"})
+            elif parsed.path == "/api/v1/types":
+                rows = filter_types(self.repo, params)
+                limit, offset = limit_offset(params)
+                self.send_json(paginate(rows, limit, offset))
+            elif parsed.path == "/api/v1/rules":
+                rows = filter_rules(self.repo, params)
+                limit, offset = limit_offset(params)
+                self.send_json(paginate(rows, limit, offset))
+            elif parsed.path == "/api/v1/scenarios":
+                rows = filter_scenarios(self.repo, params)
+                limit, offset = limit_offset(params)
+                self.send_json(paginate(rows, limit, offset))
+            elif parsed.path == "/api/v1/relations":
+                rows = filter_relations(self.repo, params)
+                limit, offset = limit_offset(params)
+                self.send_json(paginate(rows, limit, offset))
+            elif parsed.path == "/" or parsed.path == "/index.html":
+                self.send_file(STATIC_DIR / "index.html", "text/html; charset=utf-8")
+            else:
+                self.send_error(404, "not found")
+        except Exception as exc:
+            self.send_json({"error": str(exc)}, status=500)
+
+    def send_json(self, value, status=200):
+        body = json.dumps(value, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_file(self, path: Path, content_type: str):
+        body = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, fmt, *args):
+        print("baseokb-server", fmt % args)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--host", default=os.getenv("BASEOKB_HOST", "127.0.0.1"))
+    parser.add_argument("--port", type=int, default=int(os.getenv("BASEOKB_PORT", "18091")))
+    args = parser.parse_args()
+
+    repository = Repository().load()
+    Handler.repo = repository
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    print(f"BaseOKB management server listening on http://{args.host}:{args.port}")
+    print(f"types={len(repository.types)} rules={len(repository.rules)} relations={len(repository.relations)} scenarios={len(repository.scenarios)}")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

@@ -2,7 +2,7 @@
 
 > 2026-12-02 立项。本目录是 `UnifiedInfraOKB` 的**重新设计**，不是它的下一个版本。
 > 两者并存：OKB 保留既有资产与审计历史，BaseOKB 用于验证"抛开包袱"的建模结论。
-> **BaseOKB 当前状态：设计文档加告警规则抓取/标准化脚本，无数据库、无服务。** 除已运行并留痕的告警规则标准化外，不得宣称其他实现或验证。
+> **BaseOKB 当前状态：L2 结构基线、规则标准化与只读管理服务已实现；无数据库，尚无真实事故验证。**
 
 ## 为什么重开一个目录
 
@@ -37,6 +37,25 @@ L3 实例层  incidents              运行时创建 · 可丢弃 · 不进 PR �
 - **复用 OKB 的知识原料**：`UnifiedInfraOKB/docs/kg/` 的 raw 策略池、三域故障字典、因果边清单是本库的输入，按只读方式引用，不修改。
 - **继承 OKB 的证据纪律**：证据分级不事后提升、出处回链不可省略、AI 产出只能是 draft、印证按内容寻址去重。见 [AGENTS.md](AGENTS.md)。
 - **不继承 OKB 的 schema**。
+
+## BaseOKB 独立管理服务
+
+在模块目录启动零依赖只读管理服务：
+
+```bash
+cd UnifiedInfraBaseOKB
+python3 service/manage.py
+```
+
+打开 `http://127.0.0.1:18091`，可查看告警类型、故障场景与传播关系。服务直接读取本模块权威模型与规则 lineage，不依赖 UnifiedInfraOKB，也不写数据库。
+
+API：
+
+- `GET /healthz`
+- `GET /api/v1/types`
+- `GET /api/v1/rules`
+- `GET /api/v1/scenarios`
+- `GET /api/v1/relations`
 
 ## 文档导航
 
