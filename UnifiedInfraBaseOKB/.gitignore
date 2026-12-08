@@ -1,3 +1,4 @@
 /generated/
+/snapshots/
 __pycache__/
 *.py[cod]

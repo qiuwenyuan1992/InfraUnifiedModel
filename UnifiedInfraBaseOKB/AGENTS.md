@@ -73,9 +73,16 @@
 - 管理服务不依赖 UnifiedInfraOKB，也不写入任何外部数据库。
 - 当前服务只读，不把 draft 投影提升为 curated。
 
+## 八 · MySQL 管理基线
+
+- `baseokb` 是独立 MySQL schema，不复用 UnifiedInfraOKB 或 UnifiedInfraTopology 的表结构。
+- 知识结构修改仍以 `model/*.json`、`generated/review/*.csv` 和不可变 snapshot 为入口，不允许直接在 MySQL 中修改 L2 结构。
+- snapshot 固化在 `snapshots/` 本地目录，含 manifest、SHA-256 和行数；该目录不进 Git。
+- 重复导入同一 snapshot 必须保持幂等；新 snapshot 不覆盖历史版本。
 
 
-## 八 · 推进顺序（不可调）
+
+## 九 · 推进顺序（不可调）
 
 1. 建 L3 → 拿到度量能力
 2. 全量实跑邻居等价判据 → 拿到候选聚类
@@ -86,6 +93,6 @@
 
 **第 1 步在第 3 步之前**，这是本库与现模型最重要的差别：先有度量，再定词表。理由见 [03-对照迁移](docs/design/03-对照迁移.md) 第六节。
 
-## 九 · 参考
+## 十 · 参考
 
 设计论据来自 XiHe（SIGCOMM '26，DOI 10.1145/3789240.3829145）。该论文 arXiv 上没有，不要再去搜。引用其数据时标明章节。

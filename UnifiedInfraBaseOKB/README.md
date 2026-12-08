@@ -59,6 +59,28 @@ API：
 - `GET /api/baseokb/v1/relations`
 - `GET /api/baseokb/v1/overview`
 
+## MySQL snapshot 导入
+
+创建或迁移独立 `baseokb` schema：
+
+```bash
+python3 tools/baseokb_mysql.py
+```
+
+固化当前结构基线为不可变 snapshot 并校验：
+
+```bash
+python3 tools/baseokb_snapshot_import.py --dry-run
+```
+
+导入 snapshot：
+
+```bash
+python3 tools/baseokb_snapshot_import.py --reuse-snapshot
+```
+
+当前使用独立 MySQL 数据库 `baseokb`，不复用 UnifiedInfraOKB。`snapshots/` 保存本地不可变导入快照和 manifest，不进 Git。
+
 ## 文档导航
 
 | 文档 | 内容 |
