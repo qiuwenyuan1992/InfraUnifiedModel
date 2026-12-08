@@ -85,6 +85,10 @@ def rows(output: str) -> list[list[str]]:
         return parsed[1:]
     if parsed[0] == ["review_event_id", "event_type", "old_state", "new_state", "actor", "rationale", "evidence_refs", "created_at"]:
         return parsed[1:]
+    if parsed[0] == ["state", "COUNT(*)"]:
+        return parsed[1:]
+    if parsed[0] == ["snapshot_id", "model_version", "status", "importer_version", "imported_at", "created_at"]:
+        return parsed[1:]
     return parsed
 
 

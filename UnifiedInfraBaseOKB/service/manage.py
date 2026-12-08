@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlparse
 from tools.baseokb_review import create_task, parse_dsn as parse_review_dsn, replay, transition
 from tools.mysql_console import mysql as mysql_command, parse_tabular, quote
 from tools.baseokb_review import rows as review_rows
+from tools.baseokb_export import run_export
 
 MODULE_DIR = Path(__file__).resolve().parents[1]
 ROOT_DIR = MODULE_DIR.parent
@@ -457,6 +458,41 @@ class Handler(BaseHTTPRequestHandler):
         events = [dict(zip(columns, row)) for row in parsed]
         return {"rows": events, "total": len(events)}
 
+    def review_statistics(self) -> dict:
+        output = mysql_command(
+            self.mysql_container,
+            f"USE `{self.mysql_database}`;\n"
+            "SELECT state, COUNT(*) FROM baseokb_review_tasks "
+            f"WHERE snapshot_id={quote(self.snapshot_id)} GROUP BY state ORDER BY state;",
+            self.mysql_username,
+            self.mysql_password,
+        )
+        counts = {"pending": 0, "in_review": 0, "approved": 0, "rejected": 0, "blocked": 0, "skipped": 0}
+        for row in review_rows(output):
+            if row[0] != "state":
+                counts[row[0]] = int(row[1])
+        return {
+            **counts,
+            "tasks": sum(counts.values()),
+            "families": len(self.repo.families),
+            "unreviewed": len(self.repo.families) - sum(counts.values()),
+        }
+
+    def import_history(self) -> list[dict]:
+        output = mysql_command(
+            self.mysql_container,
+            f"USE `{self.mysql_database}`;\n"
+            "SELECT snapshot_id,model_version,status,importer_version,imported_at,created_at "
+            "FROM baseokb_import_snapshots ORDER BY created_at DESC;",
+            self.mysql_username,
+            self.mysql_password,
+        )
+        columns = ["snapshot_id", "model_version", "status", "importer_version", "imported_at", "created_at"]
+        parsed = review_rows(output)
+        if parsed and parsed[0][0] == "snapshot_id":
+            parsed = parsed[1:]
+        return [dict(zip(columns, row)) for row in parsed]
+
     def do_GET(self):
         parsed = urlparse(self.path)
         params = parse_qs(parsed.query)
@@ -485,6 +521,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(paginate(rows, limit, offset))
             elif parsed.path == "/api/baseokb/v1/reviewers":
                 self.send_json({"rows": self.reviewers})
+            elif parsed.path == "/api/baseokb/v1/review-statistics":
+                self.send_json(self.review_statistics())
+            elif parsed.path == "/api/baseokb/v1/import-history":
+                self.send_json({"rows": self.import_history()})
             elif parsed.path == "/api/baseokb/v1/reviews/events":
                 subject_type = params.get("subject_type", [""])[0]
                 subject_id = params.get("subject_id", [""])[0]
@@ -580,6 +620,15 @@ class Handler(BaseHTTPRequestHandler):
                     self.mysql_container,
                     self.mysql_database,
                     self.snapshot_id,
+                    self.mysql_username,
+                    self.mysql_password,
+                )
+            elif command == "export":
+                result = run_export(
+                    self.mysql_container,
+                    self.mysql_database,
+                    self.snapshot_id,
+                    payload["idempotency_key"],
                     self.mysql_username,
                     self.mysql_password,
                 )

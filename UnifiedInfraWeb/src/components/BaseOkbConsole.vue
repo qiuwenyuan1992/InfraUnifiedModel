@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Refresh } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
 import type { BaseOkbOverview } from '../api/baseokb'
+import type { BaseOkbImportSnapshot, BaseOkbReviewStatistics } from '../api/baseokb'
 import type { BaseOkbRelation, BaseOkbRule, BaseOkbScenario, BaseOkbType } from '../api/baseokb'
 import type { BaseOkbFamily, BaseOkbReviewEvent } from '../api/baseokb'
 import { baseOkbApi } from '../api/baseokb'
@@ -13,6 +14,10 @@ const emit = defineEmits<{ (event: 'navigate', page: string): void }>()
 const overview = ref<BaseOkbOverview | null>(null)
 const overviewError = ref('')
 const overviewLoading = ref(false)
+const reviewStatistics = ref<BaseOkbReviewStatistics | null>(null)
+const importSnapshots = ref<BaseOkbImportSnapshot[]>([])
+const exportError = ref('')
+const exportLoading = ref(false)
 const selectedScenarioId = ref('')
 const selectedScenario = computed(() =>
   scenarios.value.rows.find((row: BaseOkbScenario) => row.scenario_id === selectedScenarioId.value) ?? null
@@ -72,6 +77,40 @@ async function loadOverview() {
     overviewError.value = error instanceof Error ? error.message : String(error)
   } finally {
     overviewLoading.value = false
+  }
+}
+
+async function loadManagementOverview() {
+  await Promise.all([
+    loadOverview(),
+    (async () => {
+      try {
+        reviewStatistics.value = await baseOkbApi.reviewStatistics()
+      } catch {
+        reviewStatistics.value = null
+      }
+    })(),
+    (async () => {
+      try {
+        const result = await baseOkbApi.importHistory()
+        importSnapshots.value = result.rows
+      } catch {
+        importSnapshots.value = []
+      }
+    })(),
+  ])
+}
+
+async function runExport() {
+  exportLoading.value = true
+  exportError.value = ''
+  try {
+    const key = `export:${Date.now()}`
+    await baseOkbApi.exportReview(key)
+  } catch (error) {
+    exportError.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    exportLoading.value = false
   }
 }
 
@@ -367,7 +406,7 @@ const titles: Record<string, { title: string; desc: string }> = {
 const current = computed(() => titles[props.page] ?? { title: 'BaseOKB', desc: '' })
 
 watch(() => props.page, () => {
-  if (props.page === 'baseokb:overview') void loadOverview()
+  if (props.page === 'baseokb:overview') void loadManagementOverview()
   if (props.page === 'baseokb:types') void loadTypes()
   if (props.page === 'baseokb:rules') void loadRules()
   if (props.page === 'baseokb:families') void loadFamilies()
@@ -426,6 +465,34 @@ watch(() => props.page, async value => {
           <article><span>对象跨域</span><strong>{{ overview.object_cross_domain }}</strong><small>另有 5 条实例待判</small></article>
           <article><span>证据状态</span><strong>0</strong><small>真实事故支持</small></article>
         </div>
+        <section class="baseokb-management">
+          <div>
+            <h3>审核进度</h3>
+            <div v-if="reviewStatistics" class="baseokb-review-progress">
+              <span v-for="state in ['unreviewed', 'pending', 'in_review', 'approved', 'rejected', 'blocked', 'skipped']" :key="state">
+                {{ state }}：{{ reviewStatistics[state as keyof BaseOkbReviewStatistics] }}
+              </span>
+            </div>
+            <p v-else class="muted">暂无审核统计。</p>
+          </div>
+          <div>
+            <h3>导入快照</h3>
+            <el-table v-if="importSnapshots.length" :data="importSnapshots" size="small" class="task-table">
+              <el-table-column prop="snapshot_id" label="Snapshot" min-width="220" show-overflow-tooltip />
+              <el-table-column prop="model_version" label="模型版本" width="130" />
+              <el-table-column prop="status" label="状态" width="100" />
+              <el-table-column prop="importer_version" label="导入器" width="150" />
+              <el-table-column prop="imported_at" label="导入时间" min-width="160" />
+            </el-table>
+            <p v-else class="muted">暂无导入历史。</p>
+          </div>
+          <div>
+            <h3>确定性导出</h3>
+            <p class="muted">从 MySQL 当前结构数据和审核事件状态生成 l2-types / families / relations CSV，并记录 SHA-256 与 review_event_head。</p>
+            <el-button type="primary" :loading="exportLoading" @click="runExport">生成导出</el-button>
+            <el-alert v-if="exportError" type="error" :title="exportError" :closable="false" show-icon class="spaced" />
+          </div>
+        </section>
         <div class="baseokb-layer-block">
           <h3>BaseOKB 的层级关系</h3>
           <div ref="layerGraphEl" class="baseokb-layer-graph" />

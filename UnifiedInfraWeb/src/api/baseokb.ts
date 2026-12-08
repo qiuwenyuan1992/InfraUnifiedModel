@@ -122,6 +122,27 @@ export interface BaseOkbOverview {
   verified_by_real_incidents: false
 }
 
+export interface BaseOkbReviewStatistics {
+  pending: number
+  in_review: number
+  approved: number
+  rejected: number
+  blocked: number
+  skipped: number
+  tasks: number
+  families: number
+  unreviewed: number
+}
+
+export interface BaseOkbImportSnapshot {
+  snapshot_id: string
+  model_version: string
+  status: string
+  importer_version: string
+  imported_at: string | null
+  created_at: string
+}
+
 async function request<T>(path: string, query: Record<string, string | number | undefined>): Promise<T> {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {
@@ -175,6 +196,15 @@ export const baseOkbApi = {
   reviewers: () => request<{ rows: string[] }>('/reviewers', {}),
   reviewEvents: (query: { subject_type: 'family'; subject_id: string }) =>
     request<{ rows: BaseOkbReviewEvent[]; total: number }>('/reviews/events', query),
+  reviewStatistics: () => request<BaseOkbReviewStatistics>('/review-statistics', {}),
+  importHistory: () => request<{ rows: BaseOkbImportSnapshot[] }>('/import-history', {}),
+  exportReview: (idempotencyKey: string) => post<BaseOkbReviewActionResult>('/reviews', {
+    action: 'export',
+    subject_type: 'family',
+    subject_id: 'all',
+    actor: 'system',
+    idempotency_key: idempotencyKey,
+  }),
   types: (query: { q?: string; domain?: string; limit: number; offset: number }) =>
     request<Page<BaseOkbType>>('/types', query),
   rules: (query: { q?: string; domain?: string; l2_type?: string; enabled?: string; limit: number; offset: number }) =>
