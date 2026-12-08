@@ -89,6 +89,7 @@ export interface BaseOkbFamily {
     state: string
     lock_version: number
   } | null
+  review_state?: string
 }
 
 export interface BaseOkbReviewActionResult {

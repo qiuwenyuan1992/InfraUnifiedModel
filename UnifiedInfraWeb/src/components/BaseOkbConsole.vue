@@ -43,6 +43,8 @@ const familyTotal = ref(0)
 const familyLoading = ref(false)
 const familyError = ref('')
 const familySort = ref('review_order')
+const familyReviewError = ref('')
+const familyReviewActor = ref('')
 
 const scenarioFilters = ref({ q: '' })
 const scenarioPage = ref({ limit: 20, offset: 0 })
@@ -114,6 +116,52 @@ async function loadFamilies() {
     familyError.value = error instanceof Error ? error.message : String(error)
   } finally {
     familyLoading.value = false
+  }
+}
+
+function reviewState(row: BaseOkbFamily): string {
+  return row.review_task?.state ?? 'unreviewed'
+}
+
+async function createFamilyReview(row: BaseOkbFamily) {
+  if (!familyReviewActor.value) {
+    familyReviewError.value = '请先填写审核人。'
+    return
+  }
+  familyReviewError.value = ''
+  try {
+    await baseOkbApi.createReview({
+      subject_type: 'family',
+      subject_id: row.family_type,
+      assigned_reviewer: familyReviewActor.value,
+      actor: familyReviewActor.value,
+      idempotency_key: `family:${row.family_type}:create`,
+    })
+    await loadFamilies()
+  } catch (error) {
+    familyReviewError.value = error instanceof Error ? error.message : String(error)
+  }
+}
+
+async function transitionFamilyReview(row: BaseOkbFamily, eventType: 'started' | 'approved' | 'rejected' | 'blocked' | 'skipped' | 'reopened') {
+  if (!row.review_task) {
+    familyReviewError.value = '请先创建审核任务。'
+    return
+  }
+  familyReviewError.value = ''
+  try {
+    await baseOkbApi.transitionReview({
+      subject_type: 'family',
+      subject_id: row.family_type,
+      actor: familyReviewActor.value || row.review_task.assigned_reviewer,
+      event_type: eventType,
+      expected_lock_version: row.review_task.lock_version,
+      idempotency_key: `family:${row.family_type}:${eventType}:${row.review_task.lock_version}`,
+      rationale: eventType,
+    })
+    await loadFamilies()
+  } catch (error) {
+    familyReviewError.value = error instanceof Error ? error.message : String(error)
   }
 }
 
@@ -379,7 +427,7 @@ watch(() => props.page, async value => {
           <el-table-column prop="rule_count" label="规则" width="80" />
           <el-table-column prop="enabled_count" label="启用" width="80" />
           <el-table-column prop="incident_support_count" label="事故支持" width="90" />
-          <el-table-column label="操作" width="90" fixed="right">
+          <el-table-column label="操作" width="280" fixed="right">
             <template #default="{ row }">
               <el-button link type="primary" @click="showRulesForType(row.l2_type)">看规则</el-button>
             </template>
@@ -450,6 +498,7 @@ watch(() => props.page, async value => {
             <el-option label="low" value="low" />
           </el-select>
           <el-button type="primary" :icon="Refresh" :loading="familyLoading" @click="familyPage.offset = 0; loadFamilies()">刷新</el-button>
+          <el-input v-model="familyReviewActor" placeholder="审核人" class="baseokb-reviewer" clearable />
           <el-select v-model="familySort" class="baseokb-sort">
             <el-option label="按审核顺序" value="review_order" />
             <el-option label="按规则数" value="rule_count" />
@@ -457,12 +506,14 @@ watch(() => props.page, async value => {
           </el-select>
         </div>
         <el-alert v-if="familyError" type="error" :title="familyError" :closable="false" show-icon class="spaced" />
+        <el-alert v-if="familyReviewError" type="error" :title="familyReviewError" :closable="false" show-icon class="spaced" />
         <el-table v-loading="familyLoading" :data="familyRows" row-key="family_type" class="task-table">
           <el-table-column prop="review_order" label="顺序" width="70" sortable />
           <el-table-column prop="family_type" label="Family" min-width="230" show-overflow-tooltip />
           <el-table-column prop="family_name" label="名称" min-width="160" />
           <el-table-column prop="domain" label="域" width="90" />
           <el-table-column label="审核状态" width="100"><template #default="{ row }"><el-tag :type="row.review_status === 'active' ? 'success' : row.review_status === 'pending' ? 'warning' : 'info'" size="small">{{ row.review_status }}</el-tag></template></el-table-column>
+          <el-table-column label="流程状态" width="110"><template #default="{ row }"><el-tag :type="reviewState(row) === 'approved' ? 'success' : reviewState(row) === 'in_review' ? 'warning' : reviewState(row) === 'unreviewed' ? 'info' : 'danger'" size="small">{{ reviewState(row) }}</el-tag></template></el-table-column>
           <el-table-column prop="confidence" label="置信度" width="90" />
           <el-table-column prop="rule_count" label="规则" width="80" sortable />
           <el-table-column prop="enabled_count" label="启用" width="80" sortable />
@@ -470,6 +521,13 @@ watch(() => props.page, async value => {
           <el-table-column label="操作" width="90" fixed="right">
             <template #default="{ row }">
               <el-button link type="primary" @click="ruleFilters.q = row.family_type; ruleFilters.l2_type = ''; rulePage.offset = 0; emit('navigate', 'baseokb:rules')">看规则</el-button>
+              <el-button v-if="!row.review_task" link type="primary" @click="createFamilyReview(row)">创建审核</el-button>
+              <template v-else>
+                <el-button v-if="row.review_task.state === 'pending'" link type="primary" @click="transitionFamilyReview(row, 'started')">开始</el-button>
+                <el-button v-if="row.review_task.state === 'in_review'" link type="success" @click="transitionFamilyReview(row, 'approved')">通过</el-button>
+                <el-button v-if="row.review_task.state === 'in_review'" link type="danger" @click="transitionFamilyReview(row, 'rejected')">驳回</el-button>
+                <el-button v-if="row.review_task.state === 'rejected'" link type="primary" @click="transitionFamilyReview(row, 'reopened')">重开</el-button>
+              </template>
             </template>
           </el-table-column>
           <el-table-column type="expand">
@@ -478,7 +536,7 @@ watch(() => props.page, async value => {
                 <p><b>故障描述：</b>{{ row.fault_description }}</p>
                 <p><b>判别条件：</b>{{ row.discriminator }}</p>
                 <p><b>示例规则：</b>{{ row.example_rules.join(' | ') }}</p>
-                <p class="muted">review_status 只读展示；变更需审核权威文件后重新生成，不通过前端直接修改。</p>
+                <p class="muted">review_status 是结构基线状态；流程状态来自 MySQL 审核事件，审核通过不改变知识结构。</p>
               </div>
             </template>
           </el-table-column>

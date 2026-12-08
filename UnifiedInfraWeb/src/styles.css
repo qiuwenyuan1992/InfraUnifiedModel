@@ -68,6 +68,7 @@ h2 { font-size: 16px; font-weight: 600; margin: 0 0 7px; } h3 { font-size: 14px;
 .muted { color: #8b98aa; font-size: 12px; line-height: 1.7; }
 .filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 22px 0; }
 .filters .el-select { width: 170px; }
+.baseokb-reviewer { width: 160px; }
 .filter-hint { font-size: 11px; color: #9aa6b6; margin-left: auto; }
 .task-table { --el-table-header-bg-color: #f6f8fc; --el-table-header-text-color: #7b8ba0; --el-table-border-color: #eef2f7; }
 .task-table .el-table__cell { padding: 16px 0; font-size: 12px; }

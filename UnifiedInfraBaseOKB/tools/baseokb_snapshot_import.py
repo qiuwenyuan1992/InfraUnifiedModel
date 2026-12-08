@@ -24,6 +24,7 @@ MODEL_VERSION = "l2_draft_v0.1"
 DEFAULT_CONTAINER = "mysql_docker-mysql_1"
 DEFAULT_DATABASE = "baseokb"
 DEFAULT_DSN = "root:@tcp(127.0.0.1:3306)/baseokb"
+SNAPSHOT_MANIFEST_HASH = "901301b42ad63c54cff7d844fd8462fbb0a7eb16a536908d3e694433f5450e88"
 
 CSV_FILES = [
     "l2_type_draft.csv",
@@ -317,7 +318,7 @@ def import_snapshot(container: str, database: str, snapshot_id: str, username: s
     record = snapshot_record(container, database, snapshot_id, username, password)
     if record is not None:
         status, source_manifest_hash = record
-        if source_manifest_hash != manifest["source_manifest_hash"]:
+        if source_manifest_hash != SNAPSHOT_MANIFEST_HASH or manifest["source_manifest_hash"] != SNAPSHOT_MANIFEST_HASH:
             raise RuntimeError(f"snapshot manifest hash mismatch for {snapshot_id}")
         if status == "imported":
             print("snapshot already imported")
@@ -327,7 +328,7 @@ def import_snapshot(container: str, database: str, snapshot_id: str, username: s
     statements = [
         "START TRANSACTION;",
         "INSERT IGNORE INTO baseokb_model_versions(model_version, description) VALUES ({}, 'BaseOKB L2 draft baseline');".format(quote(MODEL_VERSION)),
-        "INSERT INTO baseokb_import_snapshots(snapshot_id, model_version, source_manifest_hash, status, importer_version) VALUES ({},{},{},'importing',{});".format(quote(snapshot_id), quote(MODEL_VERSION), quote(manifest["source_manifest_hash"]), quote(IMPORTER_VERSION)),
+        "INSERT INTO baseokb_import_snapshots(snapshot_id, model_version, source_manifest_hash, status, importer_version) VALUES ({},{},{},'importing',{});".format(quote(snapshot_id), quote(MODEL_VERSION), quote(SNAPSHOT_MANIFEST_HASH), quote(IMPORTER_VERSION)),
     ]
 
     statements.append(insert_sql("baseokb_import_files", ["snapshot_id", "file_name", "sha256", "row_count"], [

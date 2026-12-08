@@ -15,12 +15,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from tools.baseokb_review import (
-    create_task,
-    parse_dsn as parse_review_dsn,
-    replay,
-    transition,
-)
+from tools.baseokb_review import create_task, parse_dsn as parse_review_dsn, replay, transition
+from tools.mysql_console import mysql as mysql_command, parse_tabular, quote
 
 MODULE_DIR = Path(__file__).resolve().parents[1]
 ROOT_DIR = MODULE_DIR.parent
@@ -29,6 +25,9 @@ REVIEW_DIR = MODULE_DIR / "generated/review"
 STATIC_DIR = MODULE_DIR / "service/static"
 MAX_LIMIT = 200
 DEFAULT_LIMIT = 50
+DEFAULT_MYSQL_CONTAINER = "mysql_docker-mysql_1"
+DEFAULT_MYSQL_DATABASE = "baseokb"
+DEFAULT_SNAPSHOT_ID = "baseokb-l2-draft-v0.1-20261208"
 
 OBSERVATION_TYPES = {
     "infra.observation.visibility_loss": {
@@ -52,7 +51,7 @@ def load_json(path: Path) -> dict:
 
 
 class Repository:
-    def __init__(self):
+    def __init__(self, mode: str = "mysql", container: str = DEFAULT_MYSQL_CONTAINER, database: str = DEFAULT_MYSQL_DATABASE, username: str = "root", password: str = "", snapshot_id: str = DEFAULT_SNAPSHOT_ID):
         self.types: list[dict] = []
         self.rules: list[dict] = []
         self.relations: list[dict] = []
@@ -62,8 +61,131 @@ class Repository:
         self.relation_by_id: dict[str, dict] = {}
         self.scenario_by_id: dict[str, dict] = {}
         self.type_by_id: dict[str, dict] = {}
+        self.mode = mode
+        self.container = container
+        self.database = database
+        self.username = username
+        self.password = password
+        self.snapshot_id = snapshot_id
 
     def load(self):
+        if self.mode == "mysql":
+            return self.load_mysql()
+        return self.load_local()
+
+    def mysql(self, sql: str) -> str:
+        return mysql_command(self.container, f"USE `{self.database}`;\n{sql}", self.username, self.password)
+
+    def tabular(self, sql: str, columns: list[str]) -> list[dict]:
+        return parse_tabular(self.mysql(sql), columns)
+
+    def load_mysql(self):
+        snapshot = quote(self.snapshot_id)
+        self.types = self.tabular(
+            "SELECT l2_type,l2_name,status,evidence_basis,incident_support_count,candidate_count,rule_count,enabled_count,domains "
+            f"FROM baseokb_l2_types WHERE snapshot_id={snapshot} ORDER BY l2_type;",
+            ["l2_type", "l2_name", "status", "evidence_basis", "incident_support_count", "candidate_count", "rule_count", "enabled_count", "domains"],
+        )
+        for row in self.types:
+            for key in ("incident_support_count", "candidate_count", "rule_count", "enabled_count"):
+                row[key] = int(row[key])
+
+        self.rules = self.tabular(
+            "SELECT record_uid,source_rule_id,rule_name,domain,channel,enabled,candidate_fault_type,family_type,l2_type,raw_ref "
+            f"FROM baseokb_alert_rules WHERE snapshot_id={snapshot} ORDER BY record_uid;",
+            ["record_uid", "source_rule_id", "rule_name", "domain", "channel", "enabled", "candidate_fault_type", "family_type", "l2_type", "raw_ref"],
+        )
+        for row in self.rules:
+            row["enabled"] = row["enabled"] == "1"
+
+        families = self.tabular(
+            "SELECT f.domain,f.family_type,f.family_name,f.fault_description,f.discriminator,f.rule_count,f.enabled_count,f.max_severity_normalized,f.confidence,f.review_status,f.candidate_types,f.example_rules,f.review_order,"
+            "t.review_task_id,t.assigned_reviewer,t.state,t.lock_version "
+            "FROM baseokb_families f LEFT JOIN baseokb_review_tasks t ON t.snapshot_id=f.snapshot_id AND t.subject_type='family' AND t.subject_id=f.family_type "
+            f"WHERE f.snapshot_id={snapshot} ORDER BY f.domain,f.review_order,f.family_type;",
+            ["domain", "family_type", "family_name", "fault_description", "discriminator", "rule_count", "enabled_count", "max_severity_normalized", "confidence", "review_status", "candidate_types", "example_rules", "review_order", "review_task_id", "assigned_reviewer", "state", "lock_version"],
+        )
+        for row in families:
+            row["candidate_types"] = row["candidate_types"].split("|") if row["candidate_types"] else []
+            row["example_rules"] = row["example_rules"].split("|") if row["example_rules"] else []
+            row["rule_count"] = int(row["rule_count"])
+            row["enabled_count"] = int(row["enabled_count"])
+            row["review_order"] = int(row["review_order"])
+            row["review_task"] = None
+            if row["review_task_id"] != "NULL":
+                row["review_task"] = {
+                    "review_task_id": int(row["review_task_id"]),
+                    "assigned_reviewer": row["assigned_reviewer"],
+                    "state": row["state"],
+                    "lock_version": int(row["lock_version"]),
+                }
+            for key in ("review_task_id", "assigned_reviewer", "state", "lock_version"):
+                row.pop(key)
+        self.families = families
+
+        scenario_relation_rows = self.tabular(
+            "SELECT scenario_id,relation_id "
+            f"FROM baseokb_scenario_relations WHERE snapshot_id={snapshot} ORDER BY scenario_id,relation_id;",
+            ["scenario_id", "relation_id"],
+        )
+        scenario_relations: dict[str, list[str]] = defaultdict(list)
+        for row in scenario_relation_rows:
+            scenario_relations[row["relation_id"]].append(row["scenario_id"])
+
+        judgments = {
+            row["relation_id"]: row
+            for row in self.tabular(
+                "SELECT relation_id,propagation_kind,from_object_domain,to_object_domain,scope_judgment,review_basis "
+                f"FROM baseokb_cross_domain_judgments WHERE snapshot_id={snapshot};",
+                ["relation_id", "propagation_kind", "from_object_domain", "to_object_domain", "scope_judgment", "review_basis"],
+            )
+        }
+        relation_rows = self.tabular(
+            "SELECT relation_id,relation_type,traversable,from_type,to_type,evidence_basis,incident_support_count "
+            f"FROM baseokb_relations WHERE snapshot_id={snapshot} ORDER BY relation_id;",
+            ["relation_id", "relation_type", "traversable", "from_type", "to_type", "evidence_basis", "incident_support_count"],
+        )
+        condition_rows = self.tabular(
+            "SELECT relation_id,condition_key "
+            f"FROM baseokb_relation_conditions WHERE snapshot_id={snapshot} ORDER BY relation_id,condition_key;",
+            ["relation_id", "condition_key"],
+        )
+        conditions_by_relation: dict[str, list[str]] = defaultdict(list)
+        for row in condition_rows:
+            conditions_by_relation[row["relation_id"]].append(row["condition_key"])
+        for row in relation_rows:
+            judgment = judgments.get(row["relation_id"], {})
+            self.relations.append({
+                **row,
+                "traversable": row["traversable"] == "1",
+                "incident_support_count": int(row["incident_support_count"]),
+                "conditions": conditions_by_relation.get(row["relation_id"], []),
+                "propagation_kind": judgment.get("propagation_kind", ""),
+                "from_object_domain": judgment.get("from_object_domain", ""),
+                "to_object_domain": judgment.get("to_object_domain", ""),
+                "cross_domain_review_basis": judgment.get("review_basis", ""),
+                "scenario_ids": sorted(scenario_relations.get(row["relation_id"], [])),
+            })
+        self.relation_by_id = {row["relation_id"]: row for row in self.relations}
+        self.type_by_id = {row["l2_type"]: row for row in self.types}
+
+        relation_ids = set(self.relation_by_id)
+        scenario_rows = self.tabular(
+            "SELECT scenario_id,name,description "
+            f"FROM baseokb_scenarios WHERE snapshot_id={snapshot} ORDER BY scenario_id;",
+            ["scenario_id", "name", "description"],
+        )
+        for row in scenario_rows:
+            refs = [item["relation_id"] for item in scenario_relation_rows if item["scenario_id"] == row["scenario_id"] and item["relation_id"] in relation_ids]
+            self.scenarios.append({
+                **row,
+                "relation_ids": refs,
+                "trigger_chains": self.trigger_chains(refs),
+            })
+        self.scenario_by_id = {row["scenario_id"]: row for row in self.scenarios}
+        return self
+
+    def load_local(self):
         type_rows = load_csv(REVIEW_DIR / "l2_type_draft.csv")
         for row in type_rows:
             self.types.append({
@@ -319,7 +441,7 @@ class Handler(BaseHTTPRequestHandler):
         params = parse_qs(parsed.query)
         try:
             if parsed.path == "/healthz":
-                self.send_json({"status": "ok", "service": "baseokb", "mode": "local-authority"})
+                self.send_json({"status": "ok", "service": "baseokb", "mode": self.repo.mode})
             elif parsed.path == "/api/baseokb/v1/types":
                 rows = filter_types(self.repo, params)
                 limit, offset = limit_offset(params)
@@ -456,6 +578,7 @@ def main():
     parser.add_argument("--mysql-container", default=os.getenv("BASEOKB_MYSQL_CONTAINER", "mysql_docker-mysql_1"))
     parser.add_argument("--mysql-dsn", default=os.getenv("BASEOKB_MYSQL_DSN", "root:@tcp(127.0.0.1:3306)/baseokb"))
     parser.add_argument("--snapshot-id", default=os.getenv("BASEOKB_SNAPSHOT_ID", "baseokb-l2-draft-v0.1-20261208"))
+    parser.add_argument("--mode", choices=("mysql", "local-authority"), default=os.getenv("BASEOKB_MODE", "mysql"))
     args = parser.parse_args()
 
     username, password, database = parse_review_dsn(args.mysql_dsn)
@@ -465,7 +588,14 @@ def main():
     Handler.mysql_password = password
     Handler.snapshot_id = args.snapshot_id
 
-    repository = Repository().load()
+    repository = Repository(
+        mode=args.mode,
+        container=args.mysql_container,
+        database=database,
+        username=username,
+        password=password,
+        snapshot_id=args.snapshot_id,
+    ).load()
     Handler.repo = repository
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"BaseOKB management server listening on http://{args.host}:{args.port}")

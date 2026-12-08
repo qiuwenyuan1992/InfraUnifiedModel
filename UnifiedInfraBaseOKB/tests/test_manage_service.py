@@ -10,7 +10,13 @@ from service.manage import Handler, Repository
 class ServerTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.repo = Repository().load()
+        import os
+
+        cls.repo = Repository(
+            mode=os.getenv("BASEOKB_MODE", "mysql"),
+            username=os.getenv("BASEOKB_MYSQL_USERNAME", "root"),
+            password=os.getenv("BASEOKB_MYSQL_PASSWORD", ""),
+        ).load()
         Handler.repo = cls.repo
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
