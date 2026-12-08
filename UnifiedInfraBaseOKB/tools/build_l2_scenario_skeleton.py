@@ -46,6 +46,29 @@ def read_conditions():
         condition["condition_id"]: condition
         for condition in json.loads(path.read_text(encoding="utf-8"))["conditions"]
     }
+
+def validate_cross_domain_judgments(relations):
+    path = MODEL_DIR / "cross_domain_propagation_judgments.json"
+    if not path.exists():
+        return []
+    judgments = json.loads(path.read_text(encoding="utf-8"))["judgments"]
+    relation_ids = {relation["id"] for relation in relations}
+    errors = []
+    seen = set()
+    allowed_kinds = {"object_cross_domain", "instance_dependent"}
+    for judgment in judgments:
+        relation_id = judgment["relation_id"]
+        if relation_id in seen:
+            errors.append(f"跨域传播裁决重复: {relation_id}")
+        seen.add(relation_id)
+        if relation_id not in relation_ids:
+            errors.append(f"跨域传播裁决引用不存在关系: {relation_id}")
+        if judgment["propagation_kind"] not in allowed_kinds:
+            errors.append(f"跨域传播裁决类型非法: {relation_id} {judgment['propagation_kind']}")
+        for field in ("from_object_domain", "to_object_domain", "review_basis"):
+            if not judgment.get(field):
+                errors.append(f"跨域传播裁决缺少 {field}: {relation_id}")
+    return errors
 def validate(types, type_gaps, conditions, scenarios, shared_relations, scenario_relations):
     errors = []
     scenario_ids = {scenario["scenario_id"] for scenario in scenarios["scenarios"]}
@@ -136,6 +159,7 @@ def validate(types, type_gaps, conditions, scenarios, shared_relations, scenario
     if duplicated_relation_ids:
         errors.append("直接边重复定义: " + ", ".join(sorted(duplicated_relation_ids)))
 
+    errors.extend(validate_cross_domain_judgments(shared_relations["relations"]))
     return errors, graph, reverse
 
 def condition_result(value):
