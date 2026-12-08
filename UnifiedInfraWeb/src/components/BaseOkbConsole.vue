@@ -133,15 +133,25 @@ async function loadScenarios() {
 
 function ensureScenarioChart() {
   if (!scenarioGraphEl.value) return null
-  if (!scenarioChart || scenarioChart.isDisposed()) scenarioChart = echarts.init(scenarioGraphEl.value)
+  const container = scenarioGraphEl.value
+  if (!scenarioChart || scenarioChart.isDisposed() || scenarioChart.getDom() !== container) {
+    scenarioChart?.dispose()
+    scenarioChart = echarts.init(container)
+  }
   return scenarioChart
 }
 
 function renderScenarioGraph() {
   const detail = selectedScenario.value
-  const chart = ensureScenarioChart()
-  if (!detail || !chart) return
-  const chainTypes = new Set(detail.trigger_chains.flatMap(chain => chain.types))
+  if (!detail || detail.trigger_chains.length === 0) return
+  void nextTick().then(() => {
+    const chart = ensureScenarioChart()
+    if (!chart) return
+    setScenarioChartOption(chart, detail)
+  })
+}
+
+function setScenarioChartOption(chart: echarts.ECharts, detail: BaseOkbScenario) {
   const nodes = detail.trigger_chains.flatMap(chain => chain.types.map((type, index) => {
     const terminal = index === chain.types.length - 1
     return {
@@ -180,7 +190,7 @@ function renderScenarioGraph() {
       edges,
       emphasis: { focus: 'adjacency' },
     }],
-  })
+  }, true)
 }
 
 function renderLayerGraph() {
