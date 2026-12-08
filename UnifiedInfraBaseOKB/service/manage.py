@@ -425,8 +425,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send_json({"error": f"unsupported action: {command}"}, status=400)
                 return
-            status = 200 if result.get("status") != "already_exists" else 409
-            self.send_json(result, status=status)
+            self.send_json(result, status=200)
         except Exception as exc:
             self.send_json({"error": str(exc)}, status=500)
 

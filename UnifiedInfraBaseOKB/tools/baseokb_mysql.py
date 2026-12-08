@@ -99,7 +99,7 @@ def main() -> int:
             continue
         migration_sql = path.read_text(encoding="utf-8")
         migration_sql = remove_ledger_ddl(migration_sql)
-        sql = f"USE `{database}`;\nSTART TRANSACTION;\n{migration_sql}\nINSERT INTO baseokb_schema_migrations(version, name, checksum) VALUES ('{path.name}', '{path.stem}', '{checksum}');\nCOMMIT;"
+        sql = f"USE `{database}`;\n{migration_sql}\nINSERT INTO baseokb_schema_migrations(version, name, checksum) VALUES ('{path.name}', '{path.stem}', '{checksum}');"
         mysql_command(args.container, sql, username, password)
         print(f"applied {path.name}")
     return 0

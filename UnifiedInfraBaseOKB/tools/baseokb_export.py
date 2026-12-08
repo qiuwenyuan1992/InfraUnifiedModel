@@ -116,8 +116,9 @@ def run_export(
 ) -> dict:
     data, event_head = fetch_export_data(container, database, snapshot_id, username, password)
     target = EXPORT_ROOT / export_id
-    target.mkdir(parents=True, exist_ok=False)
+    target.mkdir(parents=True, exist_ok=True)
     files: list[dict] = []
+    payloads: dict[str, bytes] = {}
     for name, rows in data.items():
         columns = next(
             columns for file_name, (columns, _) in {
@@ -127,7 +128,7 @@ def run_export(
             }.items() if file_name == name
         )
         payload = csv_bytes(columns, rows)
-        (target / name).write_bytes(payload)
+        payloads[name] = payload
         files.append({
             "name": name,
             "row_count": len(rows),
@@ -140,6 +141,26 @@ def run_export(
         "files": files,
     }
     manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    existing_manifest_path = target / "manifest.json"
+    if existing_manifest_path.exists():
+        existing_manifest = json.loads(existing_manifest_path.read_text(encoding="utf-8"))
+        if (
+            existing_manifest.get("snapshot_id") != snapshot_id
+            or existing_manifest.get("review_event_head") != int(event_head or 0)
+            or existing_manifest.get("files") != files
+        ):
+            raise RuntimeError("export_id_conflict")
+        for name, payload in payloads.items():
+            if (target / name).read_bytes() != payload:
+                raise RuntimeError("export_id_conflict")
+        result = dict(existing_manifest)
+        result["status"] = "already_exists"
+        result["manifest_sha256"] = hashlib.sha256(manifest_bytes).hexdigest()
+        result["export_id"] = export_id
+        result["target"] = str(target)
+        return result
+    for name, payload in payloads.items():
+        (target / name).write_bytes(payload)
     (target / "manifest.json").write_bytes(manifest_bytes)
     manifest["manifest_sha256"] = hashlib.sha256(manifest_bytes).hexdigest()
     manifest["export_id"] = export_id

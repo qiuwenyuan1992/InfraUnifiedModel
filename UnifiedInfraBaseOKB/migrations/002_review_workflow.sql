@@ -71,7 +71,9 @@ INSERT INTO baseokb_review_transitions (from_state, event_type, to_state) VALUES
   ('in_review', 'blocked', 'blocked'),
   ('in_review', 'skipped', 'skipped'),
   ('rejected', 'reopened', 'pending'),
-  ('blocked', 'reopened', 'pending');
+  ('blocked', 'reopened', 'pending'),
+  ('approved', 'reopened', 'pending'),
+  ('skipped', 'reopened', 'pending');
 
 CREATE TRIGGER baseokb_review_events_no_update
 BEFORE UPDATE ON baseokb_review_events

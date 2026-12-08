@@ -77,7 +77,11 @@ def rows(output: str) -> list[list[str]]:
         return parsed[1:]
     if parsed[0] == ["subject_type", "subject_id", "current_state", "reviewed_by", "review_round", "initial_review_status", "review_event_head"]:
         return parsed[1:]
+    if parsed[0] == ["subject_type", "subject_id", "state", "lock_version"]:
+        return parsed[1:]
     if parsed[0] in (["review_task_id", "assigned_reviewer", "state", "lock_version"], ["review_event_id", "review_task_id", "event_type", "new_state", "event_hash"], ["from_state", "to_state"], ["event_hash"]):
+        return parsed[1:]
+    if parsed[0] == ["review_event_id", "review_task_id", "snapshot_id", "subject_type", "subject_id", "event_type", "new_state", "event_hash"]:
         return parsed[1:]
     return parsed
 
@@ -162,7 +166,8 @@ def existing_event(
     output = mysql(
         container,
         database,
-        "SELECT review_event_id, review_task_id, event_type, new_state, event_hash FROM baseokb_review_events "
+        "SELECT e.review_event_id, e.review_task_id, t.snapshot_id, t.subject_type, t.subject_id, e.event_type, e.new_state, e.event_hash "
+        "FROM baseokb_review_events e JOIN baseokb_review_tasks t USING (review_task_id) "
         f"WHERE idempotency_key={quote(idempotency_key)};",
         username,
         password,
@@ -173,10 +178,32 @@ def existing_event(
     return {
         "review_event_id": int(record[0]),
         "review_task_id": int(record[1]),
-        "event_type": record[2],
-        "new_state": record[3],
-        "event_hash": record[4],
+        "snapshot_id": record[2],
+        "subject_type": record[3],
+        "subject_id": record[4],
+        "event_type": record[5],
+        "new_state": record[6],
+        "event_hash": record[7],
     }
+
+
+def ensure_idempotent(
+    existing: dict | None,
+    snapshot_id: str,
+    subject_type: str,
+    subject_id: str,
+    event_type: str,
+) -> dict | None:
+    if existing is None:
+        return None
+    if (
+        existing["snapshot_id"] != snapshot_id
+        or existing["subject_type"] != subject_type
+        or existing["subject_id"] != subject_id
+        or existing["event_type"] != event_type
+    ):
+        raise RuntimeError("idempotency_key_conflict")
+    return {"status": "already_exists", **existing}
 
 
 def create_task(
@@ -192,8 +219,9 @@ def create_task(
     password: str,
 ) -> dict:
     existing = existing_event(container, database, idempotency_key, username, password)
-    if existing is not None:
-        return {"status": "already_exists", **existing}
+    idempotent = ensure_idempotent(existing, snapshot_id, subject_type, subject_id, "created")
+    if idempotent is not None:
+        return idempotent
     if find_task(container, database, snapshot_id, subject_type, subject_id, username, password) is not None:
         raise RuntimeError("review task already exists")
     subject = ensure_subject(container, database, snapshot_id, subject_type, subject_id, username, password)
@@ -251,8 +279,9 @@ def transition(
     password: str,
 ) -> dict:
     existing = existing_event(container, database, idempotency_key, username, password)
-    if existing is not None:
-        return {"status": "already_exists", **existing}
+    idempotent = ensure_idempotent(existing, snapshot_id, subject_type, subject_id, event_type)
+    if idempotent is not None:
+        return idempotent
     task = find_task(container, database, snapshot_id, subject_type, subject_id, username, password)
     if task is None:
         raise RuntimeError("review task not found")
@@ -297,13 +326,19 @@ def transition(
     })
     statements = [
         "START TRANSACTION;",
+        "CALL baseokb_assert_review_transition("
+        f"{task['review_task_id']}, {quote(task['state'])}, {expected_lock_version});",
         "UPDATE baseokb_review_tasks SET state=" + quote(new_state) + ", lock_version=lock_version+1 "
         f"WHERE review_task_id={task['review_task_id']} AND lock_version={expected_lock_version};",
+        "SET @task_rows = ROW_COUNT();",
+        "CALL baseokb_assert_one_affected_row(@task_rows);",
         "INSERT INTO baseokb_review_events(review_task_id, event_type, old_state, new_state, actor, rationale, evidence_refs, idempotency_key, previous_event_hash, event_hash) "
         f"VALUES ({task['review_task_id']}, {quote(event_type)}, {quote(task['state'])}, {quote(new_state)}, {quote(actor)}, {quote(rationale)}, {quote(evidence_refs)}, {quote(idempotency_key)}, {quote(previous_event_hash)}, {quote(current_event_hash)});",
         "SET @review_event_id = LAST_INSERT_ID();",
         "UPDATE baseokb_review_states SET current_state=" + quote(new_state) + ", reviewed_by=" + quote(actor) + ", reviewed_at=NOW(), lock_version=lock_version+1, review_event_head=@review_event_id "
-        f"WHERE snapshot_id={quote(snapshot_id)} AND subject_type={quote(subject_type)} AND subject_id={quote(subject_id)};",
+        f"WHERE snapshot_id={quote(snapshot_id)} AND subject_type={quote(subject_type)} AND subject_id={quote(subject_id)} AND lock_version={expected_lock_version};",
+        "SET @state_rows = ROW_COUNT();",
+        "CALL baseokb_assert_one_affected_row(@state_rows);",
         "COMMIT;",
     ]
     mysql(container, database, "\n".join(statements), username, password)
@@ -344,8 +379,20 @@ def replay(
         password,
     )
     state_rows = rows(state_output)
+    task_output = mysql(
+        container,
+        database,
+        "SELECT subject_type, subject_id, state, lock_version FROM baseokb_review_tasks "
+        f"WHERE snapshot_id={quote(snapshot_id)} ORDER BY subject_type, subject_id;",
+        username,
+        password,
+    )
+    task_rows = rows(task_output)
+    if task_rows and task_rows[0][0] == "subject_type":
+        task_rows = task_rows[1:]
     derived: dict[tuple[str, str], dict] = {}
     errors: list[str] = []
+    last_by_subject: dict[tuple[str, str], dict] = {}
     for row in event_rows:
         if len(row) != 13:
             errors.append(f"invalid event row shape: {row}")
@@ -370,6 +417,15 @@ def replay(
         if current_hash != expected_hash:
             errors.append(f"event hash mismatch: {event_id}")
         key = (subject_type, subject_id)
+        previous = last_by_subject.get(key)
+        if previous is not None:
+            if previous_event_hash != previous["event_hash"]:
+                errors.append(f"event chain hash mismatch: {event_id}")
+            if old_state != previous["new_state"]:
+                errors.append(f"event state chain mismatch: {event_id}")
+        elif old_state != "NULL":
+            errors.append(f"initial event has old_state: {event_id}")
+        last_by_subject[key] = {"event_hash": current_hash, "new_state": new_state}
         if key not in derived:
             derived[key] = {"current_state": new_state, "review_event_head": int(event_id), "reviewed_by": actor}
         else:
@@ -392,6 +448,21 @@ def replay(
             errors.append(f"missing review state: {key}")
         elif actual["current_state"] != expected["current_state"] or actual["review_event_head"] != expected["review_event_head"]:
             errors.append(f"review state mismatch: {key}")
+    for key in stored.keys() - derived.keys():
+        errors.append(f"extra review state: {key}")
+    for task in task_rows:
+        key = (task[0], task[1])
+        expected = derived.get(key)
+        if expected is None:
+            errors.append(f"review task has no events: {key}")
+        elif task[2] != expected["current_state"] or int(task[3]) <= 0:
+            errors.append(f"review task state mismatch: {key}")
+    if len(task_rows) != len(derived):
+        errors.append(f"review task count mismatch: expected {len(derived)}, got {len(task_rows)}")
+    for key, state in stored.items():
+        expected = derived.get(key)
+        if expected and state["review_event_head"] != expected["review_event_head"]:
+            errors.append(f"review event head mismatch: {key}")
     return {
         "snapshot_id": snapshot_id,
         "events": len(event_rows),

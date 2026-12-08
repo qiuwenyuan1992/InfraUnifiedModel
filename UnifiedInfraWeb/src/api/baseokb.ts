@@ -83,6 +83,17 @@ export interface BaseOkbFamily {
   candidate_types: string[]
   example_rules: string[]
   review_order: number
+  review_task?: {
+    review_task_id: number
+    assigned_reviewer: string
+    state: string
+    lock_version: number
+  } | null
+}
+
+export interface BaseOkbReviewActionResult {
+  status: string
+  [key: string]: unknown
 }
 
 export interface BaseOkbOverview {
@@ -123,6 +134,30 @@ async function request<T>(path: string, query: Record<string, string | number | 
   return body as T
 }
 
+async function post<T>(path: string, payload: Record<string, unknown>): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`/api/baseokb/v1${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+  } catch {
+    throw new BaseOkbApiError(0, 'BaseOKB 服务不可达，请确认 18091 服务已启动。')
+  }
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    throw new BaseOkbApiError(response.status, 'BaseOKB 服务响应无法解析。')
+  }
+  if (!response.ok && response.status !== 409) {
+    const message = (body as { error?: string }).error || `请求失败（HTTP ${response.status}）`
+    throw new BaseOkbApiError(response.status, message)
+  }
+  return body as T
+}
+
 export const baseOkbApi = {
   overview: () => request<BaseOkbOverview>('/overview', {}),
   types: (query: { q?: string; domain?: string; limit: number; offset: number }) =>
@@ -135,4 +170,21 @@ export const baseOkbApi = {
     request<Page<BaseOkbScenario>>('/scenarios', query),
   relations: (query: { q?: string; relation_type?: string; propagation_kind?: string; limit: number; offset: number }) =>
     request<Page<BaseOkbRelation>>('/relations', query),
+  createReview: (payload: {
+    subject_type: 'family'
+    subject_id: string
+    assigned_reviewer: string
+    actor: string
+    idempotency_key: string
+  }) => post<BaseOkbReviewActionResult>('/reviews', { action: 'create', ...payload }),
+  transitionReview: (payload: {
+    subject_type: 'family'
+    subject_id: string
+    actor: string
+    event_type: 'started' | 'approved' | 'rejected' | 'blocked' | 'skipped' | 'reopened'
+    expected_lock_version: number
+    idempotency_key: string
+    rationale?: string
+    evidence_refs?: string
+  }) => post<BaseOkbReviewActionResult>('/reviews', { action: 'transition', ...payload }),
 }
