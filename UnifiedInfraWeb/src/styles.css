@@ -36,6 +36,8 @@ nav button.active { background: #3479df25; color: #83b3ff; }
 .baseokb-chain-node small { color: #65738a; }
 .baseokb-chain-edge { display: grid; gap: 3px; font-size: 12px; padding: 6px 0; }
 .baseokb-chain-edge small { color: #65738a; }
+.baseokb-scenario-graph-wrap { margin-bottom: 10px; }
+.baseokb-scenario-graph { height: 420px; width: 100%; border: 1px solid #e5ebf2; border-radius: 10px; background: radial-gradient(circle, #d7e2f0 1px, transparent 1px) 0 0 / 22px 22px, #fafcff; }
 .sidebar-foot { margin-top: auto; padding: 18px 12px 0; border-top: 1px solid #ffffff0d; font-size: 12px; }
 .sidebar-foot p { color: #778ba7; line-height: 1.9; margin-bottom: 0; font-size: 11px; }
 .local-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #55c6a5; margin-right: 8px; }

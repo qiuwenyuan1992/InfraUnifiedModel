@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Refresh } from '@element-plus/icons-vue'
+import * as echarts from 'echarts'
 import type { BaseOkbOverview } from '../api/baseokb'
 import type { BaseOkbRelation, BaseOkbRule, BaseOkbScenario, BaseOkbType } from '../api/baseokb'
 import { baseOkbApi } from '../api/baseokb'
@@ -15,6 +16,8 @@ const selectedScenarioId = ref('')
 const selectedScenario = computed(() =>
   scenarios.value.rows.find((row: BaseOkbScenario) => row.scenario_id === selectedScenarioId.value) ?? null
 )
+const scenarioGraphEl = ref<HTMLDivElement | null>(null)
+let scenarioChart: echarts.ECharts | null = null
 
 const typeFilters = ref({ q: '', domain: '' })
 const typePage = ref({ limit: 20, offset: 0 })
@@ -99,6 +102,68 @@ async function loadScenarios() {
   }
 }
 
+function ensureScenarioChart() {
+  if (!scenarioGraphEl.value) return null
+  if (!scenarioChart || scenarioChart.isDisposed()) scenarioChart = echarts.init(scenarioGraphEl.value)
+  return scenarioChart
+}
+
+function renderScenarioGraph() {
+  const detail = selectedScenario.value
+  const chart = ensureScenarioChart()
+  if (!detail || !chart) return
+  const chainTypes = new Set(detail.trigger_chains.flatMap(chain => chain.types))
+  const nodes = detail.trigger_chains.flatMap(chain => chain.types.map((type, index) => {
+    const terminal = index === chain.types.length - 1
+    return {
+      id: type,
+      name: chain.type_names[index],
+      l2_type: type,
+      terminal,
+      symbolSize: terminal ? 34 : 28,
+      itemStyle: { color: terminal ? '#38a078' : '#2f6fa8' },
+    }
+  }))
+  const uniqueNodes = Array.from(new Map(nodes.map(node => [node.id, node])).values())
+  const edges = detail.trigger_chains.flatMap(chain => chain.relations.map(relation => ({
+    source: relation.from_type,
+    target: relation.to_type,
+    relation_id: relation.relation_id,
+    conditions: relation.conditions.join(', '),
+    lineStyle: { color: '#52708f', width: 2, curveness: 0.12 },
+    symbol: ['none', 'arrow'],
+  })))
+  chart.setOption({
+    tooltip: {
+      formatter: (params: { dataType: string; data: Record<string, unknown> }) => {
+        const data = params.data
+        if (params.dataType === 'edge') {
+          return `<b>${data.source} → ${data.target}</b><br/>关系：${data.relation_id}<br/>条件：${data.conditions || '无'}`
+        }
+        return `<b>${data.name}</b><br/>${data.l2_type}<br/>知识拓扑节点，非实际资产`
+      },
+    },
+    series: [{
+      type: 'graph', layout: 'force', roam: true, draggable: true,
+      force: { repulsion: 420, edgeLength: [90, 180], gravity: 0.08 },
+      label: { show: true, position: 'right', fontSize: 11, formatter: (params: { data: { name: string } }) => params.data.name },
+      data: uniqueNodes,
+      edges,
+      emphasis: { focus: 'adjacency' },
+    }],
+  })
+}
+
+watch(selectedScenarioId, async () => {
+  await nextTick()
+  renderScenarioGraph()
+})
+
+onBeforeUnmount(() => {
+  scenarioChart?.dispose()
+  scenarioChart = null
+})
+
 async function loadRelations() {
   relationLoading.value = true
   relationError.value = ''
@@ -136,6 +201,12 @@ onMounted(() => {
   if (props.page === 'baseokb:rules') void loadRules()
   if (props.page === 'baseokb:scenarios') void loadScenarios()
   if (props.page === 'baseokb:relations') void loadRelations()
+})
+
+onMounted(async () => {
+  if (props.page !== 'baseokb:scenarios') return
+  await nextTick()
+  renderScenarioGraph()
 })
 </script>
 
@@ -255,7 +326,11 @@ onMounted(() => {
             <template v-if="selectedScenario">
               <h3>{{ selectedScenario.name }}</h3>
               <p class="muted">{{ selectedScenario.description }}</p>
-              <el-empty v-if="selectedScenario.trigger_chains.length === 0" description="该场景无 trigger 主链" :image-size="60" />
+              <div v-if="selectedScenario.trigger_chains.length > 0" class="baseokb-scenario-graph-wrap">
+                <div ref="scenarioGraphEl" class="baseokb-scenario-graph" />
+                <div class="muted">知识拓扑：节点为 L2 类型，连线为 trigger 关系；不表示实际资产拓扑。</div>
+              </div>
+              <el-empty v-else description="该场景无 trigger 主链" :image-size="60" />
               <div v-for="(chain, chainIndex) in selectedScenario.trigger_chains" :key="chainIndex" class="baseokb-chain">
                 <div class="baseokb-chain-types">
                   <span v-for="(type, index) in chain.types" :key="type" class="baseokb-chain-node">
