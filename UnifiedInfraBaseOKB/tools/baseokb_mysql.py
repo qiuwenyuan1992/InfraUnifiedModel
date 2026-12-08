@@ -12,7 +12,26 @@ from pathlib import Path
 
 MODULE_DIR = Path(__file__).resolve().parents[1]
 MIGRATIONS_DIR = MODULE_DIR / "migrations"
-DEFAULT_DSN = "root:123456@tcp(127.0.0.1:3306)/baseokb"
+DEFAULT_DSN = "root:@tcp(127.0.0.1:3306)/baseokb"
+MIGRATION_LEDGER_DDL = """CREATE TABLE IF NOT EXISTS baseokb_schema_migrations (
+  version VARCHAR(64) PRIMARY KEY,
+  name VARCHAR(255) NOT NULL,
+  checksum CHAR(64) NOT NULL,
+  applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;"""
+
+
+def migration_checksum(container: str, database: str, version: str, username: str, password: str) -> str | None:
+    output = mysql_command(
+        container,
+        f"USE `{database}`;\nSELECT checksum FROM baseokb_schema_migrations WHERE version='{version}';",
+        username,
+        password,
+    )
+    for line in output.splitlines():
+        if line and line != "checksum":
+            return line
+    return None
 
 
 def parse_dsn(dsn: str) -> tuple[str, str, int, str, str, str]:
@@ -26,9 +45,9 @@ def parse_dsn(dsn: str) -> tuple[str, str, int, str, str, str]:
     return username, password, host, int(port), database, params
 
 
-def mysql_command(container: str, sql: str) -> str:
+def mysql_command(container: str, sql: str, username: str, password: str) -> str:
     result = subprocess.run(
-        ["podman", "exec", "-i", container, "mysql", "--default-character-set=utf8mb4", "-uroot", "-p123456"],
+        ["podman", "exec", "-i", container, "mysql", "--default-character-set=utf8mb4", f"-u{username}", f"-p{password}"],
         input=sql, text=True, capture_output=True, check=False,
     )
     errors = [line for line in result.stderr.splitlines() if "Using a password" not in line]
@@ -37,17 +56,18 @@ def mysql_command(container: str, sql: str) -> str:
     return result.stdout
 
 
-def database_exists(container: str, database: str) -> bool:
-    output = mysql_command(container, "SHOW DATABASES;")
+def database_exists(container: str, database: str, username: str, password: str) -> bool:
+    output = mysql_command(container, "SHOW DATABASES;", username, password)
     return database in output.splitlines()
 
 
-def fetch_one(container: str, sql: str) -> str | None:
-    rows = mysql_command(container, sql + "\n").splitlines()
-    for line in rows:
-        if line and not line.startswith(("Database", "version", "name")):
-            return line.split("\t")[0]
-    return None
+def remove_ledger_ddl(migration_sql: str) -> str:
+    marker = "CREATE TABLE baseokb_schema_migrations"
+    if marker not in migration_sql:
+        return migration_sql
+    start = migration_sql.index(marker)
+    end = migration_sql.index(";", start) + 1
+    return migration_sql[:start] + migration_sql[end:]
 
 
 def main() -> int:
@@ -56,31 +76,31 @@ def main() -> int:
     parser.add_argument("--dsn", default=os.getenv("BASEOKB_MYSQL_DSN", DEFAULT_DSN))
     args = parser.parse_args()
 
-    _, _, _, _, database, _ = parse_dsn(args.dsn)
-    if not database_exists(args.container, database):
-        mysql_command(args.container, f"CREATE DATABASE `{database}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;")
+    username, password, _, _, database, _ = parse_dsn(args.dsn)
+    if not database_exists(args.container, database, username, password):
+        mysql_command(args.container, f"CREATE DATABASE `{database}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;", username, password)
         print(f"created database {database}")
     else:
         print(f"database {database} already exists")
 
-    mysql_command(args.container, f"USE `{database}`;\nCREATE TABLE IF NOT EXISTS baseokb_schema_migrations (version VARCHAR(64) PRIMARY KEY, name VARCHAR(255) NOT NULL, checksum CHAR(64) NOT NULL, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;")
+    mysql_command(args.container, f"USE `{database}`;\n{MIGRATION_LEDGER_DDL}", username, password)
     applied = set()
-    for line in mysql_command(args.container, f"USE `{database}`;\nSELECT version FROM baseokb_schema_migrations;").splitlines():
+    for line in mysql_command(args.container, f"USE `{database}`;\nSELECT version FROM baseokb_schema_migrations;", username, password).splitlines():
         if line and not line.startswith("version"):
             applied.add(line)
 
     for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
         if path.name in applied:
+            checksum = hashlib.sha256(path.read_bytes()).hexdigest()
+            recorded = migration_checksum(args.container, database, path.name, username, password)
+            if recorded != checksum:
+                raise RuntimeError(f"migration checksum mismatch for {path.name}")
             print(f"skip {path.name}")
             continue
-        checksum = hashlib.sha256(path.read_bytes()).hexdigest()
         migration_sql = path.read_text(encoding="utf-8")
-        if path.name == "001_init_baseokb.sql":
-            start = migration_sql.index("CREATE TABLE baseokb_schema_migrations")
-            end = migration_sql.index(";", start) + 1
-            migration_sql = migration_sql[:start] + migration_sql[end:]
-        sql = f"USE `{database}`;\nSTART TRANSACTION;\n{migration_sql}\nINSERT INTO baseokb_schema_migrations(version, name, checksum) VALUES ('{path.name}', 'init', '{checksum}');\nCOMMIT;"
-        mysql_command(args.container, sql)
+        migration_sql = remove_ledger_ddl(migration_sql)
+        sql = f"USE `{database}`;\nSTART TRANSACTION;\n{migration_sql}\nINSERT INTO baseokb_schema_migrations(version, name, checksum) VALUES ('{path.name}', '{path.stem}', '{checksum}');\nCOMMIT;"
+        mysql_command(args.container, sql, username, password)
         print(f"applied {path.name}")
     return 0
 

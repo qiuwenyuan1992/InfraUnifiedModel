@@ -23,8 +23,7 @@ IMPORTER_VERSION = "baseokb-importer-v1"
 MODEL_VERSION = "l2_draft_v0.1"
 DEFAULT_CONTAINER = "mysql_docker-mysql_1"
 DEFAULT_DATABASE = "baseokb"
-MYSQL_USER = "root"
-MYSQL_PASSWORD = "123456"
+DEFAULT_DSN = "root:@tcp(127.0.0.1:3306)/baseokb"
 
 CSV_FILES = [
     "l2_type_draft.csv",
@@ -57,9 +56,17 @@ def load_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def mysql(container: str, database: str, sql: str) -> str:
+def parse_dsn(dsn: str) -> tuple[str, str, str]:
+    if "@tcp(" not in dsn:
+        raise ValueError("DSN must look like user:password@tcp(host:port)/database")
+    credentials, _ = dsn.split("@tcp(", 1)
+    username, password = credentials.split(":", 1)
+    return username, password, dsn.rsplit("/", 1)[-1]
+
+
+def mysql(container: str, database: str, sql: str, username: str, password: str) -> str:
     result = subprocess.run(
-        ["podman", "exec", "-i", container, "mysql", "--default-character-set=utf8mb4", f"-u{MYSQL_USER}", f"-p{MYSQL_PASSWORD}"],
+        ["podman", "exec", "-i", container, "mysql", "--default-character-set=utf8mb4", f"-u{username}", f"-p{password}"],
         input=f"USE `{database}`;\n{sql}", text=True, capture_output=True, check=False,
     )
     errors = [line for line in result.stderr.splitlines() if "Using a password" not in line]
@@ -271,173 +278,187 @@ def validate_snapshot(snapshot_dir: Path) -> dict:
     }
 
 
-def insert_rows(container: str, database: str, table: str, columns: list[str], rows: list[dict]) -> None:
+def insert_sql(table: str, columns: list[str], rows: list[dict]) -> str:
     if not rows:
-        return
+        return ""
     chunk_size = 200
+    statements = []
     for start in range(0, len(rows), chunk_size):
         chunk = rows[start:start + chunk_size]
         values = []
         for row in chunk:
             values.append("(" + ",".join(quote(row.get(column)) for column in columns) + ")")
-        mysql(container, database, f"INSERT INTO `{table}` ({','.join(columns)}) VALUES\n{','.join(values)};\n")
+        statements.append(f"INSERT INTO `{table}` ({','.join(columns)}) VALUES\n{','.join(values)};\n")
+    return "".join(statements)
 
 
-def snapshot_status(container: str, database: str, snapshot_id: str) -> str | None:
-    output = mysql(container, database, f"SELECT status FROM baseokb_import_snapshots WHERE snapshot_id={quote(snapshot_id)};")
-    lines = [line for line in output.splitlines() if line and line != "status"]
-    return lines[0] if lines else None
+def snapshot_record(
+    container: str,
+    database: str,
+    snapshot_id: str,
+    username: str,
+    password: str,
+) -> tuple[str, str] | None:
+    output = mysql(
+        container,
+        database,
+        f"SELECT status, source_manifest_hash FROM baseokb_import_snapshots WHERE snapshot_id={quote(snapshot_id)};",
+        username,
+        password,
+    )
+    rows = [line.split("\t") for line in output.splitlines() if line and line != "status\tsource_manifest_hash"]
+    return (rows[0][0], rows[0][1]) if rows else None
 
 
-def import_snapshot(container: str, database: str, snapshot_id: str) -> None:
-    status = snapshot_status(container, database, snapshot_id)
-    if status == "imported":
-        print("snapshot already imported")
-        return
-    if status is not None:
-        raise RuntimeError(f"snapshot status is {status}, cannot import")
-
+def import_snapshot(container: str, database: str, snapshot_id: str, username: str, password: str) -> bool:
     snapshot_dir = SNAPSHOT_ROOT / snapshot_id
     data = validate_snapshot(snapshot_dir)
     manifest = data["manifest"]
-    mysql(container, database, "START TRANSACTION;\n")
-    try:
-        mysql(container, database, "INSERT INTO baseokb_model_versions(model_version, description) VALUES ({}, 'BaseOKB L2 draft baseline');".format(quote(MODEL_VERSION)))
-        mysql(container, database, "INSERT INTO baseokb_import_snapshots(snapshot_id, model_version, source_manifest_hash, status, importer_version) VALUES ({},{},{},'importing',{});".format(quote(snapshot_id), quote(MODEL_VERSION), quote(manifest["source_manifest_hash"]), quote(IMPORTER_VERSION)))
-        insert_rows(container, database, "baseokb_import_files", ["snapshot_id", "file_name", "sha256", "row_count"], [
-            {"snapshot_id": snapshot_id, "file_name": row["name"], "sha256": row["sha256"], "row_count": row["row_count"]}
-            for row in manifest["files"]
-        ])
+    record = snapshot_record(container, database, snapshot_id, username, password)
+    if record is not None:
+        status, source_manifest_hash = record
+        if source_manifest_hash != manifest["source_manifest_hash"]:
+            raise RuntimeError(f"snapshot manifest hash mismatch for {snapshot_id}")
+        if status == "imported":
+            print("snapshot already imported")
+            return True
+        raise RuntimeError(f"snapshot status is {status}, cannot import")
 
-        type_rows = []
-        for row in data["types"]:
-            type_rows.append({
-                "snapshot_id": snapshot_id,
-                **row,
-            })
-        insert_rows(container, database, "baseokb_l2_types", [
-            "snapshot_id", "l2_type", "l2_name", "status", "evidence_basis", "incident_support_count",
-            "candidate_count", "rule_count", "enabled_count", "domains", "candidate_types", "candidate_fault_state_distribution",
-        ], type_rows)
+    statements = [
+        "START TRANSACTION;",
+        "INSERT IGNORE INTO baseokb_model_versions(model_version, description) VALUES ({}, 'BaseOKB L2 draft baseline');".format(quote(MODEL_VERSION)),
+        "INSERT INTO baseokb_import_snapshots(snapshot_id, model_version, source_manifest_hash, status, importer_version) VALUES ({},{},{},'importing',{});".format(quote(snapshot_id), quote(MODEL_VERSION), quote(manifest["source_manifest_hash"]), quote(IMPORTER_VERSION)),
+    ]
 
-        candidate_rows = [{"snapshot_id": snapshot_id, **row} for row in data["mappings"]]
-        insert_rows(container, database, "baseokb_candidates", [
-            "snapshot_id", "domain", "candidate_fault_type", "family_type", "candidate_fault_state",
-            "rule_count", "enabled_count", "l2_decision", "l2_type", "hold_reason", "status",
-        ], candidate_rows)
+    statements.append(insert_sql("baseokb_import_files", ["snapshot_id", "file_name", "sha256", "row_count"], [
+        {"snapshot_id": snapshot_id, "file_name": row["name"], "sha256": row["sha256"], "row_count": row["row_count"]}
+        for row in manifest["files"]
+    ]))
 
-        family_rows = []
-        family_candidate_rows = []
-        for row in data["families"]:
-            family_rows.append({"snapshot_id": snapshot_id, **row})
-            for candidate in row["candidate_types"].split("|"):
-                if candidate:
-                    family_candidate_rows.append({
-                        "snapshot_id": snapshot_id,
-                        "family_type": row["family_type"],
-                        "candidate_fault_type": candidate,
-                    })
-        insert_rows(container, database, "baseokb_families", [
-            "snapshot_id", "domain", "family_type", "family_name", "fault_description", "discriminator",
-            "rule_count", "enabled_count", "max_severity_normalized", "confidence", "review_status",
-            "review_order", "candidate_types", "example_rules",
-        ], family_rows)
-        insert_rows(container, database, "baseokb_family_candidates", [
-            "snapshot_id", "family_type", "candidate_fault_type",
-        ], family_candidate_rows)
+    type_rows = [{"snapshot_id": snapshot_id, **row} for row in data["types"]]
+    statements.append(insert_sql("baseokb_l2_types", [
+        "snapshot_id", "l2_type", "l2_name", "status", "evidence_basis", "incident_support_count",
+        "candidate_count", "rule_count", "enabled_count", "domains", "candidate_types", "candidate_fault_state_distribution",
+    ], type_rows))
 
-        rule_rows = [
-            {**row, "snapshot_id": snapshot_id, "enabled": row["enabled"] == "True"}
-            for row in data["rules"]
-        ]
-        insert_rows(container, database, "baseokb_alert_rules", [
-            "snapshot_id", "record_uid", "source_rule_id", "rule_name", "domain", "channel", "enabled",
-            "candidate_fault_type", "family_type", "l2_type", "semantic_role", "scenario_ids",
-            "relation_ids", "relation_conditions", "evidence_basis", "incident_support_count", "raw_ref",
-        ], rule_rows)
+    candidate_rows = [{"snapshot_id": snapshot_id, **row} for row in data["mappings"]]
+    statements.append(insert_sql("baseokb_candidates", [
+        "snapshot_id", "domain", "candidate_fault_type", "family_type", "candidate_fault_state",
+        "rule_count", "enabled_count", "l2_decision", "l2_type", "hold_reason", "status",
+    ], candidate_rows))
 
-        condition_rows = [{
+    family_rows = []
+    family_candidate_rows = []
+    for row in data["families"]:
+        family_rows.append({"snapshot_id": snapshot_id, **row})
+        for candidate in row["candidate_types"].split("|"):
+            if candidate:
+                family_candidate_rows.append({
+                    "snapshot_id": snapshot_id,
+                    "family_type": row["family_type"],
+                    "candidate_fault_type": candidate,
+                })
+    statements.append(insert_sql("baseokb_families", [
+        "snapshot_id", "domain", "family_type", "family_name", "fault_description", "discriminator",
+        "rule_count", "enabled_count", "max_severity_normalized", "confidence", "review_status",
+        "review_order", "fault_domain", "cross_domain_refs", "cross_domain_rule_count",
+        "candidate_types", "example_rules",
+    ], family_rows))
+    statements.append(insert_sql("baseokb_family_candidates", [
+        "snapshot_id", "family_type", "candidate_fault_type",
+    ], family_candidate_rows))
+
+    rule_rows = [
+        {**row, "snapshot_id": snapshot_id, "enabled": row["enabled"] == "True"}
+        for row in data["rules"]
+    ]
+    statements.append(insert_sql("baseokb_alert_rules", [
+        "snapshot_id", "record_uid", "source_rule_id", "rule_name", "domain", "channel", "enabled",
+        "candidate_fault_type", "family_type", "l2_type", "semantic_role", "scenario_ids",
+        "relation_ids", "relation_conditions", "evidence_basis", "incident_support_count", "raw_ref",
+    ], rule_rows))
+
+    condition_rows = [{
+        "snapshot_id": snapshot_id,
+        "condition_key": row["condition_id"],
+        "condition_type": row["condition_type"],
+        "evidence_required": "|".join(row.get("evidence_required", [])),
+        "evaluation_mode": row["evaluation_mode"],
+        "default_evaluation": row["default_evaluation"],
+    } for row in data["conditions"]]
+    statements.append(insert_sql("baseokb_conditions", [
+        "snapshot_id", "condition_key", "condition_type", "evidence_required", "evaluation_mode", "default_evaluation",
+    ], condition_rows))
+
+    relation_rows = []
+    relation_condition_rows = []
+    for row in data["relations"]:
+        relation_rows.append({
             "snapshot_id": snapshot_id,
-            "condition_key": row["condition_id"],
-            "condition_type": row["condition_type"],
-            "evidence_required": "|".join(row.get("evidence_required", [])),
-            "evaluation_mode": row["evaluation_mode"],
-            "default_evaluation": row["default_evaluation"],
-        } for row in data["conditions"]]
-        insert_rows(container, database, "baseokb_conditions", [
-            "snapshot_id", "condition_key", "condition_type", "evidence_required", "evaluation_mode", "default_evaluation",
-        ], condition_rows)
-
-        relation_rows = []
-        relation_condition_rows = []
-        for row in data["relations"]:
-            relation_rows.append({
+            "relation_id": row["id"],
+            "relation_type": row["relation"],
+            "from_type": row["from"],
+            "to_type": row["to"],
+            "traversable": row["traversable"],
+            "evidence_basis": row["evidence_basis"],
+            "incident_support_count": row["incident_support_count"],
+        })
+        for condition_id, expected in row.get("conditions", {}).items():
+            relation_condition_rows.append({
                 "snapshot_id": snapshot_id,
                 "relation_id": row["id"],
-                "relation_type": row["relation"],
-                "from_type": row["from"],
-                "to_type": row["to"],
-                "traversable": row["traversable"],
-                "evidence_basis": row["evidence_basis"],
-                "incident_support_count": row["incident_support_count"],
+                "condition_key": condition_id,
+                "expected_result": json.dumps(expected, ensure_ascii=False, separators=(",", ":")),
             })
-            for condition_id, expected in row.get("conditions", {}).items():
-                relation_condition_rows.append({
-                    "snapshot_id": snapshot_id,
-                    "relation_id": row["id"],
-                    "condition_key": condition_id,
-                    "expected_result": json.dumps(expected, ensure_ascii=False, separators=(",", ":")),
-                })
-        insert_rows(container, database, "baseokb_relations", [
-            "snapshot_id", "relation_id", "relation_type", "from_type", "to_type", "traversable",
-            "evidence_basis", "incident_support_count",
-        ], relation_rows)
-        insert_rows(container, database, "baseokb_relation_conditions", [
-            "snapshot_id", "relation_id", "condition_key", "expected_result",
-        ], relation_condition_rows)
+    statements.append(insert_sql("baseokb_relations", [
+        "snapshot_id", "relation_id", "relation_type", "from_type", "to_type", "traversable",
+        "evidence_basis", "incident_support_count",
+    ], relation_rows))
+    statements.append(insert_sql("baseokb_relation_conditions", [
+        "snapshot_id", "relation_id", "condition_key", "expected_result",
+    ], relation_condition_rows))
 
-        scenario_rows = []
-        scenario_type_rows = []
-        for row in data["scenarios"]:
-            scenario_rows.append({
+    scenario_rows = []
+    scenario_type_rows = []
+    for row in data["scenarios"]:
+        scenario_rows.append({
+            "snapshot_id": snapshot_id,
+            "scenario_id": row["scenario_id"],
+            "name": row["name"],
+            "description": row["description"],
+        })
+        for l2_type in row["involved_types"]:
+            scenario_type_rows.append({
                 "snapshot_id": snapshot_id,
                 "scenario_id": row["scenario_id"],
-                "name": row["name"],
-                "description": row["description"],
+                "l2_type": l2_type,
             })
-            for l2_type in row["involved_types"]:
-                scenario_type_rows.append({
-                    "snapshot_id": snapshot_id,
-                    "scenario_id": row["scenario_id"],
-                    "l2_type": l2_type,
-                })
-        insert_rows(container, database, "baseokb_scenarios", [
-            "snapshot_id", "scenario_id", "name", "description",
-        ], scenario_rows)
-        insert_rows(container, database, "baseokb_scenario_types", [
-            "snapshot_id", "scenario_id", "l2_type",
-        ], scenario_type_rows)
-        insert_rows(container, database, "baseokb_scenario_relations", [
-            "snapshot_id", "scenario_id", "relation_id",
-        ], [{"snapshot_id": snapshot_id, **row} for row in data["scenario_relations"]])
+    statements.append(insert_sql("baseokb_scenarios", [
+        "snapshot_id", "scenario_id", "name", "description",
+    ], scenario_rows))
+    statements.append(insert_sql("baseokb_scenario_types", [
+        "snapshot_id", "scenario_id", "l2_type",
+    ], scenario_type_rows))
+    statements.append(insert_sql("baseokb_scenario_relations", [
+        "snapshot_id", "scenario_id", "relation_id",
+    ], [{"snapshot_id": snapshot_id, **row} for row in data["scenario_relations"]]))
 
-        insert_rows(container, database, "baseokb_cross_domain_judgments", [
-            "snapshot_id", "relation_id", "propagation_kind", "from_object_domain", "to_object_domain",
-            "scope_judgment", "review_basis",
-        ], [{"snapshot_id": snapshot_id, **row} for row in data["judgments"]])
+    statements.append(insert_sql("baseokb_cross_domain_judgments", [
+        "snapshot_id", "relation_id", "propagation_kind", "from_object_domain", "to_object_domain",
+        "scope_judgment", "review_basis",
+    ], [{"snapshot_id": snapshot_id, **row} for row in data["judgments"]]))
 
-        mysql(container, database, "UPDATE baseokb_import_snapshots SET status='imported', imported_at=NOW() WHERE snapshot_id={};".format(quote(snapshot_id)))
-        mysql(container, database, "COMMIT;\n")
-    except Exception:
-        mysql(container, database, "ROLLBACK;\n")
-        mysql(container, database, "UPDATE baseokb_import_snapshots SET status='failed' WHERE snapshot_id={};".format(quote(snapshot_id)))
-        raise
+    statements.append("UPDATE baseokb_import_snapshots SET status='imported', imported_at=NOW() WHERE snapshot_id={};".format(quote(snapshot_id)))
+    statements.append("COMMIT;")
+    mysql(container, database, "\n".join(statements), username, password)
+    return False
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--container", default=os.getenv("BASEOKB_MYSQL_CONTAINER", DEFAULT_CONTAINER))
     parser.add_argument("--database", default=os.getenv("BASEOKB_MYSQL_DATABASE", DEFAULT_DATABASE))
+    parser.add_argument("--dsn", default=os.getenv("BASEOKB_MYSQL_DSN", DEFAULT_DSN))
     parser.add_argument("--snapshot-id", default="baseokb-l2-draft-v0.1-20261208")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--reuse-snapshot", action="store_true")
@@ -455,8 +476,11 @@ def main() -> int:
         validate_snapshot(snapshot_dir)
         print(f"dry-run passed: {snapshot_dir}")
         return 0
-    import_snapshot(args.container, args.database, args.snapshot_id)
-    print(f"imported {args.snapshot_id} into {args.database}")
+    username, password, dsn_database = parse_dsn(args.dsn)
+    if args.database != dsn_database:
+        raise RuntimeError("database name in --database and --dsn must match")
+    if import_snapshot(args.container, args.database, args.snapshot_id, username, password):
+        print(f"imported {args.snapshot_id} into {args.database}")
     return 0
 
 

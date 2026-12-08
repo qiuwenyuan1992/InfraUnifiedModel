@@ -21,8 +21,7 @@ CREATE TABLE baseokb_import_snapshots (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_baseokb_snapshot_model
     FOREIGN KEY (model_version) REFERENCES baseokb_model_versions(model_version),
-  CONSTRAINT uq_baseokb_snapshot_manifest
-    UNIQUE (model_version, source_manifest_hash)
+  KEY idx_baseokb_snapshot_manifest (source_manifest_hash)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE baseokb_import_files (
@@ -88,6 +87,9 @@ CREATE TABLE baseokb_families (
   confidence VARCHAR(32) NOT NULL,
   review_status VARCHAR(32) NOT NULL,
   review_order INT UNSIGNED NOT NULL,
+  fault_domain VARCHAR(64) NOT NULL DEFAULT '',
+  cross_domain_refs TEXT NOT NULL,
+  cross_domain_rule_count INT UNSIGNED NOT NULL DEFAULT 0,
   candidate_types TEXT NOT NULL,
   example_rules TEXT NOT NULL,
   UNIQUE KEY uq_baseokb_family (snapshot_id, family_type),
