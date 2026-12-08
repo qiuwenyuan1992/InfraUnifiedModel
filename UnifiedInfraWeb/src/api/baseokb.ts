@@ -143,6 +143,21 @@ export interface BaseOkbImportSnapshot {
   created_at: string
 }
 
+export interface BaseOkbExportManifest {
+  snapshot_id: string
+  review_event_head: number
+  exporter_version: string
+  files: {
+    name: string
+    row_count: number
+    sha256: string
+  }[]
+  manifest_sha256: string
+  export_id?: string
+  status?: string
+  download_base?: string
+}
+
 async function request<T>(path: string, query: Record<string, string | number | undefined>): Promise<T> {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {
@@ -198,12 +213,12 @@ export const baseOkbApi = {
     request<{ rows: BaseOkbReviewEvent[]; total: number }>('/reviews/events', query),
   reviewStatistics: () => request<BaseOkbReviewStatistics>('/review-statistics', {}),
   importHistory: () => request<{ rows: BaseOkbImportSnapshot[] }>('/import-history', {}),
-  exportReview: (idempotencyKey: string) => post<BaseOkbReviewActionResult>('/reviews', {
+  exportReview: () => post<BaseOkbExportManifest>('/reviews', {
     action: 'export',
     subject_type: 'family',
     subject_id: 'all',
     actor: 'system',
-    idempotency_key: idempotencyKey,
+    idempotency_key: 'current',
   }),
   types: (query: { q?: string; domain?: string; limit: number; offset: number }) =>
     request<Page<BaseOkbType>>('/types', query),

@@ -73,6 +73,9 @@ h2 { font-size: 16px; font-weight: 600; margin: 0 0 7px; } h3 { font-size: 14px;
 .baseokb-management h3 { margin-bottom: 12px; }
 .baseokb-review-progress { display: flex; flex-wrap: wrap; gap: 8px; }
 .baseokb-review-progress span { border: 1px solid #e4e9f2; border-radius: 14px; padding: 5px 10px; font-size: 11px; color: #65738a; }
+.baseokb-export-result { margin-top: 14px; }
+.baseokb-export-result div { display: flex; flex-wrap: wrap; gap: 10px; }
+.baseokb-export-result a { color: #2f6fa8; font-size: 12px; }
 .baseokb-review-inputs { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0; }
 .baseokb-review-inputs .el-input { width: 320px; }
 .baseokb-review-events { border-left: 2px solid #e4e9f2; padding-left: 14px; display: grid; gap: 12px; }

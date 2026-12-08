@@ -115,6 +115,9 @@ def run_export(
     password: str,
 ) -> dict:
     data, event_head = fetch_export_data(container, database, snapshot_id, username, password)
+    stable_export_id = f"{snapshot_id}-review-{int(event_head or 0)}"
+    if export_id != stable_export_id:
+        raise RuntimeError("export_id must be snapshot_id plus review event head")
     target = EXPORT_ROOT / export_id
     target.mkdir(parents=True, exist_ok=True)
     files: list[dict] = []

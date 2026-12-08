@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Refresh } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
 import type { BaseOkbOverview } from '../api/baseokb'
-import type { BaseOkbImportSnapshot, BaseOkbReviewStatistics } from '../api/baseokb'
+import type { BaseOkbExportManifest, BaseOkbImportSnapshot, BaseOkbReviewStatistics } from '../api/baseokb'
 import type { BaseOkbRelation, BaseOkbRule, BaseOkbScenario, BaseOkbType } from '../api/baseokb'
 import type { BaseOkbFamily, BaseOkbReviewEvent } from '../api/baseokb'
 import { baseOkbApi } from '../api/baseokb'
@@ -18,6 +18,7 @@ const reviewStatistics = ref<BaseOkbReviewStatistics | null>(null)
 const importSnapshots = ref<BaseOkbImportSnapshot[]>([])
 const exportError = ref('')
 const exportLoading = ref(false)
+const exportManifest = ref<BaseOkbExportManifest | null>(null)
 const selectedScenarioId = ref('')
 const selectedScenario = computed(() =>
   scenarios.value.rows.find((row: BaseOkbScenario) => row.scenario_id === selectedScenarioId.value) ?? null
@@ -105,13 +106,16 @@ async function runExport() {
   exportLoading.value = true
   exportError.value = ''
   try {
-    const key = `export:${Date.now()}`
-    await baseOkbApi.exportReview(key)
+    exportManifest.value = await baseOkbApi.exportReview()
   } catch (error) {
     exportError.value = error instanceof Error ? error.message : String(error)
   } finally {
     exportLoading.value = false
   }
+}
+
+function exportDownloadUrl(fileName: string) {
+  return `${exportManifest.value?.download_base}/${fileName}`
 }
 
 onMounted(loadOverview)
@@ -490,6 +494,13 @@ watch(() => props.page, async value => {
             <h3>确定性导出</h3>
             <p class="muted">从 MySQL 当前结构数据和审核事件状态生成 l2-types / families / relations CSV，并记录 SHA-256 与 review_event_head。</p>
             <el-button type="primary" :loading="exportLoading" @click="runExport">生成导出</el-button>
+            <div v-if="exportManifest" class="baseokb-export-result">
+              <p>export_id：{{ exportManifest.export_id }}<br />review_event_head：{{ exportManifest.review_event_head }}<br />manifest：{{ exportManifest.manifest_sha256 }}</p>
+              <div>
+                <a v-for="file in exportManifest.files" :key="file.name" :href="exportDownloadUrl(file.name)" download>{{ file.name }}（{{ file.row_count }} 行）</a>
+                <a :href="exportDownloadUrl('manifest.json')" download>manifest.json</a>
+              </div>
+            </div>
             <el-alert v-if="exportError" type="error" :title="exportError" :closable="false" show-icon class="spaced" />
           </div>
         </section>

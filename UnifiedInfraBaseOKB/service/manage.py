@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, urlparse
 from tools.baseokb_review import create_task, parse_dsn as parse_review_dsn, replay, transition
 from tools.mysql_console import mysql as mysql_command, parse_tabular, quote
 from tools.baseokb_review import rows as review_rows
-from tools.baseokb_export import run_export
+from tools.baseokb_export import EXPORT_ROOT, run_export
 
 MODULE_DIR = Path(__file__).resolve().parents[1]
 ROOT_DIR = MODULE_DIR.parent
@@ -493,6 +493,21 @@ class Handler(BaseHTTPRequestHandler):
             parsed = parsed[1:]
         return [dict(zip(columns, row)) for row in parsed]
 
+    def export_manifest(self, export_id: str) -> dict:
+        path = EXPORT_ROOT / export_id / "manifest.json"
+        if not path.is_file():
+            raise RuntimeError("export not found")
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def export_file(self, export_id: str, file_name: str) -> tuple[bytes, str]:
+        if file_name not in {"manifest.json", "l2-types.csv", "families.csv", "relations.csv"}:
+            raise RuntimeError("unsupported export file")
+        path = EXPORT_ROOT / export_id / file_name
+        if not path.is_file():
+            raise RuntimeError("export file not found")
+        content_type = "application/json" if file_name.endswith(".json") else "text/csv; charset=utf-8"
+        return path.read_bytes(), content_type
+
     def do_GET(self):
         parsed = urlparse(self.path)
         params = parse_qs(parsed.query)
@@ -525,6 +540,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(self.review_statistics())
             elif parsed.path == "/api/baseokb/v1/import-history":
                 self.send_json({"rows": self.import_history()})
+            elif parsed.path.startswith("/api/baseokb/v1/exports/"):
+                parts = parsed.path[len("/api/baseokb/v1/exports/"):].split("/")
+                if len(parts) != 2:
+                    self.send_error(404, "not found")
+                    return
+                body, content_type = self.export_file(parts[0], parts[1])
+                self.send_bytes(body, content_type, parts[1])
+            elif parsed.path.startswith("/api/baseokb/v1/export-manifest/"):
+                export_id = parsed.path[len("/api/baseokb/v1/export-manifest/"):]
+                self.send_json(self.export_manifest(export_id))
             elif parsed.path == "/api/baseokb/v1/reviews/events":
                 subject_type = params.get("subject_type", [""])[0]
                 subject_id = params.get("subject_id", [""])[0]
@@ -569,7 +594,7 @@ class Handler(BaseHTTPRequestHandler):
             if not required.issubset(payload):
                 self.send_json({"error": "missing required fields"}, status=400)
                 return
-            if payload["actor"] not in self.reviewers:
+            if payload.get("action", "create") != "export" and payload["actor"] not in self.reviewers:
                 self.send_json({"error": "actor is not in reviewer whitelist"}, status=403)
                 return
 
@@ -628,10 +653,11 @@ class Handler(BaseHTTPRequestHandler):
                     self.mysql_container,
                     self.mysql_database,
                     self.snapshot_id,
-                    payload["idempotency_key"],
+                    f"{self.snapshot_id}-review-head",
                     self.mysql_username,
                     self.mysql_password,
                 )
+                result["download_base"] = f"/api/baseokb/v1/exports/{result.get('export_id')}"
             else:
                 self.send_json({"error": f"unsupported action: {command}"}, status=400)
                 return
@@ -643,6 +669,14 @@ class Handler(BaseHTTPRequestHandler):
         body = json.dumps(value, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_bytes(self, body: bytes, content_type: str, filename: str):
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
