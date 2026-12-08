@@ -106,6 +106,18 @@ def fetch_export_data(
     return result, head
 
 
+def current_event_head(
+    container: str,
+    database: str,
+    snapshot_id: str,
+    username: str,
+    password: str,
+) -> int:
+    data, head = fetch_export_data(container, database, snapshot_id, username, password)
+    del data
+    return int(head or 0)
+
+
 def run_export(
     container: str,
     database: str,

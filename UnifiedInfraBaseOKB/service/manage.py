@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, urlparse
 from tools.baseokb_review import create_task, parse_dsn as parse_review_dsn, replay, transition
 from tools.mysql_console import mysql as mysql_command, parse_tabular, quote
 from tools.baseokb_review import rows as review_rows
-from tools.baseokb_export import EXPORT_ROOT, run_export
+from tools.baseokb_export import EXPORT_ROOT, current_event_head, run_export
 
 MODULE_DIR = Path(__file__).resolve().parents[1]
 ROOT_DIR = MODULE_DIR.parent
@@ -500,9 +500,15 @@ class Handler(BaseHTTPRequestHandler):
         return json.loads(path.read_text(encoding="utf-8"))
 
     def export_file(self, export_id: str, file_name: str) -> tuple[bytes, str]:
+        import re
+
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", export_id):
+            raise RuntimeError("invalid export id")
         if file_name not in {"manifest.json", "l2-types.csv", "families.csv", "relations.csv"}:
             raise RuntimeError("unsupported export file")
-        path = EXPORT_ROOT / export_id / file_name
+        path = (EXPORT_ROOT / export_id / file_name).resolve()
+        if EXPORT_ROOT.resolve() not in path.parents:
+            raise RuntimeError("export file outside export root")
         if not path.is_file():
             raise RuntimeError("export file not found")
         content_type = "application/json" if file_name.endswith(".json") else "text/csv; charset=utf-8"
@@ -649,11 +655,18 @@ class Handler(BaseHTTPRequestHandler):
                     self.mysql_password,
                 )
             elif command == "export":
+                event_head = current_event_head(
+                    self.mysql_container,
+                    self.mysql_database,
+                    self.snapshot_id,
+                    self.mysql_username,
+                    self.mysql_password,
+                )
                 result = run_export(
                     self.mysql_container,
                     self.mysql_database,
                     self.snapshot_id,
-                    f"{self.snapshot_id}-review-head",
+                    f"{self.snapshot_id}-review-{event_head}",
                     self.mysql_username,
                     self.mysql_password,
                 )
