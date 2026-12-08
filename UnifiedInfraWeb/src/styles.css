@@ -69,6 +69,13 @@ h2 { font-size: 16px; font-weight: 600; margin: 0 0 7px; } h3 { font-size: 14px;
 .filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 22px 0; }
 .filters .el-select { width: 170px; }
 .baseokb-reviewer { width: 160px; }
+.baseokb-review-inputs { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0; }
+.baseokb-review-inputs .el-input { width: 320px; }
+.baseokb-review-events { border-left: 2px solid #e4e9f2; padding-left: 14px; display: grid; gap: 12px; }
+.baseokb-review-event b { margin-right: 10px; }
+.baseokb-review-event span { color: #65738a; font-size: 11px; margin-right: 10px; }
+.baseokb-review-event p { margin: 6px 0 0; }
+.baseokb-review-event small { color: #65738a; }
 .filter-hint { font-size: 11px; color: #9aa6b6; margin-left: auto; }
 .task-table { --el-table-header-bg-color: #f6f8fc; --el-table-header-text-color: #7b8ba0; --el-table-border-color: #eef2f7; }
 .task-table .el-table__cell { padding: 16px 0; font-size: 12px; }

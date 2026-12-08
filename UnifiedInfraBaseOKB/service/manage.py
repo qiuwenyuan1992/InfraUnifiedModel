@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlparse
 
 from tools.baseokb_review import create_task, parse_dsn as parse_review_dsn, replay, transition
 from tools.mysql_console import mysql as mysql_command, parse_tabular, quote
+from tools.baseokb_review import rows as review_rows
 
 MODULE_DIR = Path(__file__).resolve().parents[1]
 ROOT_DIR = MODULE_DIR.parent
@@ -28,6 +29,7 @@ DEFAULT_LIMIT = 50
 DEFAULT_MYSQL_CONTAINER = "mysql_docker-mysql_1"
 DEFAULT_MYSQL_DATABASE = "baseokb"
 DEFAULT_SNAPSHOT_ID = "baseokb-l2-draft-v0.1-20261208"
+DEFAULT_REVIEWERS = ["qiuwenyuan"]
 
 OBSERVATION_TYPES = {
     "infra.observation.visibility_loss": {
@@ -435,6 +437,25 @@ class Handler(BaseHTTPRequestHandler):
     mysql_username: str = "root"
     mysql_password: str = ""
     snapshot_id: str = os.getenv("BASEOKB_SNAPSHOT_ID", "baseokb-l2-draft-v0.1-20261208")
+    reviewers: list[str] = [name.strip() for name in os.getenv("BASEOKB_REVIEWERS", ",".join(DEFAULT_REVIEWERS)).split(",") if name.strip()]
+
+    def review_events(self, subject_type: str, subject_id: str) -> dict:
+        output = mysql_command(
+            self.mysql_container,
+            f"USE `{self.mysql_database}`;\n"
+            "SELECT e.review_event_id,e.event_type,e.old_state,e.new_state,e.actor,e.rationale,e.evidence_refs,e.created_at "
+            "FROM baseokb_review_events e JOIN baseokb_review_tasks t USING (review_task_id) "
+            f"WHERE t.snapshot_id={quote(self.snapshot_id)} AND t.subject_type={quote(subject_type)} AND t.subject_id={quote(subject_id)} "
+            "ORDER BY e.review_event_id;",
+            self.mysql_username,
+            self.mysql_password,
+        )
+        columns = ["review_event_id", "event_type", "old_state", "new_state", "actor", "rationale", "evidence_refs", "created_at"]
+        parsed = review_rows(output)
+        if parsed and parsed[0][0] == "review_event_id":
+            parsed = parsed[1:]
+        events = [dict(zip(columns, row)) for row in parsed]
+        return {"rows": events, "total": len(events)}
 
     def do_GET(self):
         parsed = urlparse(self.path)
@@ -462,6 +483,15 @@ class Handler(BaseHTTPRequestHandler):
                 rows = filter_relations(self.repo, params)
                 limit, offset = limit_offset(params)
                 self.send_json(paginate(rows, limit, offset))
+            elif parsed.path == "/api/baseokb/v1/reviewers":
+                self.send_json({"rows": self.reviewers})
+            elif parsed.path == "/api/baseokb/v1/reviews/events":
+                subject_type = params.get("subject_type", [""])[0]
+                subject_id = params.get("subject_id", [""])[0]
+                if subject_type != "family" or not subject_id:
+                    self.send_json({"error": "subject_type and subject_id are required"}, status=400)
+                    return
+                self.send_json(self.review_events(subject_type, subject_id))
             elif parsed.path == "/api/baseokb/v1/overview":
                 self.send_json({
                     "status": "l2_draft_v0.1",
@@ -499,11 +529,17 @@ class Handler(BaseHTTPRequestHandler):
             if not required.issubset(payload):
                 self.send_json({"error": "missing required fields"}, status=400)
                 return
+            if payload["actor"] not in self.reviewers:
+                self.send_json({"error": "actor is not in reviewer whitelist"}, status=403)
+                return
 
             command = payload.get("action", "create")
             if command == "create":
                 if not payload.get("assigned_reviewer"):
                     self.send_json({"error": "assigned_reviewer is required"}, status=400)
+                    return
+                if payload["assigned_reviewer"] not in self.reviewers:
+                    self.send_json({"error": "assigned reviewer is not in whitelist"}, status=403)
                     return
                 result = create_task(
                     self.mysql_container,
@@ -520,6 +556,9 @@ class Handler(BaseHTTPRequestHandler):
             elif command == "transition":
                 if not payload.get("event_type") or payload.get("expected_lock_version") is None:
                     self.send_json({"error": "event_type and expected_lock_version are required"}, status=400)
+                    return
+                if payload["event_type"] in ("rejected", "blocked", "reopened") and not payload.get("rationale"):
+                    self.send_json({"error": "rationale is required for rejected, blocked, and reopened"}, status=400)
                     return
                 result = transition(
                     self.mysql_container,
@@ -579,6 +618,7 @@ def main():
     parser.add_argument("--mysql-dsn", default=os.getenv("BASEOKB_MYSQL_DSN", "root:@tcp(127.0.0.1:3306)/baseokb"))
     parser.add_argument("--snapshot-id", default=os.getenv("BASEOKB_SNAPSHOT_ID", "baseokb-l2-draft-v0.1-20261208"))
     parser.add_argument("--mode", choices=("mysql", "local-authority"), default=os.getenv("BASEOKB_MODE", "mysql"))
+    parser.add_argument("--reviewers", default=os.getenv("BASEOKB_REVIEWERS", ",".join(DEFAULT_REVIEWERS)))
     args = parser.parse_args()
 
     username, password, database = parse_review_dsn(args.mysql_dsn)
@@ -587,6 +627,7 @@ def main():
     Handler.mysql_username = username
     Handler.mysql_password = password
     Handler.snapshot_id = args.snapshot_id
+    Handler.reviewers = [name.strip() for name in args.reviewers.split(",") if name.strip()]
 
     repository = Repository(
         mode=args.mode,

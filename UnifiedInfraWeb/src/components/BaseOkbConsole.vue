@@ -4,7 +4,7 @@ import { Refresh } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
 import type { BaseOkbOverview } from '../api/baseokb'
 import type { BaseOkbRelation, BaseOkbRule, BaseOkbScenario, BaseOkbType } from '../api/baseokb'
-import type { BaseOkbFamily } from '../api/baseokb'
+import type { BaseOkbFamily, BaseOkbReviewEvent } from '../api/baseokb'
 import { baseOkbApi } from '../api/baseokb'
 
 const props = defineProps<{ page: string }>()
@@ -44,7 +44,11 @@ const familyLoading = ref(false)
 const familyError = ref('')
 const familySort = ref('review_order')
 const familyReviewError = ref('')
+const familyReviewers = ref<string[]>([])
 const familyReviewActor = ref('')
+const familyReviewRationale = ref('')
+const familyReviewEvidence = ref('')
+const familyReviewEvents = ref<BaseOkbReviewEvent[]>([])
 
 const scenarioFilters = ref({ q: '' })
 const scenarioPage = ref({ limit: 20, offset: 0 })
@@ -119,6 +123,25 @@ async function loadFamilies() {
   }
 }
 
+async function loadReviewers() {
+  try {
+    const result = await baseOkbApi.reviewers()
+    familyReviewers.value = result.rows
+    if (!familyReviewActor.value && result.rows.length) familyReviewActor.value = result.rows[0]
+  } catch {
+    familyReviewers.value = []
+  }
+}
+
+async function loadReviewEvents(row: BaseOkbFamily) {
+  try {
+    const result = await baseOkbApi.reviewEvents({ subject_type: 'family', subject_id: row.family_type })
+    familyReviewEvents.value = result.rows
+  } catch {
+    familyReviewEvents.value = []
+  }
+}
+
 function reviewState(row: BaseOkbFamily): string {
   return row.review_task?.state ?? 'unreviewed'
 }
@@ -150,6 +173,10 @@ async function transitionFamilyReview(row: BaseOkbFamily, eventType: 'started' |
   }
   familyReviewError.value = ''
   try {
+    if (['rejected', 'blocked', 'reopened'].includes(eventType) && !familyReviewRationale.value.trim()) {
+      familyReviewError.value = '驳回、阻断和重开必须填写审核意见。'
+      return
+    }
     await baseOkbApi.transitionReview({
       subject_type: 'family',
       subject_id: row.family_type,
@@ -157,12 +184,21 @@ async function transitionFamilyReview(row: BaseOkbFamily, eventType: 'started' |
       event_type: eventType,
       expected_lock_version: row.review_task.lock_version,
       idempotency_key: `family:${row.family_type}:${eventType}:${row.review_task.lock_version}`,
-      rationale: eventType,
+      rationale: familyReviewRationale.value.trim() || eventType,
+      evidence_refs: familyReviewEvidence.value.trim(),
     })
     await loadFamilies()
+    await loadReviewEvents(row)
   } catch (error) {
     familyReviewError.value = error instanceof Error ? error.message : String(error)
   }
+}
+
+function openFamilyReview(row: BaseOkbFamily) {
+  familyReviewRationale.value = ''
+  familyReviewEvidence.value = ''
+  familyReviewEvents.value = []
+  void loadReviewEvents(row)
 }
 
 async function loadScenarios() {
@@ -347,6 +383,10 @@ onMounted(() => {
   if (props.page === 'baseokb:relations') void loadRelations()
 })
 
+onMounted(() => {
+  if (props.page === 'baseokb:families') void loadReviewers()
+})
+
 onMounted(async () => {
   if (props.page === 'baseokb:overview') {
     await nextTick()
@@ -498,7 +538,9 @@ watch(() => props.page, async value => {
             <el-option label="low" value="low" />
           </el-select>
           <el-button type="primary" :icon="Refresh" :loading="familyLoading" @click="familyPage.offset = 0; loadFamilies()">刷新</el-button>
-          <el-input v-model="familyReviewActor" placeholder="审核人" class="baseokb-reviewer" clearable />
+          <el-select v-model="familyReviewActor" placeholder="审核人" class="baseokb-reviewer">
+            <el-option v-for="reviewer in familyReviewers" :key="reviewer" :label="reviewer" :value="reviewer" />
+          </el-select>
           <el-select v-model="familySort" class="baseokb-sort">
             <el-option label="按审核顺序" value="review_order" />
             <el-option label="按规则数" value="rule_count" />
@@ -518,7 +560,7 @@ watch(() => props.page, async value => {
           <el-table-column prop="rule_count" label="规则" width="80" sortable />
           <el-table-column prop="enabled_count" label="启用" width="80" sortable />
           <el-table-column label="candidate" min-width="260"><template #default="{ row }"><div class="mono">{{ row.candidate_types.join(' | ') }}</div></template></el-table-column>
-          <el-table-column label="操作" width="90" fixed="right">
+          <el-table-column label="操作" width="430" fixed="right">
             <template #default="{ row }">
               <el-button link type="primary" @click="ruleFilters.q = row.family_type; ruleFilters.l2_type = ''; rulePage.offset = 0; emit('navigate', 'baseokb:rules')">看规则</el-button>
               <el-button v-if="!row.review_task" link type="primary" @click="createFamilyReview(row)">创建审核</el-button>
@@ -526,7 +568,9 @@ watch(() => props.page, async value => {
                 <el-button v-if="row.review_task.state === 'pending'" link type="primary" @click="transitionFamilyReview(row, 'started')">开始</el-button>
                 <el-button v-if="row.review_task.state === 'in_review'" link type="success" @click="transitionFamilyReview(row, 'approved')">通过</el-button>
                 <el-button v-if="row.review_task.state === 'in_review'" link type="danger" @click="transitionFamilyReview(row, 'rejected')">驳回</el-button>
-                <el-button v-if="row.review_task.state === 'rejected'" link type="primary" @click="transitionFamilyReview(row, 'reopened')">重开</el-button>
+                <el-button v-if="row.review_task.state === 'in_review'" link type="warning" @click="transitionFamilyReview(row, 'blocked')">阻断</el-button>
+                <el-button v-if="row.review_task.state === 'in_review'" link type="info" @click="transitionFamilyReview(row, 'skipped')">跳过</el-button>
+                <el-button v-if="['rejected', 'blocked', 'skipped', 'approved'].includes(row.review_task.state)" link type="primary" @click="transitionFamilyReview(row, 'reopened')">{{ row.review_task.state === 'approved' ? '重审' : '重开' }}</el-button>
               </template>
             </template>
           </el-table-column>
@@ -537,6 +581,18 @@ watch(() => props.page, async value => {
                 <p><b>判别条件：</b>{{ row.discriminator }}</p>
                 <p><b>示例规则：</b>{{ row.example_rules.join(' | ') }}</p>
                 <p class="muted">review_status 是结构基线状态；流程状态来自 MySQL 审核事件，审核通过不改变知识结构。</p>
+                <div class="baseokb-review-inputs">
+                  <el-input v-model="familyReviewRationale" placeholder="审核意见（驳回 / 阻断 / 重开必填）" clearable />
+                  <el-input v-model="familyReviewEvidence" placeholder="证据或说明，选填" clearable />
+                  <el-button @click="openFamilyReview(row)">查看时间线</el-button>
+                </div>
+                <div v-if="familyReviewEvents.length" class="baseokb-review-events">
+                  <div v-for="event in familyReviewEvents" :key="event.review_event_id" class="baseokb-review-event">
+                    <b>{{ event.event_type }}</b><span>{{ event.actor }}</span><span>{{ event.created_at }}</span>
+                    <p>{{ event.rationale }}</p>
+                    <small v-if="event.evidence_refs">证据：{{ event.evidence_refs }}</small>
+                  </div>
+                </div>
               </div>
             </template>
           </el-table-column>

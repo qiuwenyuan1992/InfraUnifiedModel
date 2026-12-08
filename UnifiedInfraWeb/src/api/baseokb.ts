@@ -97,6 +97,17 @@ export interface BaseOkbReviewActionResult {
   [key: string]: unknown
 }
 
+export interface BaseOkbReviewEvent {
+  review_event_id: string
+  event_type: string
+  old_state: string | null
+  new_state: string
+  actor: string
+  rationale: string
+  evidence_refs: string
+  created_at: string
+}
+
 export interface BaseOkbOverview {
   status: string
   evidence_basis: string
@@ -161,6 +172,9 @@ async function post<T>(path: string, payload: Record<string, unknown>): Promise<
 
 export const baseOkbApi = {
   overview: () => request<BaseOkbOverview>('/overview', {}),
+  reviewers: () => request<{ rows: string[] }>('/reviewers', {}),
+  reviewEvents: (query: { subject_type: 'family'; subject_id: string }) =>
+    request<{ rows: BaseOkbReviewEvent[]; total: number }>('/reviews/events', query),
   types: (query: { q?: string; domain?: string; limit: number; offset: number }) =>
     request<Page<BaseOkbType>>('/types', query),
   rules: (query: { q?: string; domain?: string; l2_type?: string; enabled?: string; limit: number; offset: number }) =>
@@ -185,7 +199,7 @@ export const baseOkbApi = {
     event_type: 'started' | 'approved' | 'rejected' | 'blocked' | 'skipped' | 'reopened'
     expected_lock_version: number
     idempotency_key: string
-    rationale?: string
     evidence_refs?: string
+    rationale: string
   }) => post<BaseOkbReviewActionResult>('/reviews', { action: 'transition', ...payload }),
 }
