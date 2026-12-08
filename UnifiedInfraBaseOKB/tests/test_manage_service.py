@@ -66,6 +66,34 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(result["object_cross_domain"], 5)
         self.assertFalse(result["verified_by_real_incidents"])
 
+    def test_scenario_trigger_chains(self):
+        result = self.get("/api/baseokb/v1/scenarios?limit=200")
+        by_id = {row["scenario_id"]: row for row in result["rows"]}
+        self.assertEqual(
+            by_id["sc_power_chain"]["trigger_chains"][0]["types"],
+            [
+                "infra.power.facility_supply_interrupt",
+                "infra.power.ups_input_interrupt",
+                "infra.power.ups_output_interrupt",
+                "infra.power.rack_power_loss",
+                "infra.power.device_power_loss",
+            ],
+        )
+        link_chains = {
+            tuple(chain["types"]): chain for chain in by_id["sc_link_reachability"]["trigger_chains"]
+        }
+        optical_chain = link_chains[(
+            "infra.network.optical_module_health_degrade",
+            "infra.network.link_quality_degrade",
+            "infra.network.link_failure",
+            "infra.network.channel_reachability_failure",
+            "infra.network.node_reachability_failure",
+        )]
+        self.assertEqual(
+            [relation["relation_id"] for relation in optical_chain["relations"]],
+            ["rel_link_001", "rel_link_002", "rel_link_003", "rel_link_004"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

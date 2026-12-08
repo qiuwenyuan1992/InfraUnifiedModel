@@ -112,7 +112,7 @@ const summary = computed(() => [
           <button :class="{ active: section === 'okb:report' }" @click="section = 'okb:report'">诊断反馈</button>
         </div>
         <button class="nav-group" :class="{ open: baseOkbOpen }" @click="baseOkbOpen = !baseOkbOpen">
-          <el-icon><DataLine /></el-icon>BaseOKB<el-icon class="nav-arrow" :class="{ open: baseOkbOpen }"><ArrowRight /></el-icon>
+          <el-icon><DataLine /></el-icon>BaseOKB（独立草稿库）<el-icon class="nav-arrow" :class="{ open: baseOkbOpen }"><ArrowRight /></el-icon>
         </button>
         <div v-show="baseOkbOpen" class="nav-submenu">
           <div class="nav-submenu-label">知识管理</div>

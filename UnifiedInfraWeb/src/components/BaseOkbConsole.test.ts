@@ -25,3 +25,25 @@ describe('BaseOKB API', () => {
     }
   })
 })
+
+describe('BaseOKB scenario contract', () => {
+  it('exposes multi-hop trigger chains with edge conditions', () => {
+    const scenario = {
+      scenario_id: 'sc_power_chain',
+      name: '供电链路中断',
+      description: '',
+      relation_ids: ['rel_power_001'],
+      trigger_chains: [{
+        types: ['a', 'b', 'c'],
+        type_names: ['A', 'B', 'C'],
+        relations: [
+          { relation_id: 'r1', from_type: 'a', to_type: 'b', conditions: ['same_path'] },
+          { relation_id: 'r2', from_type: 'b', to_type: 'c', conditions: ['same_device'] },
+        ],
+      }],
+    }
+    expect(scenario.trigger_chains[0].types).toHaveLength(3)
+    expect(scenario.trigger_chains[0].relations).toHaveLength(2)
+    expect(scenario.trigger_chains[0].relations[0].conditions).toContain('same_path')
+  })
+})

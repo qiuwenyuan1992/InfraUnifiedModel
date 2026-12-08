@@ -41,6 +41,16 @@ export interface BaseOkbScenario {
   name: string
   description: string
   relation_ids: string[]
+  trigger_chains: {
+    types: string[]
+    type_names: string[]
+    relations: {
+      relation_id: string
+      from_type: string
+      to_type: string
+      conditions: string[]
+    }[]
+  }[]
 }
 
 export interface BaseOkbRelation {

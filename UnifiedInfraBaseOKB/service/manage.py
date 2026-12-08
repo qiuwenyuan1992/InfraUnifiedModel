@@ -53,6 +53,7 @@ class Repository:
         self.judgments: dict[str, dict] = {}
         self.relation_by_id: dict[str, dict] = {}
         self.scenario_by_id: dict[str, dict] = {}
+        self.type_by_id: dict[str, dict] = {}
 
     def load(self):
         type_rows = load_csv(REVIEW_DIR / "l2_type_draft.csv")
@@ -121,6 +122,7 @@ class Repository:
                 "scenario_ids": sorted(scenario_relations.get(row["id"], [])),
             })
         self.relation_by_id = {row["relation_id"]: row for row in self.relations}
+        self.type_by_id = {row["l2_type"]: row for row in self.types}
 
         relation_ids = set(self.relation_by_id)
         for row in load_json(MODEL_DIR / "scenarios.json")["scenarios"]:
@@ -133,9 +135,57 @@ class Repository:
                 "name": row["name"],
                 "description": row["description"],
                 "relation_ids": refs,
+                "trigger_chains": self.trigger_chains(refs),
             })
         self.scenario_by_id = {row["scenario_id"]: row for row in self.scenarios}
         return self
+
+    def trigger_chains(self, relation_ids: list[str]) -> list[dict]:
+        relations = [self.relation_by_id[id] for id in relation_ids]
+        trigger_relations = [
+            relation for relation in relations if relation["relation_type"] == "trigger"
+        ]
+        by_from: dict[str, list[dict]] = defaultdict(list)
+        for relation in trigger_relations:
+            by_from[relation["from_type"]].append(relation)
+
+        targets = {relation["to_type"] for relation in trigger_relations}
+        roots = [
+            relation["from_type"] for relation in trigger_relations
+            if relation["from_type"] not in targets
+        ]
+        chains: list[dict] = []
+
+        def walk(current: str, path: list[str], relations_path: list[dict]):
+            next_relations = by_from.get(current, [])
+            if not next_relations:
+                if len(path) > 1:
+                    chains.append({
+                        "types": path[:],
+                        "type_names": [self.type_by_id.get(item, {}).get("l2_name", item) for item in path],
+                        "relations": [
+                            {
+                                "relation_id": relation["relation_id"],
+                                "from_type": relation["from_type"],
+                                "to_type": relation["to_type"],
+                                "conditions": relation["conditions"],
+                            }
+                            for relation in relations_path
+                        ],
+                    })
+                return
+            for relation in next_relations:
+                if relation["to_type"] in path:
+                    continue
+                walk(
+                    relation["to_type"],
+                    path + [relation["to_type"]],
+                    relations_path + [relation],
+                )
+
+        for root in roots:
+            walk(root, [root], [])
+        return chains
 
 
 def paginate(rows: list[dict], limit: int, offset: int) -> dict:

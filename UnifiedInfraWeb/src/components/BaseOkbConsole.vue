@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { Refresh } from '@element-plus/icons-vue'
 import type { BaseOkbOverview } from '../api/baseokb'
+import type { BaseOkbRelation, BaseOkbRule, BaseOkbScenario, BaseOkbType } from '../api/baseokb'
 import { baseOkbApi } from '../api/baseokb'
 
 const props = defineProps<{ page: string }>()
@@ -10,6 +11,37 @@ const emit = defineEmits<{ (event: 'navigate', page: string): void }>()
 const overview = ref<BaseOkbOverview | null>(null)
 const overviewError = ref('')
 const overviewLoading = ref(false)
+const selectedScenarioId = ref('')
+const selectedScenario = computed(() =>
+  scenarios.value.rows.find((row: BaseOkbScenario) => row.scenario_id === selectedScenarioId.value) ?? null
+)
+
+const typeFilters = ref({ q: '', domain: '' })
+const typePage = ref({ limit: 20, offset: 0 })
+const typeRows = ref<BaseOkbType[]>([])
+const typeTotal = ref(0)
+const typeLoading = ref(false)
+const typeError = ref('')
+
+const ruleFilters = ref({ q: '', domain: '', l2_type: '', enabled: '' })
+const rulePage = ref({ limit: 20, offset: 0 })
+const ruleRows = ref<BaseOkbRule[]>([])
+const ruleTotal = ref(0)
+const ruleLoading = ref(false)
+const ruleError = ref('')
+
+const scenarioFilters = ref({ q: '' })
+const scenarioPage = ref({ limit: 20, offset: 0 })
+const scenarios = ref<{ rows: BaseOkbScenario[]; total: number }>({ rows: [], total: 0 })
+const scenarioLoading = ref(false)
+const scenarioError = ref('')
+
+const relationFilters = ref({ q: '', relation_type: '', propagation_kind: '' })
+const relationPage = ref({ limit: 20, offset: 0 })
+const relationRows = ref<BaseOkbRelation[]>([])
+const relationTotal = ref(0)
+const relationLoading = ref(false)
+const relationError = ref('')
 
 async function loadOverview() {
   overviewLoading.value = true
@@ -25,6 +57,62 @@ async function loadOverview() {
 
 onMounted(loadOverview)
 
+async function loadTypes() {
+  typeLoading.value = true
+  typeError.value = ''
+  try {
+    const result = await baseOkbApi.types({ ...typeFilters.value, ...typePage.value })
+    typeRows.value = result.rows
+    typeTotal.value = result.total
+  } catch (error) {
+    typeError.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    typeLoading.value = false
+  }
+}
+
+async function loadRules() {
+  ruleLoading.value = true
+  ruleError.value = ''
+  try {
+    const result = await baseOkbApi.rules({ ...ruleFilters.value, ...rulePage.value })
+    ruleRows.value = result.rows
+    ruleTotal.value = result.total
+  } catch (error) {
+    ruleError.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    ruleLoading.value = false
+  }
+}
+
+async function loadScenarios() {
+  scenarioLoading.value = true
+  scenarioError.value = ''
+  try {
+    const result = await baseOkbApi.scenarios({ ...scenarioFilters.value, ...scenarioPage.value })
+    scenarios.value = result
+    if (!selectedScenario.value && result.rows.length) selectedScenarioId.value = result.rows[0].scenario_id
+  } catch (error) {
+    scenarioError.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    scenarioLoading.value = false
+  }
+}
+
+async function loadRelations() {
+  relationLoading.value = true
+  relationError.value = ''
+  try {
+    const result = await baseOkbApi.relations({ ...relationFilters.value, ...relationPage.value })
+    relationRows.value = result.rows
+    relationTotal.value = result.total
+  } catch (error) {
+    relationError.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    relationLoading.value = false
+  }
+}
+
 const titles: Record<string, { title: string; desc: string }> = {
   'baseokb:overview': { title: 'BaseOKB 总览', desc: '当前 L2 结构基线的规模、权威源与证据状态。' },
   'baseokb:types': { title: '告警类型', desc: '按 L2 类型查看 candidate、规则数、来源域与事故支持状态。' },
@@ -37,6 +125,17 @@ const current = computed(() => titles[props.page] ?? { title: 'BaseOKB', desc: '
 
 watch(() => props.page, () => {
   if (props.page === 'baseokb:overview') void loadOverview()
+  if (props.page === 'baseokb:types') void loadTypes()
+  if (props.page === 'baseokb:rules') void loadRules()
+  if (props.page === 'baseokb:scenarios') void loadScenarios()
+  if (props.page === 'baseokb:relations') void loadRelations()
+})
+
+onMounted(() => {
+  if (props.page === 'baseokb:types') void loadTypes()
+  if (props.page === 'baseokb:rules') void loadRules()
+  if (props.page === 'baseokb:scenarios') void loadScenarios()
+  if (props.page === 'baseokb:relations') void loadRelations()
 })
 </script>
 
@@ -67,6 +166,149 @@ watch(() => props.page, () => {
         <el-descriptions v-if="overview" title="权威源" :column="1" border class="spaced">
           <el-descriptions-item v-for="source in overview.authority" :key="source" :label="source">{{ source }}</el-descriptions-item>
         </el-descriptions>
+      </template>
+
+      <template v-else-if="page === 'baseokb:types'">
+        <div class="filters">
+          <el-input v-model="typeFilters.q" placeholder="搜索 L2 / 名称" clearable @keyup.enter="typePage.offset = 0; loadTypes()" />
+          <el-select v-model="typeFilters.domain" clearable placeholder="全部来源域" @change="typePage.offset = 0; loadTypes()">
+            <el-option label="server" value="server" />
+            <el-option label="network" value="network" />
+            <el-option label="dci" value="dci" />
+          </el-select>
+          <el-button type="primary" :icon="Refresh" :loading="typeLoading" @click="typePage.offset = 0; loadTypes()">刷新</el-button>
+        </div>
+        <el-alert v-if="typeError" type="error" :title="typeError" :closable="false" show-icon class="spaced" />
+        <el-table v-loading="typeLoading" :data="typeRows" row-key="l2_type" class="task-table">
+          <el-table-column prop="l2_type" label="L2 类型" min-width="240" show-overflow-tooltip />
+          <el-table-column prop="l2_name" label="名称" min-width="150" />
+          <el-table-column prop="domains" label="来源域" min-width="110" />
+          <el-table-column prop="candidate_count" label="candidate" width="100" />
+          <el-table-column prop="rule_count" label="规则" width="80" />
+          <el-table-column prop="enabled_count" label="启用" width="80" />
+          <el-table-column prop="incident_support_count" label="事故支持" width="90" />
+          <el-table-column label="操作" width="90" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="ruleFilters.l2_type = row.l2_type; emit('navigate', 'baseokb:rules')">看规则</el-button>
+            </template>
+          </el-table-column>
+          <template #empty><el-empty description="暂无类型" :image-size="60" /></template>
+        </el-table>
+        <div class="pagination">
+          <span class="muted">{{ typeTotal }} 条 · 第 {{ Math.floor(typePage.offset / typePage.limit) + 1 }} 页</span>
+          <span>
+            <el-button :disabled="typePage.offset === 0 || typeLoading" @click="typePage.offset -= typePage.limit; loadTypes()">上一页</el-button>
+            <el-button :disabled="typePage.offset + typePage.limit >= typeTotal || typeLoading" @click="typePage.offset += typePage.limit; loadTypes()">下一页</el-button>
+          </span>
+        </div>
+      </template>
+
+      <template v-else-if="page === 'baseokb:rules'">
+        <div class="filters">
+          <el-input v-model="ruleFilters.q" placeholder="搜索规则 / record_uid / candidate / family" clearable @keyup.enter="rulePage.offset = 0; loadRules()" />
+          <el-select v-model="ruleFilters.domain" clearable placeholder="全部来源域" @change="rulePage.offset = 0; loadRules()">
+            <el-option label="server" value="server" />
+            <el-option label="network" value="network" />
+            <el-option label="dci" value="dci" />
+          </el-select>
+          <el-input v-model="ruleFilters.l2_type" placeholder="按 L2 类型过滤" clearable @keyup.enter="rulePage.offset = 0; loadRules()" />
+          <el-select v-model="ruleFilters.enabled" clearable placeholder="全部状态" @change="rulePage.offset = 0; loadRules()">
+            <el-option label="启用" value="true" />
+            <el-option label="停用" value="false" />
+          </el-select>
+          <el-button type="primary" :icon="Refresh" :loading="ruleLoading" @click="rulePage.offset = 0; loadRules()">刷新</el-button>
+        </div>
+        <el-alert v-if="ruleError" type="error" :title="ruleError" :closable="false" show-icon class="spaced" />
+        <el-table v-loading="ruleLoading" :data="ruleRows" row-key="record_uid" class="task-table">
+          <el-table-column prop="rule_name" label="规则名称" min-width="220" show-overflow-tooltip />
+          <el-table-column prop="record_uid" label="record_uid" min-width="130" />
+          <el-table-column prop="domain" label="域" width="90" />
+          <el-table-column label="启用" width="80"><template #default="{ row }">{{ row.enabled ? '启用' : '停用' }}</template></el-table-column>
+          <el-table-column prop="candidate_fault_type" label="candidate" min-width="190" show-overflow-tooltip />
+          <el-table-column prop="family_type" label="family" min-width="200" show-overflow-tooltip />
+          <el-table-column prop="l2_type" label="L2" min-width="230" show-overflow-tooltip />
+          <template #empty><el-empty description="暂无规则" :image-size="60" /></template>
+        </el-table>
+        <div class="pagination">
+          <span class="muted">{{ ruleTotal }} 条 · 第 {{ Math.floor(rulePage.offset / rulePage.limit) + 1 }} 页</span>
+          <span>
+            <el-button :disabled="rulePage.offset === 0 || ruleLoading" @click="rulePage.offset -= rulePage.limit; loadRules()">上一页</el-button>
+            <el-button :disabled="rulePage.offset + rulePage.limit >= ruleTotal || ruleLoading" @click="rulePage.offset += rulePage.limit; loadRules()">下一页</el-button>
+          </span>
+        </div>
+      </template>
+
+      <template v-else-if="page === 'baseokb:scenarios'">
+        <div class="filters">
+          <el-input v-model="scenarioFilters.q" placeholder="搜索场景 / 描述" clearable @keyup.enter="scenarioPage.offset = 0; loadScenarios()" />
+          <el-button type="primary" :icon="Refresh" :loading="scenarioLoading" @click="scenarioPage.offset = 0; loadScenarios()">刷新</el-button>
+        </div>
+        <el-alert v-if="scenarioError" type="error" :title="scenarioError" :closable="false" show-icon class="spaced" />
+        <div class="baseokb-scenario-layout">
+          <el-table v-loading="scenarioLoading" :data="scenarios.rows" row-key="scenario_id" class="task-table" @row-click="selectedScenarioId = $event.scenario_id" highlight-current-row>
+            <el-table-column prop="scenario_id" label="场景 ID" min-width="220" />
+            <el-table-column prop="name" label="名称" min-width="150" />
+            <el-table-column label="主链" width="80"><template #default="{ row }">{{ row.trigger_chains.length }}</template></el-table-column>
+            <template #empty><el-empty description="暂无场景" :image-size="60" /></template>
+          </el-table>
+          <div class="baseokb-scenario-detail">
+            <template v-if="selectedScenario">
+              <h3>{{ selectedScenario.name }}</h3>
+              <p class="muted">{{ selectedScenario.description }}</p>
+              <el-empty v-if="selectedScenario.trigger_chains.length === 0" description="该场景无 trigger 主链" :image-size="60" />
+              <div v-for="(chain, chainIndex) in selectedScenario.trigger_chains" :key="chainIndex" class="baseokb-chain">
+                <div class="baseokb-chain-types">
+                  <span v-for="(type, index) in chain.types" :key="type" class="baseokb-chain-node">
+                    {{ chain.type_names[index] }}
+                    <small>{{ type }}</small>
+                  </span>
+                  <span v-if="chain.types.length === 1" class="baseokb-chain-node">单点场景</span>
+                </div>
+                <div v-for="relation in chain.relations" :key="relation.relation_id" class="baseokb-chain-edge">
+                  <code>{{ relation.relation_id }}</code>
+                  <span>{{ relation.from_type }} → {{ relation.to_type }}</span>
+                  <small>条件：{{ relation.conditions.join(', ') || '无' }}</small>
+                </div>
+              </div>
+            </template>
+            <el-empty v-else description="请选择场景" :image-size="60" />
+          </div>
+        </div>
+      </template>
+
+      <template v-else-if="page === 'baseokb:relations'">
+        <div class="filters">
+          <el-input v-model="relationFilters.q" placeholder="搜索关系 / from / to" clearable @keyup.enter="relationPage.offset = 0; loadRelations()" />
+          <el-select v-model="relationFilters.relation_type" clearable placeholder="全部关系" @change="relationPage.offset = 0; loadRelations()">
+            <el-option label="trigger" value="trigger" />
+            <el-option label="risk" value="risk" />
+            <el-option label="indicate" value="indicate" />
+          </el-select>
+          <el-select v-model="relationFilters.propagation_kind" clearable placeholder="全部跨域语义" @change="relationPage.offset = 0; loadRelations()">
+            <el-option label="对象域跨域" value="object_cross_domain" />
+            <el-option label="实例待判" value="instance_dependent" />
+            <el-option label="来源重叠" value="source_overlap" />
+            <el-option label="观测标注" value="observation_annotation" />
+          </el-select>
+          <el-button type="primary" :icon="Refresh" :loading="relationLoading" @click="relationPage.offset = 0; loadRelations()">刷新</el-button>
+        </div>
+        <el-alert v-if="relationError" type="error" :title="relationError" :closable="false" show-icon class="spaced" />
+        <el-table v-loading="relationLoading" :data="relationRows" row-key="relation_id" class="task-table">
+          <el-table-column prop="relation_id" label="关系 ID" min-width="180" />
+          <el-table-column label="传播" min-width="280"><template #default="{ row }"><div class="mono">{{ row.from_type }}</div><div class="mono">→ {{ row.to_type }}</div></template></el-table-column>
+          <el-table-column prop="relation_type" label="类型" width="95" />
+          <el-table-column label="条件" min-width="180"><template #default="{ row }">{{ row.conditions.join(', ') || '—' }}</template></el-table-column>
+          <el-table-column label="跨域语义" min-width="140"><template #default="{ row }">{{ row.propagation_kind || '—' }}</template></el-table-column>
+          <el-table-column prop="incident_support_count" label="事故支持" width="90" />
+          <template #empty><el-empty description="暂无关系" :image-size="60" /></template>
+        </el-table>
+        <div class="pagination">
+          <span class="muted">{{ relationTotal }} 条 · 第 {{ Math.floor(relationPage.offset / relationPage.limit) + 1 }} 页</span>
+          <span>
+            <el-button :disabled="relationPage.offset === 0 || relationLoading" @click="relationPage.offset -= relationPage.limit; loadRelations()">上一页</el-button>
+            <el-button :disabled="relationPage.offset + relationPage.limit >= relationTotal || relationLoading" @click="relationPage.offset += relationPage.limit; loadRelations()">下一页</el-button>
+          </span>
+        </div>
       </template>
 
       <div class="baseokb-actions">

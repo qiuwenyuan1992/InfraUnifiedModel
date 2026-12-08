@@ -27,6 +27,15 @@ nav button.active { background: #3479df25; color: #83b3ff; }
 .baseokb-metrics strong { display: block; font-size: 26px; line-height: 1.4; color: #17202b; }
 .baseokb-metrics small { color: #778ba7; }
 .baseokb-actions { margin-top: 12px; }
+.baseokb-scenario-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; }
+.baseokb-scenario-detail { border: 1px solid #e5ebf2; border-radius: 10px; padding: 14px; background: #fff; max-height: 620px; overflow: auto; }
+.baseokb-scenario-detail h3 { margin-top: 0; }
+.baseokb-chain { border-bottom: 1px solid #e5ebf2; padding: 10px 0; }
+.baseokb-chain-types { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.baseokb-chain-node { display: inline-flex; flex-direction: column; border: 1px solid #c9d7e7; border-radius: 7px; padding: 6px 10px; background: #f8fbff; }
+.baseokb-chain-node small { color: #65738a; }
+.baseokb-chain-edge { display: grid; gap: 3px; font-size: 12px; padding: 6px 0; }
+.baseokb-chain-edge small { color: #65738a; }
 .sidebar-foot { margin-top: auto; padding: 18px 12px 0; border-top: 1px solid #ffffff0d; font-size: 12px; }
 .sidebar-foot p { color: #778ba7; line-height: 1.9; margin-bottom: 0; font-size: 11px; }
 .local-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #55c6a5; margin-right: 8px; }
