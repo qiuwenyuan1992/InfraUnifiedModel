@@ -15,6 +15,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from tools.baseokb_review import (
+    create_task,
+    parse_dsn as parse_review_dsn,
+    replay,
+    transition,
+)
+
 MODULE_DIR = Path(__file__).resolve().parents[1]
 ROOT_DIR = MODULE_DIR.parent
 MODEL_DIR = MODULE_DIR / "model"
@@ -301,6 +308,11 @@ def limit_offset(params: dict) -> tuple[int, int]:
 
 class Handler(BaseHTTPRequestHandler):
     repo: Repository
+    mysql_container: str = os.getenv("BASEOKB_MYSQL_CONTAINER", "mysql_docker-mysql_1")
+    mysql_database: str = "baseokb"
+    mysql_username: str = "root"
+    mysql_password: str = ""
+    snapshot_id: str = os.getenv("BASEOKB_SNAPSHOT_ID", "baseokb-l2-draft-v0.1-20261208")
 
     def do_GET(self):
         parsed = urlparse(self.path)
@@ -353,6 +365,71 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:
             self.send_json({"error": str(exc)}, status=500)
 
+    def do_POST(self):
+        parsed = urlparse(self.path)
+        try:
+            if parsed.path != "/api/baseokb/v1/reviews":
+                self.send_error(404, "not found")
+                return
+            length = int(self.headers.get("Content-Length", "0"))
+            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+            required = {"subject_type", "subject_id", "actor", "idempotency_key"}
+            if not required.issubset(payload):
+                self.send_json({"error": "missing required fields"}, status=400)
+                return
+
+            command = payload.get("action", "create")
+            if command == "create":
+                if not payload.get("assigned_reviewer"):
+                    self.send_json({"error": "assigned_reviewer is required"}, status=400)
+                    return
+                result = create_task(
+                    self.mysql_container,
+                    self.mysql_database,
+                    self.snapshot_id,
+                    payload["subject_type"],
+                    payload["subject_id"],
+                    payload["assigned_reviewer"],
+                    payload["actor"],
+                    payload["idempotency_key"],
+                    self.mysql_username,
+                    self.mysql_password,
+                )
+            elif command == "transition":
+                if not payload.get("event_type") or payload.get("expected_lock_version") is None:
+                    self.send_json({"error": "event_type and expected_lock_version are required"}, status=400)
+                    return
+                result = transition(
+                    self.mysql_container,
+                    self.mysql_database,
+                    self.snapshot_id,
+                    payload["subject_type"],
+                    payload["subject_id"],
+                    payload["event_type"],
+                    payload["actor"],
+                    payload.get("rationale", ""),
+                    payload.get("evidence_refs", ""),
+                    int(payload["expected_lock_version"]),
+                    payload["idempotency_key"],
+                    self.mysql_username,
+                    self.mysql_password,
+                )
+            elif command == "replay":
+                result = replay(
+                    self.mysql_container,
+                    self.mysql_database,
+                    self.snapshot_id,
+                    self.mysql_username,
+                    self.mysql_password,
+                )
+            else:
+                self.send_json({"error": f"unsupported action: {command}"}, status=400)
+                return
+            status = 200 if result.get("status") != "already_exists" else 409
+            self.send_json(result, status=status)
+        except Exception as exc:
+            self.send_json({"error": str(exc)}, status=500)
+
     def send_json(self, value, status=200):
         body = json.dumps(value, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
@@ -377,7 +454,17 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default=os.getenv("BASEOKB_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.getenv("BASEOKB_PORT", "18091")))
+    parser.add_argument("--mysql-container", default=os.getenv("BASEOKB_MYSQL_CONTAINER", "mysql_docker-mysql_1"))
+    parser.add_argument("--mysql-dsn", default=os.getenv("BASEOKB_MYSQL_DSN", "root:@tcp(127.0.0.1:3306)/baseokb"))
+    parser.add_argument("--snapshot-id", default=os.getenv("BASEOKB_SNAPSHOT_ID", "baseokb-l2-draft-v0.1-20261208"))
     args = parser.parse_args()
+
+    username, password, database = parse_review_dsn(args.mysql_dsn)
+    Handler.mysql_container = args.mysql_container
+    Handler.mysql_database = database
+    Handler.mysql_username = username
+    Handler.mysql_password = password
+    Handler.snapshot_id = args.snapshot_id
 
     repository = Repository().load()
     Handler.repo = repository
