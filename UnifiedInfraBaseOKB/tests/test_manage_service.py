@@ -35,26 +35,36 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(len(self.repo.scenarios), 21)
 
     def test_type_filter_and_pagination(self):
-        result = self.get("/api/v1/types?domain=network&limit=3&offset=0")
+        result = self.get("/api/baseokb/v1/types?domain=network&limit=3&offset=0")
         self.assertEqual(result["total"], 35)
         self.assertLessEqual(len(result["rows"]), 3)
 
     def test_rules_by_l2_type(self):
-        result = self.get("/api/v1/types?domain=network&limit=1")
+        result = self.get("/api/baseokb/v1/types?domain=network&limit=1")
         l2_type = result["rows"][0]["l2_type"]
-        rules = self.get(f"/api/v1/rules?l2_type={l2_type}&limit=200")
+        rules = self.get(f"/api/baseokb/v1/rules?l2_type={l2_type}&limit=200")
         self.assertGreater(rules["total"], 0)
         self.assertTrue(all(row["l2_type"] == l2_type for row in rules["rows"]))
 
     def test_relations_filter(self):
-        result = self.get("/api/v1/relations?relation_type=trigger&limit=200")
+        result = self.get("/api/baseokb/v1/relations?relation_type=trigger&limit=200")
         self.assertEqual(result["total"], 41)
-        cross = self.get("/api/v1/relations?propagation_kind=object_cross_domain&limit=200")
+        cross = self.get("/api/baseokb/v1/relations?propagation_kind=object_cross_domain&limit=200")
         self.assertEqual(cross["total"], 5)
 
     def test_scenarios(self):
-        result = self.get("/api/v1/scenarios?limit=200")
+        result = self.get("/api/baseokb/v1/scenarios?limit=200")
         self.assertEqual(result["total"], 21)
+
+    def test_overview(self):
+        result = self.get("/api/baseokb/v1/overview")
+        self.assertEqual(result["types"], 86)
+        self.assertEqual(result["rules"], 885)
+        self.assertEqual(result["scenarios"], 21)
+        self.assertEqual(result["relations"], 69)
+        self.assertEqual(result["trigger_relations"], 41)
+        self.assertEqual(result["object_cross_domain"], 5)
+        self.assertFalse(result["verified_by_real_incidents"])
 
 
 if __name__ == "__main__":

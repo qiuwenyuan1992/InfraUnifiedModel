@@ -21,6 +21,12 @@ nav button.active { background: #3479df25; color: #83b3ff; }
 .nav-submenu button { display: block; width: 100%; border: 0; background: transparent; color: #9fb0c6; font-size: 13px; padding: 8px 12px; border-radius: 7px; cursor: pointer; text-align: left; margin-bottom: 2px; transition: background .15s; }
 .nav-submenu button:hover { background: #ffffff09; color: #c6d4e6; }
 .nav-submenu button.active { background: #3479df25; color: #83b3ff; }
+.baseokb-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.baseokb-metrics article { border: 1px solid #e5ebf2; border-radius: 10px; padding: 16px; background: #fff; }
+.baseokb-metrics span { display: block; font-size: 12px; color: #65738a; }
+.baseokb-metrics strong { display: block; font-size: 26px; line-height: 1.4; color: #17202b; }
+.baseokb-metrics small { color: #778ba7; }
+.baseokb-actions { margin-top: 12px; }
 .sidebar-foot { margin-top: auto; padding: 18px 12px 0; border-top: 1px solid #ffffff0d; font-size: 12px; }
 .sidebar-foot p { color: #778ba7; line-height: 1.9; margin-bottom: 0; font-size: 11px; }
 .local-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #55c6a5; margin-right: 8px; }

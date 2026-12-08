@@ -11,6 +11,7 @@ import { reviewHash } from './services/reviewLink'
 const TopologyBrowser = defineAsyncComponent(() => import('./components/TopologyBrowser.vue'))
 const SpatialBrowser = defineAsyncComponent(() => import('./components/SpatialBrowser.vue'))
 const OkbConsole = defineAsyncComponent(() => import('./components/OkbConsole.vue'))
+const BaseOkbConsole = defineAsyncComponent(() => import('./components/BaseOkbConsole.vue'))
 const DiagnosisConsole = defineAsyncComponent(() => import('./components/DiagnosisConsole.vue'))
 const AguiConsole = defineAsyncComponent(() => import('./components/AguiConsole.vue'))
 
@@ -21,6 +22,7 @@ const {
   loadSources, loadDetail, openDetail, closeDetail, cancel, created, showDiagnostics, sourceName,
 } = useManagement()
 const okbOpen = ref(false)
+const baseOkbOpen = ref(false)
 function syncReviewLink() {
   if (window.location.hash === reviewHash) {
     section.value = 'okb:review'
@@ -36,6 +38,7 @@ watch(section, value => {
   if (value !== 'okb:review' && window.location.hash === reviewHash) window.history.pushState(null, '', window.location.pathname + window.location.search)
   if (value === 'topology' || value === 'spatial') { closeDetail(); diagnostic.value = null; createOpen.value = false }
   if (String(value).startsWith('okb')) okbOpen.value = true // 从子页面进入时自动展开菜单
+  if (String(value).startsWith('baseokb')) baseOkbOpen.value = true
 })
 const okbTitles: Record<string, { title: string; desc: string }> = {
   'okb:list': { title: '知识清单', desc: '全部知识总览：异常类型、因果规则、告警映射与复核状态，行内直达 trace/证据/治理。' },
@@ -46,18 +49,28 @@ const okbTitles: Record<string, { title: string; desc: string }> = {
   'okb:ingest': { title: '资料摄取', desc: '脱敏工单/厂商文档/专家经验入库，经提取生成候选知识；独立工单印证自动升 curated。' },
   'okb:report': { title: '诊断反馈', desc: '上报诊断使用的边与最终判定，确认升置信度、否决降级入复核，幂等去重。' },
 }
+const baseOkbTitles: Record<string, { title: string; desc: string }> = {
+  'baseokb:overview': { title: 'BaseOKB 总览', desc: '独立 BaseOKB 的当前结构基线、规模、权威源与证据状态。' },
+  'baseokb:types': { title: 'BaseOKB 告警类型', desc: 'L2 类型、candidate 与规则计数管理。' },
+  'baseokb:rules': { title: 'BaseOKB 告警规则', desc: '规则 → candidate → family → L2 类型的 lineage 管理。' },
+  'baseokb:scenarios': { title: 'BaseOKB 故障场景', desc: '场景与 trigger 多跳主链管理。' },
+  'baseokb:relations': { title: 'BaseOKB 传播关系', desc: 'trigger / risk / indicate 与跨域语义裁决管理。' },
+}
 // 一级页：故障诊断-测试（与故障知识平级；数据为模拟样本+fixture 拓扑）
 const sectionTitles: Record<string, { title: string; desc: string }> = {
   'diag:run': { title: '故障诊断-测试', desc: 'LangGraph 判定序流式执行：告警归一 → 传播推演 → 跨域取证提示 → 影响半径 → 结论 → 飞轮回写；输入为模拟告警样本（samples.py）+ fixture 机柜拓扑，知识库为真库实时推演。' },
   'diag:agui': { title: '诊断-AGUI', desc: 'AG-UI 1.0 协议试点：探索式诊断的标准事件流（RunStarted → ToolCall 工具调用 → Custom 拓扑动作 → TextMessage 结论 → RunFinished），@ag-ui/client HttpAgent 订阅渲染。' },
 }
 const okbSection = computed(() => (String(section.value).startsWith('okb') ? String(section.value) : ''))
+const baseOkbSection = computed(() => (String(section.value).startsWith('baseokb') ? String(section.value) : ''))
 const sectionTitle = computed(() => {
+  if (baseOkbSection.value) return baseOkbTitles[baseOkbSection.value]?.title ?? 'BaseOKB'
   if (okbSection.value) return okbTitles[okbSection.value]?.title ?? '故障知识'
   if (sectionTitles[section.value]) return sectionTitles[section.value].title
   return ({ rounds: '同步任务', sources: '数据来源', topology: '业务关联拓扑', spatial: '空间三维' })[section.value as 'rounds' | 'sources' | 'topology' | 'spatial']
 })
 const sectionDescription = computed(() => {
+  if (baseOkbSection.value) return baseOkbTitles[baseOkbSection.value]?.desc ?? ''
   if (okbSection.value) return okbTitles[okbSection.value]?.desc ?? ''
   if (sectionTitles[section.value]) return sectionTitles[section.value].desc
   return ({ rounds: '以完整同步轮次为单位，跟踪采集进度、阶段结果与诊断。', sources: '读取后端真实来源清单；一期不提供来源增删改。', topology: '从数据中心或 POD 浏览设备，自动展示真实供电、GPU 与网络关联。', spatial: '以示意三维空间查看机柜与设备，按 CMDB role 查看网络层级。' })[section.value as 'rounds' | 'sources' | 'topology' | 'spatial']
@@ -97,6 +110,17 @@ const summary = computed(() => [
           <div class="nav-submenu-label">提取数据</div>
           <button :class="{ active: section === 'okb:ingest' }" @click="section = 'okb:ingest'">资料摄取</button>
           <button :class="{ active: section === 'okb:report' }" @click="section = 'okb:report'">诊断反馈</button>
+        </div>
+        <button class="nav-group" :class="{ open: baseOkbOpen }" @click="baseOkbOpen = !baseOkbOpen">
+          <el-icon><DataLine /></el-icon>BaseOKB<el-icon class="nav-arrow" :class="{ open: baseOkbOpen }"><ArrowRight /></el-icon>
+        </button>
+        <div v-show="baseOkbOpen" class="nav-submenu">
+          <div class="nav-submenu-label">知识管理</div>
+          <button :class="{ active: section === 'baseokb:overview' }" @click="section = 'baseokb:overview'">总览</button>
+          <button :class="{ active: section === 'baseokb:types' }" @click="section = 'baseokb:types'">告警类型</button>
+          <button :class="{ active: section === 'baseokb:rules' }" @click="section = 'baseokb:rules'">告警规则</button>
+          <button :class="{ active: section === 'baseokb:scenarios' }" @click="section = 'baseokb:scenarios'">故障场景</button>
+          <button :class="{ active: section === 'baseokb:relations' }" @click="section = 'baseokb:relations'">传播关系</button>
         </div>
       </nav>
       <div class="sidebar-foot"><span class="local-dot" />本地开发控制台<p>一期 · 来源同步管理<br />仅手动创建，无自动调度</p></div>
@@ -139,6 +163,7 @@ const summary = computed(() => [
         <TopologyBrowser v-else-if="section === 'topology'" :sources="sources" :sources-loading="sourcesLoading" :sources-loaded="sourcesLoaded" :sources-error="sourcesError" />
         <SpatialBrowser v-else-if="section === 'spatial'" :sources="sources" :sources-loading="sourcesLoading" :sources-loaded="sourcesLoaded" :sources-error="sourcesError" />
         <OkbConsole v-else-if="okbSection" :page="okbSection" @navigate="(p: string) => section = p" />
+        <BaseOkbConsole v-else-if="baseOkbSection" :page="baseOkbSection" @navigate="(p: string) => section = p" />
         <DiagnosisConsole v-else-if="section === 'diag:run'" />
         <AguiConsole v-else-if="section === 'diag:agui'" />
       </main>

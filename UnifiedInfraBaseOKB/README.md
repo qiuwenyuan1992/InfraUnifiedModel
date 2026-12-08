@@ -52,10 +52,11 @@ python3 service/manage.py
 API：
 
 - `GET /healthz`
-- `GET /api/v1/types`
-- `GET /api/v1/rules`
-- `GET /api/v1/scenarios`
-- `GET /api/v1/relations`
+- `GET /api/baseokb/v1/types`
+- `GET /api/baseokb/v1/rules`
+- `GET /api/baseokb/v1/scenarios`
+- `GET /api/baseokb/v1/relations`
+- `GET /api/baseokb/v1/overview`
 
 ## 文档导航
 

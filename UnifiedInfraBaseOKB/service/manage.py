@@ -217,22 +217,40 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if parsed.path == "/healthz":
                 self.send_json({"status": "ok", "service": "baseokb", "mode": "local-authority"})
-            elif parsed.path == "/api/v1/types":
+            elif parsed.path == "/api/baseokb/v1/types":
                 rows = filter_types(self.repo, params)
                 limit, offset = limit_offset(params)
                 self.send_json(paginate(rows, limit, offset))
-            elif parsed.path == "/api/v1/rules":
+            elif parsed.path == "/api/baseokb/v1/rules":
                 rows = filter_rules(self.repo, params)
                 limit, offset = limit_offset(params)
                 self.send_json(paginate(rows, limit, offset))
-            elif parsed.path == "/api/v1/scenarios":
+            elif parsed.path == "/api/baseokb/v1/scenarios":
                 rows = filter_scenarios(self.repo, params)
                 limit, offset = limit_offset(params)
                 self.send_json(paginate(rows, limit, offset))
-            elif parsed.path == "/api/v1/relations":
+            elif parsed.path == "/api/baseokb/v1/relations":
                 rows = filter_relations(self.repo, params)
                 limit, offset = limit_offset(params)
                 self.send_json(paginate(rows, limit, offset))
+            elif parsed.path == "/api/baseokb/v1/overview":
+                self.send_json({
+                    "status": "l2_draft_v0.1",
+                    "evidence_basis": "expert_hypothesis",
+                    "incident_support_count": 0,
+                    "types": len(self.repo.types),
+                    "rules": len(self.repo.rules),
+                    "scenarios": len(self.repo.scenarios),
+                    "relations": len(self.repo.relations),
+                    "trigger_relations": sum(row["relation_type"] == "trigger" for row in self.repo.relations),
+                    "object_cross_domain": sum(row["propagation_kind"] == "object_cross_domain" for row in self.repo.relations),
+                    "authority": [
+                        "UnifiedInfraBaseOKB/model/*.json",
+                        "UnifiedInfraBaseOKB/generated/review/l2_type_draft.csv",
+                        "UnifiedInfraBaseOKB/generated/review/l2_alert_lineage.csv",
+                    ],
+                    "verified_by_real_incidents": False,
+                })
             elif parsed.path == "/" or parsed.path == "/index.html":
                 self.send_file(STATIC_DIR / "index.html", "text/html; charset=utf-8")
             else:

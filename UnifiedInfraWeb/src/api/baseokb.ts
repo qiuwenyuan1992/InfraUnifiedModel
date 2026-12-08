@@ -1,0 +1,110 @@
+export class BaseOkbApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message)
+    this.name = 'BaseOkbApiError'
+  }
+}
+
+export interface Page<T> {
+  rows: T[]
+  total: number
+}
+
+export interface BaseOkbType {
+  l2_type: string
+  l2_name: string
+  status: 'draft'
+  evidence_basis: string
+  incident_support_count: number
+  candidate_count: number
+  rule_count: number
+  enabled_count: number
+  domains: string
+}
+
+export interface BaseOkbRule {
+  record_uid: string
+  source_rule_id: string
+  rule_name: string
+  domain: string
+  channel: string
+  enabled: boolean
+  candidate_fault_type: string
+  family_type: string
+  l2_type: string
+  l2_name: string
+  raw_ref: string
+}
+
+export interface BaseOkbScenario {
+  scenario_id: string
+  name: string
+  description: string
+  relation_ids: string[]
+}
+
+export interface BaseOkbRelation {
+  relation_id: string
+  relation_type: 'trigger' | 'risk' | 'indicate'
+  traversable: boolean
+  from_type: string
+  to_type: string
+  conditions: string[]
+  propagation_kind: '' | 'object_cross_domain' | 'instance_dependent' | 'source_overlap' | 'observation_annotation'
+  from_object_domain: string
+  to_object_domain: string
+  cross_domain_review_basis: string
+  evidence_basis: string
+  incident_support_count: number
+  scenario_ids: string[]
+}
+
+export interface BaseOkbOverview {
+  status: string
+  evidence_basis: string
+  incident_support_count: number
+  types: number
+  rules: number
+  scenarios: number
+  relations: number
+  trigger_relations: number
+  object_cross_domain: number
+  authority: string[]
+  verified_by_real_incidents: false
+}
+
+async function request<T>(path: string, query: Record<string, string | number | undefined>): Promise<T> {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') params.set(key, String(value))
+  }
+  let response: Response
+  try {
+    response = await fetch(`/api/baseokb/v1${path}?${params}`)
+  } catch {
+    throw new BaseOkbApiError(0, 'BaseOKB 服务不可达，请确认 18091 服务已启动。')
+  }
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    throw new BaseOkbApiError(response.status, 'BaseOKB 服务响应无法解析。')
+  }
+  if (!response.ok) {
+    const message = (body as { error?: string }).error || `请求失败（HTTP ${response.status}）`
+    throw new BaseOkbApiError(response.status, message)
+  }
+  return body as T
+}
+
+export const baseOkbApi = {
+  overview: () => request<BaseOkbOverview>('/overview', {}),
+  types: (query: { q?: string; domain?: string; limit: number; offset: number }) =>
+    request<Page<BaseOkbType>>('/types', query),
+  rules: (query: { q?: string; domain?: string; l2_type?: string; enabled?: string; limit: number; offset: number }) =>
+    request<Page<BaseOkbRule>>('/rules', query),
+  scenarios: (query: { q?: string; limit: number; offset: number }) =>
+    request<Page<BaseOkbScenario>>('/scenarios', query),
+  relations: (query: { q?: string; relation_type?: string; propagation_kind?: string; limit: number; offset: number }) =>
+    request<Page<BaseOkbRelation>>('/relations', query),
+}
