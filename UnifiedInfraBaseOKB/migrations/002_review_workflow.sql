@@ -27,7 +27,6 @@ CREATE TABLE baseokb_review_events (
   previous_event_hash CHAR(64) NULL,
   event_hash CHAR(64) NOT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_baseokb_review_event_idempotency (idempotency_key),
   UNIQUE KEY uq_baseokb_review_event_hash (event_hash),
   KEY idx_baseokb_review_events_task (review_task_id, review_event_id),
