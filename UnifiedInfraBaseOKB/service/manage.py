@@ -10,6 +10,7 @@ import argparse
 import csv
 import json
 import os
+import re
 from collections import defaultdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -31,6 +32,7 @@ DEFAULT_MYSQL_CONTAINER = "mysql_docker-mysql_1"
 DEFAULT_MYSQL_DATABASE = "baseokb"
 DEFAULT_SNAPSHOT_ID = "baseokb-l2-draft-v0.1-20261208"
 DEFAULT_REVIEWERS = ["qiuwenyuan"]
+EXPORT_FILE_NAMES = {"manifest.json", "l2-types.csv", "families.csv", "relations.csv"}
 
 OBSERVATION_TYPES = {
     "infra.observation.visibility_loss": {
@@ -494,25 +496,29 @@ class Handler(BaseHTTPRequestHandler):
         return [dict(zip(columns, row)) for row in parsed]
 
     def export_manifest(self, export_id: str) -> dict:
-        path = EXPORT_ROOT / export_id / "manifest.json"
-        if not path.is_file():
-            raise RuntimeError("export not found")
+        path = self.export_file_path(export_id, "manifest.json")
         return json.loads(path.read_text(encoding="utf-8"))
 
-    def export_file(self, export_id: str, file_name: str) -> tuple[bytes, str]:
-        import re
-
+    def export_file_path(self, export_id: str, file_name: str) -> Path:
         if not re.fullmatch(r"[A-Za-z0-9._-]+", export_id):
-            raise RuntimeError("invalid export id")
-        if file_name not in {"manifest.json", "l2-types.csv", "families.csv", "relations.csv"}:
-            raise RuntimeError("unsupported export file")
+            raise ValueError("invalid export id")
+        if file_name not in EXPORT_FILE_NAMES:
+            raise ValueError("unsupported export file")
         path = (EXPORT_ROOT / export_id / file_name).resolve()
         if EXPORT_ROOT.resolve() not in path.parents:
-            raise RuntimeError("export file outside export root")
+            raise ValueError("export file outside export root")
         if not path.is_file():
-            raise RuntimeError("export file not found")
+            raise FileNotFoundError("export file not found")
+        return path
+
+    def export_file(self, export_id: str, file_name: str) -> tuple[bytes, str]:
+        path = self.export_file_path(export_id, file_name)
         content_type = "application/json" if file_name.endswith(".json") else "text/csv; charset=utf-8"
         return path.read_bytes(), content_type
+
+    def send_export_error(self, exc: Exception):
+        status = 404 if isinstance(exc, FileNotFoundError) else 400
+        self.send_json({"error": str(exc)}, status=status)
 
     def do_GET(self):
         parsed = urlparse(self.path)
@@ -551,11 +557,18 @@ class Handler(BaseHTTPRequestHandler):
                 if len(parts) != 2:
                     self.send_error(404, "not found")
                     return
-                body, content_type = self.export_file(parts[0], parts[1])
-                self.send_bytes(body, content_type, parts[1])
+                try:
+                    body, content_type = self.export_file(parts[0], parts[1])
+                except (ValueError, FileNotFoundError) as exc:
+                    self.send_export_error(exc)
+                else:
+                    self.send_bytes(body, content_type, parts[1])
             elif parsed.path.startswith("/api/baseokb/v1/export-manifest/"):
                 export_id = parsed.path[len("/api/baseokb/v1/export-manifest/"):]
-                self.send_json(self.export_manifest(export_id))
+                try:
+                    self.send_json(self.export_manifest(export_id))
+                except (ValueError, FileNotFoundError) as exc:
+                    self.send_export_error(exc)
             elif parsed.path == "/api/baseokb/v1/reviews/events":
                 subject_type = params.get("subject_type", [""])[0]
                 subject_id = params.get("subject_id", [""])[0]

@@ -34,6 +34,14 @@ class ServerTest(unittest.TestCase):
             self.assertEqual(response.status, 200)
             return json.load(response)
 
+    def get_error(self, path):
+        try:
+            urllib.request.urlopen(self.base + path)
+        except urllib.error.HTTPError as error:
+            self.assertIn(error.status, {400, 404})
+            return error.reason
+        self.fail("expected HTTP error")
+
     def test_counts(self):
         self.assertEqual(len(self.repo.types), 86)
         self.assertEqual(len(self.repo.rules), 885)
@@ -113,6 +121,19 @@ class ServerTest(unittest.TestCase):
             [relation["relation_id"] for relation in optical_chain["relations"]],
             ["rel_link_001", "rel_link_002", "rel_link_003", "rel_link_004"],
         )
+
+    def test_export_manifest_is_served_from_validated_path(self):
+        export_id = f"{self.repo.snapshot_id}-review-23"
+        result = self.get(f"/api/baseokb/v1/export-manifest/{export_id}")
+        self.assertEqual(result["snapshot_id"], self.repo.snapshot_id)
+        self.assertEqual(result["review_event_head"], 23)
+        self.assertEqual(self.get_error(f"/api/baseokb/v1/export-manifest/{export_id}%2F..%2Fother"), "Bad Request")
+
+    def test_export_download_error_codes(self):
+        export_id = f"{self.repo.snapshot_id}-review-23"
+        self.assertEqual(self.get_error(f"/api/baseokb/v1/exports/{export_id}%2F..%2Fother/unknown.csv"), "Bad Request")
+        self.assertEqual(self.get_error(f"/api/baseokb/v1/exports/{export_id}/missing.csv"), "Bad Request")
+        self.assertEqual(self.get_error(f"/api/baseokb/v1/exports/not-found/manifest.json"), "Not Found")
 
 
 if __name__ == "__main__":
