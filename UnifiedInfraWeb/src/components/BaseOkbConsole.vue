@@ -151,6 +151,13 @@ function renderScenarioGraph() {
   })
 }
 
+function showRulesForType(l2Type: string) {
+  ruleFilters.value.q = ''
+  ruleFilters.value.l2_type = l2Type
+  rulePage.value.offset = 0
+  emit('navigate', 'baseokb:rules')
+}
+
 function setScenarioChartOption(chart: echarts.ECharts, detail: BaseOkbScenario) {
   const nodes = detail.trigger_chains.flatMap(chain => chain.types.map((type, index) => {
     const terminal = index === chain.types.length - 1
@@ -179,7 +186,7 @@ function setScenarioChartOption(chart: echarts.ECharts, detail: BaseOkbScenario)
         if (params.dataType === 'edge') {
           return `<b>${data.source} → ${data.target}</b><br/>关系：${data.relation_id}<br/>条件：${data.conditions || '无'}`
         }
-        return `<b>${data.name}</b><br/>${data.l2_type}<br/>知识拓扑节点，非实际资产`
+        return `<b>${data.name}</b><br/>${data.l2_type}<br/>点击节点查看该 L2 类型的规则 lineage`
       },
     },
     series: [{
@@ -191,6 +198,13 @@ function setScenarioChartOption(chart: echarts.ECharts, detail: BaseOkbScenario)
       emphasis: { focus: 'adjacency' },
     }],
   }, true)
+
+  chart.off('click')
+  chart.on('click', (params: echarts.ECElementEvent) => {
+    const data = params.data as { l2_type?: string } | null
+    if (params.dataType !== 'node' || !data?.l2_type) return
+    showRulesForType(data.l2_type)
+  })
 }
 
 function renderLayerGraph() {
@@ -367,7 +381,7 @@ watch(() => props.page, async value => {
           <el-table-column prop="incident_support_count" label="事故支持" width="90" />
           <el-table-column label="操作" width="90" fixed="right">
             <template #default="{ row }">
-              <el-button link type="primary" @click="ruleFilters.l2_type = row.l2_type; emit('navigate', 'baseokb:rules')">看规则</el-button>
+              <el-button link type="primary" @click="showRulesForType(row.l2_type)">看规则</el-button>
             </template>
           </el-table-column>
           <template #empty><el-empty description="暂无类型" :image-size="60" /></template>
@@ -455,7 +469,7 @@ watch(() => props.page, async value => {
           <el-table-column label="candidate" min-width="260"><template #default="{ row }"><div class="mono">{{ row.candidate_types.join(' | ') }}</div></template></el-table-column>
           <el-table-column label="操作" width="90" fixed="right">
             <template #default="{ row }">
-              <el-button link type="primary" @click="ruleFilters.q = row.family_type; ruleFilters.l2_type = ''; emit('navigate', 'baseokb:rules')">看规则</el-button>
+              <el-button link type="primary" @click="ruleFilters.q = row.family_type; ruleFilters.l2_type = ''; rulePage.offset = 0; emit('navigate', 'baseokb:rules')">看规则</el-button>
             </template>
           </el-table-column>
           <el-table-column type="expand">
@@ -498,7 +512,7 @@ watch(() => props.page, async value => {
               <p class="muted">{{ selectedScenario.description }}</p>
               <div v-if="selectedScenario.trigger_chains.length > 0" class="baseokb-scenario-graph-wrap">
                 <div ref="scenarioGraphEl" class="baseokb-scenario-graph" />
-                <div class="muted">知识拓扑：节点为 L2 类型，连线为 trigger 关系；不表示实际资产拓扑。</div>
+                <div class="muted">知识拓扑：节点为 L2 类型，连线为 trigger 关系；点击节点查看该类型规则 lineage。图不表示实际资产拓扑。</div>
               </div>
               <el-empty v-else description="该场景无 trigger 主链" :image-size="60" />
               <div v-for="(chain, chainIndex) in selectedScenario.trigger_chains" :key="chainIndex" class="baseokb-chain">
