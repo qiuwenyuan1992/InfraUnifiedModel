@@ -18,6 +18,8 @@ const selectedScenario = computed(() =>
 )
 const scenarioGraphEl = ref<HTMLDivElement | null>(null)
 let scenarioChart: echarts.ECharts | null = null
+const layerGraphEl = ref<HTMLDivElement | null>(null)
+let layerChart: echarts.ECharts | null = null
 
 const typeFilters = ref({ q: '', domain: '' })
 const typePage = ref({ limit: 20, offset: 0 })
@@ -154,6 +156,44 @@ function renderScenarioGraph() {
   })
 }
 
+function renderLayerGraph() {
+  const chart = layerGraphEl.value
+  if (!chart) return
+  if (!layerChart || layerChart.isDisposed()) layerChart = echarts.init(chart)
+  const nodes = [
+    { id: 'rule', name: '原始告警规则', layer: '具体监控策略', symbolSize: 30, x: 80, y: 240, itemStyle: { color: '#7a94ad' } },
+    { id: 'candidate', name: 'candidate', layer: '候选故障入口', symbolSize: 34, x: 320, y: 240, itemStyle: { color: '#2f6fa8' } },
+    { id: 'family', name: 'family', layer: '审核分组', symbolSize: 30, x: 320, y: 430, itemStyle: { color: '#d79b35' } },
+    { id: 'l2', name: 'infra L2', layer: '故障本体', symbolSize: 40, x: 590, y: 240, itemStyle: { color: '#38a078' } },
+    { id: 'scenario', name: '场景', layer: '场景切片', symbolSize: 32, x: 820, y: 140, itemStyle: { color: '#6e7cc3' } },
+    { id: 'relation', name: 'trigger 传播', layer: '多跳传播关系', symbolSize: 32, x: 820, y: 350, itemStyle: { color: '#6e7cc3' } },
+  ]
+  const edges = [
+    { source: 'rule', target: 'candidate', label: '规则指向候选入口' },
+    { source: 'candidate', target: 'family', label: '归入审核分组', lineStyle: { type: 'dashed', curveness: 0.12 } },
+    { source: 'candidate', target: 'l2', label: '映射为故障本体' },
+    { source: 'l2', target: 'scenario', label: '组成场景' },
+    { source: 'l2', target: 'relation', label: '参与传播' },
+  ]
+  layerChart.setOption({
+    tooltip: {
+      formatter: (params: { dataType: string; data: Record<string, unknown> }) => {
+        const data = params.data
+        if (params.dataType === 'edge') return `<b>${data.source} → ${data.target}</b><br/>${data.label}`
+        return `<b>${data.name}</b><br/>${data.layer}`
+      },
+    },
+    series: [{
+      type: 'graph', layout: 'none', roam: true, draggable: true,
+      label: { show: true, position: 'bottom', fontSize: 11 },
+      edgeLabel: { show: true, fontSize: 10, color: '#65738a', formatter: (params: { data: { label: string } }) => params.data.label },
+      data: nodes,
+      edges: edges.map(edge => ({ ...edge, symbol: ['none', 'arrow'], lineStyle: { color: '#52708f', width: 2, ...(edge.lineStyle ?? {}) } })),
+      emphasis: { focus: 'adjacency' },
+    }],
+  })
+}
+
 watch(selectedScenarioId, async () => {
   await nextTick()
   renderScenarioGraph()
@@ -162,6 +202,8 @@ watch(selectedScenarioId, async () => {
 onBeforeUnmount(() => {
   scenarioChart?.dispose()
   scenarioChart = null
+  layerChart?.dispose()
+  layerChart = null
 })
 
 async function loadRelations() {
@@ -204,9 +246,19 @@ onMounted(() => {
 })
 
 onMounted(async () => {
+  if (props.page === 'baseokb:overview') {
+    await nextTick()
+    renderLayerGraph()
+  }
   if (props.page !== 'baseokb:scenarios') return
   await nextTick()
   renderScenarioGraph()
+})
+
+watch(() => props.page, async value => {
+  if (value !== 'baseokb:overview') return
+  await nextTick()
+  renderLayerGraph()
 })
 </script>
 
@@ -220,9 +272,6 @@ onMounted(async () => {
         </div>
         <el-button v-if="page === 'baseokb:overview'" :icon="Refresh" :loading="overviewLoading" @click="loadOverview">刷新</el-button>
       </div>
-      <el-alert type="warning" :closable="false" show-icon class="spaced"
-        title="BaseOKB 当前是 L2 draft 结构基线"
-        description="expert_hypothesis · incident_support_count=0 · 尚无真实事故验证；页面只读消费权威文件，不把 draft 提升为 curated。" />
       <el-alert v-if="overviewError" type="error" :title="overviewError" :closable="false" show-icon class="spaced" />
 
       <template v-if="page === 'baseokb:overview'">
@@ -234,6 +283,26 @@ onMounted(async () => {
           <article><span>对象跨域</span><strong>{{ overview.object_cross_domain }}</strong><small>另有 5 条实例待判</small></article>
           <article><span>证据状态</span><strong>0</strong><small>真实事故支持</small></article>
         </div>
+        <div class="baseokb-layer-block">
+          <h3>BaseOKB 的层级关系</h3>
+          <div ref="layerGraphEl" class="baseokb-layer-graph" />
+          <p class="muted">原始告警规则是监控系统的具体策略；candidate 是规则指向的候选故障入口；family 是人工审核分组；infra L2 是跨系统仍成立的故障本体；场景和 trigger 传播只建立在 L2 上。family 不参与传播。</p>
+          <el-table :data="[
+            { layer: '原始告警规则', example: 'netops:20 / cloudbee:1786 / dci:1781', question: '哪条监控策略触发告警', final: '否', propagation: '否' },
+            { layer: 'candidate', example: 'net.port.crc_error / server.gpu.hw.fault', question: '规则指向哪个候选故障入口', final: '否', propagation: '否' },
+            { layer: 'family', example: 'fam.net.port.link_quality', question: '审核时归为哪组规则', final: '否', propagation: '否' },
+            { layer: 'infra L2', example: 'infra.network.link_quality_degrade', question: '换系统后仍成立的故障本体是什么', final: '是', propagation: '是' },
+          ]" size="small" class="task-table">
+            <el-table-column prop="layer" label="层" min-width="130" />
+            <el-table-column prop="example" label="示例" min-width="280" />
+            <el-table-column prop="question" label="回答的问题" min-width="220" />
+            <el-table-column prop="final" label="最终本体" width="90" />
+            <el-table-column prop="propagation" label="参与传播" width="90" />
+          </el-table>
+        </div>
+        <el-alert type="warning" :closable="false" show-icon class="spaced"
+          title="证据与权威源边界"
+          description="当前 BaseOKB 是 l2_draft_v0.1 结构基线：类型与传播关系来自 expert_hypothesis，incident_support_count=0，尚无真实事故验证。页面只读消费 BaseOKB 权威文件，不把 draft 提升为 curated。" />
         <el-descriptions v-if="overview" title="权威源" :column="1" border class="spaced">
           <el-descriptions-item v-for="source in overview.authority" :key="source" :label="source">{{ source }}</el-descriptions-item>
         </el-descriptions>
