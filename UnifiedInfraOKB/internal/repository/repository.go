@@ -36,6 +36,8 @@ func New(db *gorm.DB, migrate bool) (*Store, error) {
 			&model.Evidence{}, &model.Revision{}, &model.Feedback{},
 			&model.Scenario{}, &model.ScenarioNode{},
 			&model.EdgeProposal{}, &model.EdgeApprovalBatch{},
+			&model.BaseOKBType{}, &model.BaseOKBRuleMapping{}, &model.BaseOKBRelation{},
+			&model.BaseOKBScenario{}, &model.BaseOKBScenarioRelation{},
 		); err != nil {
 			return nil, fmt.Errorf("automigrate: %w", err)
 		}

@@ -29,6 +29,7 @@ v1 全部设计文档已删除，如遇残留旧设计描述一律以 v2 基线�
 - **数据源**：脱敏故障工单/复盘为一等公民（结构化程度低，LLM 二次结构化提取）；厂商文档与专家经验为补充源。
 - **证据分级**：case_verified > doc_explicit > inferred > expert_only，生来自源、不事后提升。
 - **关系签发**：工单提供证据，模型提交提案，专家按具体版本签发。保存修订草稿、退回草稿或收到模型反例，都不会替换当前正式版本。
+- **BaseOKB 管理入口**：故障知识 → BaseOKB，提供告警类型、故障场景与传播关系三个 l2_draft_v0.1 投影视图；数据由 `cmd/seed` 从 `UnifiedInfraBaseOKB` 幂等导入，仍为 `expert_hypothesis`、`incident_support_count=0`。
 - **审核入口**：故障知识 → 关系审核与批量签发。首次批量签发先核对待签清单；重复提交同一批次不重复计数。关系提案、正式版本和历史的接口见[治理契约](docs/design/api-boundaries.md#2-管理与摄取接口s0s2-切片)。
 
 ## REST 四原语
