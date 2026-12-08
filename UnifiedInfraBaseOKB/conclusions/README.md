@@ -5,6 +5,7 @@
 ## 当前结论文件
 
 - [L2 结构基线结论](l2-structure-baseline.md)
+- [MySQL 管理第一期结论](mysql-management-baseline.md)
 - [告警到场景与传播结论](alert-to-scenario-and-propagation.md)
 - [Candidate、Family 与 L2 的区别](type-layer-semantics.md)
 - [L2 类型总表](l2-types.csv)
