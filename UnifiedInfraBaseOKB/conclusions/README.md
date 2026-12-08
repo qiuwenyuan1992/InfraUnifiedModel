@@ -14,6 +14,7 @@
 - [网络告警规则投影](network-alert-rules.csv)
 - [DCI L2 类型投影](dci-l2-types.csv)
 - [DCI 告警规则投影](dci-alert-rules.csv)
+- [三域传播关系投影](cross-domain-propagation.csv)
 
 ## 维护规则
 
@@ -32,3 +33,5 @@
 当前结论仍是 `l2_draft_v0.1`、`expert_hypothesis`、`incident_support_count=0`，尚无真实事故验证。权威源是 `model/*.json` 与标准化规则数据；`generated/review/l2_alert_lineage.csv` 与本目录 CSV 都是派生投影。
 
 分域投影按“该 L2 类型包含对应域 candidate”筛选，包含跨域共享类型。分域规则文件只包含已映射到 L2 的该域生产规则，不含 hold、状态事件或测试规则；共享类型的全局规则数在 `l2-types.csv` 中查看。`outgoing_relations` 只表示出边，不表示完整依赖图。
+
+`cross-domain-propagation.csv` 展示来源域集合不同的 L2 传播关系。`source_overlap` 表示两端来源域有交集但集合不同，通常是一端为跨域共享类型；`cross_domain` 表示两端来源域无交集。`dci|network|server` 的观测标注表示该标注可服务三域诊断，不是三域各自的独立故障本体。

@@ -27,6 +27,13 @@ def outgoing_text(relations):
         for relation in relations
     )
 
+def propagation_kind(source_domains, target_domains):
+    if source_domains == target_domains:
+        return "same_domain"
+    if source_domains & target_domains:
+        return "source_overlap"
+    return "cross_domain"
+
 
 def main():
     types = read_csv(REVIEW_DIR / "l2_type_draft.csv")
@@ -160,6 +167,61 @@ def main():
         print(
             f"{domain} L2 types {len(domain_l2_types)} rows, "
             f"alert rules {sum(row['domain'] == domain for row in lineage_rows)} rows"
+        )
+
+    scenario_ref_path = MODULE / "model/scenario_relations.json"
+    scenario_relation_rows = []
+    if scenario_ref_path.exists():
+        for ref in json.loads(scenario_ref_path.read_text(encoding="utf-8"))["relations"]:
+            scenario_relation_rows.append((ref["scenario_id"], ref["relation_id"]))
+    scenario_ids_by_relation = defaultdict(set)
+    for scenario_id, relation_id in scenario_relation_rows:
+        scenario_ids_by_relation[relation_id].add(scenario_id)
+
+    type_domains = {
+        row["l2_type"]: {item for item in row["domains"].split("|") if item}
+        for row in types
+    }
+    type_domains["infra.observation.thermal_effect_pending"] = {"dci", "network", "server"}
+    type_domains["infra.observation.visibility_loss"] = {"dci", "network", "server"}
+    type_domains["infra.cooling.liquid_loop_degrade"] = {"dci"}
+    cross_domain_fields = [
+        "relation_id", "relation", "from_type", "from_name", "from_source_domains",
+        "to_type", "to_name", "to_source_domains", "domain_path", "propagation_kind",
+        "condition_ids", "scenario_ids", "evidence_basis", "incident_support_count",
+    ]
+    cross_domain_path = CONCLUSION_DIR / "cross-domain-propagation.csv"
+    with cross_domain_path.open("w", encoding="utf-8", newline="\n") as output:
+        writer = csv.DictWriter(output, fieldnames=cross_domain_fields, lineterminator="\n")
+        writer.writeheader()
+        cross_domain_rows = []
+        for relation in relation_rows:
+            source_domains = type_domains.get(relation["from"], set())
+            target_domains = type_domains.get(relation["to"], set())
+            kind = propagation_kind(source_domains, target_domains)
+            if kind == "same_domain":
+                continue
+            from_type_row = next((row for row in types if row["l2_type"] == relation["from"]), {})
+            to_type_row = next((row for row in types if row["l2_type"] == relation["to"]), {})
+            writer.writerow({
+                "relation_id": relation["id"],
+                "relation": relation["relation"],
+                "from_type": relation["from"],
+                "from_name": from_type_row.get("l2_name", ""),
+                "from_source_domains": "|".join(sorted(source_domains)),
+                "to_type": relation["to"],
+                "to_name": to_type_row.get("l2_name", ""),
+                "to_source_domains": "|".join(sorted(target_domains)),
+                "domain_path": "|".join(sorted(source_domains)) + " -> " + "|".join(sorted(target_domains)),
+                "propagation_kind": kind,
+                "condition_ids": relation["conditions"],
+                "scenario_ids": "|".join(sorted(scenario_ids_by_relation[relation["id"]])),
+                "evidence_basis": relation["evidence_basis"],
+                "incident_support_count": relation["incident_support_count"],
+            })
+            cross_domain_rows.append(kind)
+        print(
+            f"Cross-domain propagation {len(cross_domain_rows)} rows -> {cross_domain_path}"
         )
 
     print(f"L2 conclusion types {len(types)} rows -> {CONCLUSION_DIR / 'l2-types.csv'}")
