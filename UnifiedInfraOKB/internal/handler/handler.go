@@ -54,10 +54,6 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/graph", h.handleGraph)
 	mux.HandleFunc("GET /api/v1/knowledge", h.handleKnowledge)
 	mux.HandleFunc("GET /api/v1/anomalies", h.handleAnomalies)
-	mux.HandleFunc("GET /api/v1/baseokb/types", h.handleBaseOKBTypes)
-	mux.HandleFunc("GET /api/v1/baseokb/rules", h.handleBaseOKBRules)
-	mux.HandleFunc("GET /api/v1/baseokb/scenarios", h.handleBaseOKBScenarios)
-	mux.HandleFunc("GET /api/v1/baseokb/relations", h.handleBaseOKBRelations)
 	mux.HandleFunc("GET /api/v1/scenarios", h.handleScenarioCards)
 	mux.HandleFunc("POST /api/v1/scenarios", h.handleScenarioUpsert)
 	mux.HandleFunc("GET /api/v1/scenarios/{code}", h.handleScenarioDetail)
@@ -95,54 +91,6 @@ func (h *Handler) handleAnomalies(w http.ResponseWriter, r *http.Request) {
 	limit, _ := strconv.Atoi(query.Get("limit"))
 	offset, _ := strconv.Atoi(query.Get("offset"))
 	res, err := h.svc.Anomalies(status, query.Get("domain"), query.Get("q"), limit, offset)
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, res)
-}
-
-func pagination(r *http.Request) (limit, offset int) {
-	limit, _ = strconv.Atoi(r.URL.Query().Get("limit"))
-	offset, _ = strconv.Atoi(r.URL.Query().Get("offset"))
-	return limit, offset
-}
-
-func (h *Handler) handleBaseOKBTypes(w http.ResponseWriter, r *http.Request) {
-	limit, offset := pagination(r)
-	res, err := h.svc.BaseOKBTypes(r.URL.Query().Get("domain"), r.URL.Query().Get("q"), limit, offset)
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, res)
-}
-
-func (h *Handler) handleBaseOKBRules(w http.ResponseWriter, r *http.Request) {
-	query := r.URL.Query()
-	limit, offset := pagination(r)
-	res, err := h.svc.BaseOKBRules(query.Get("domain"), query.Get("l2_type"), query.Get("q"), query.Get("enabled"), limit, offset)
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, res)
-}
-
-func (h *Handler) handleBaseOKBScenarios(w http.ResponseWriter, r *http.Request) {
-	limit, offset := pagination(r)
-	res, err := h.svc.BaseOKBScenarios(r.URL.Query().Get("q"), limit, offset)
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, res)
-}
-
-func (h *Handler) handleBaseOKBRelations(w http.ResponseWriter, r *http.Request) {
-	query := r.URL.Query()
-	limit, offset := pagination(r)
-	res, err := h.svc.BaseOKBRelations(query.Get("q"), query.Get("relation_type"), query.Get("propagation_kind"), limit, offset)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return

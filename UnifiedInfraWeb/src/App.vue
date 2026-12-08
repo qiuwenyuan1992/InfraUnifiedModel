@@ -11,7 +11,6 @@ import { reviewHash } from './services/reviewLink'
 const TopologyBrowser = defineAsyncComponent(() => import('./components/TopologyBrowser.vue'))
 const SpatialBrowser = defineAsyncComponent(() => import('./components/SpatialBrowser.vue'))
 const OkbConsole = defineAsyncComponent(() => import('./components/OkbConsole.vue'))
-const BaseOKBConsole = defineAsyncComponent(() => import('./components/BaseOKBConsole.vue'))
 const DiagnosisConsole = defineAsyncComponent(() => import('./components/DiagnosisConsole.vue'))
 const AguiConsole = defineAsyncComponent(() => import('./components/AguiConsole.vue'))
 
@@ -36,12 +35,9 @@ watch(section, value => {
   if (value === 'okb:review' && window.location.hash !== reviewHash) window.history.pushState(null, '', reviewHash)
   if (value !== 'okb:review' && window.location.hash === reviewHash) window.history.pushState(null, '', window.location.pathname + window.location.search)
   if (value === 'topology' || value === 'spatial') { closeDetail(); diagnostic.value = null; createOpen.value = false }
-          if (String(value).startsWith('okb') || String(value).startsWith('baseokb')) okbOpen.value = true // 从子页面进入时自动展开菜单
+  if (String(value).startsWith('okb')) okbOpen.value = true // 从子页面进入时自动展开菜单
 })
 const okbTitles: Record<string, { title: string; desc: string }> = {
-  'baseokb:alert-types': { title: 'BaseOKB 告警类型', desc: 'BaseOKB l2_draft_v0.1 投影：规则、candidate/family 与 L2 类型的筛选、搜索和规则级下钻。' },
-  'baseokb:scenarios': { title: 'BaseOKB 故障场景', desc: 'BaseOKB 21 个结构场景与场景关系引用，场景是类型图切片。' },
-  'baseokb:relations': { title: 'BaseOKB 传播关系', desc: 'BaseOKB 69 条共享关系、条件、证据状态与跨域语义裁决。' },
   'okb:list': { title: '知识清单', desc: '全部知识总览：异常类型、因果规则、告警映射与复核状态，行内直达 trace/证据/治理。' },
   'okb:anomalies': { title: '故障类型', desc: '异常节点全字段清单（GET /api/v1/anomalies）：稳定码、分类、领域、线上/字典双等级、节点类型、处置时钟与状态；页内附字段释义防遗忘。' },
   'okb:graph': { title: '知识图谱', desc: '力导向因果图：节点为异常类型，连线为因果边，颜色按证据等级、粗细按置信度。' },
@@ -56,16 +52,13 @@ const sectionTitles: Record<string, { title: string; desc: string }> = {
   'diag:agui': { title: '诊断-AGUI', desc: 'AG-UI 1.0 协议试点：探索式诊断的标准事件流（RunStarted → ToolCall 工具调用 → Custom 拓扑动作 → TextMessage 结论 → RunFinished），@ag-ui/client HttpAgent 订阅渲染。' },
 }
 const okbSection = computed(() => (String(section.value).startsWith('okb') ? String(section.value) : ''))
-const baseokbSection = computed(() => (String(section.value).startsWith('baseokb') ? String(section.value) as 'baseokb:alert-types' | 'baseokb:scenarios' | 'baseokb:relations' : ''))
 const sectionTitle = computed(() => {
   if (okbSection.value) return okbTitles[okbSection.value]?.title ?? '故障知识'
-  if (baseokbSection.value) return okbTitles[baseokbSection.value]?.title ?? 'BaseOKB'
   if (sectionTitles[section.value]) return sectionTitles[section.value].title
   return ({ rounds: '同步任务', sources: '数据来源', topology: '业务关联拓扑', spatial: '空间三维' })[section.value as 'rounds' | 'sources' | 'topology' | 'spatial']
 })
 const sectionDescription = computed(() => {
   if (okbSection.value) return okbTitles[okbSection.value]?.desc ?? ''
-  if (baseokbSection.value) return okbTitles[baseokbSection.value]?.desc ?? ''
   if (sectionTitles[section.value]) return sectionTitles[section.value].desc
   return ({ rounds: '以完整同步轮次为单位，跟踪采集进度、阶段结果与诊断。', sources: '读取后端真实来源清单；一期不提供来源增删改。', topology: '从数据中心或 POD 浏览设备，自动展示真实供电、GPU 与网络关联。', spatial: '以示意三维空间查看机柜与设备，按 CMDB role 查看网络层级。' })[section.value as 'rounds' | 'sources' | 'topology' | 'spatial']
 })
@@ -94,10 +87,6 @@ const summary = computed(() => [
           <el-icon><Warning /></el-icon>故障知识<el-icon class="nav-arrow" :class="{ open: okbOpen }"><ArrowRight /></el-icon>
         </button>
         <div v-show="okbOpen" class="nav-submenu">
-          <div class="nav-submenu-label">BaseOKB</div>
-          <button :class="{ active: section === 'baseokb:alert-types' }" @click="section = 'baseokb:alert-types'">告警类型</button>
-          <button :class="{ active: section === 'baseokb:scenarios' }" @click="section = 'baseokb:scenarios'">故障场景</button>
-          <button :class="{ active: section === 'baseokb:relations' }" @click="section = 'baseokb:relations'">传播关系</button>
           <div class="nav-submenu-label">知识管理</div>
           <button :class="{ active: section === 'okb:list' }" @click="section = 'okb:list'">知识清单</button>
           <button :class="{ active: section === 'okb:anomalies' }" @click="section = 'okb:anomalies'">故障类型</button>
@@ -150,7 +139,6 @@ const summary = computed(() => [
         <TopologyBrowser v-else-if="section === 'topology'" :sources="sources" :sources-loading="sourcesLoading" :sources-loaded="sourcesLoaded" :sources-error="sourcesError" />
         <SpatialBrowser v-else-if="section === 'spatial'" :sources="sources" :sources-loading="sourcesLoading" :sources-loaded="sourcesLoaded" :sources-error="sourcesError" />
         <OkbConsole v-else-if="okbSection" :page="okbSection" @navigate="(p: string) => section = p" />
-        <BaseOKBConsole v-else-if="baseokbSection" :page="baseokbSection" @navigate="(p: string) => section = p" />
         <DiagnosisConsole v-else-if="section === 'diag:run'" />
         <AguiConsole v-else-if="section === 'diag:agui'" />
       </main>
