@@ -32,7 +32,8 @@ from tools.mysql_console import mysql as mysql_command, parse_tabular, quote
 from tools.baseokb_review import rows as review_rows
 from tools.baseokb_llm import LlmClient, generate_proposal
 from tools.baseokb_scenario_merge import merge_approved_proposals
-from tools.baseokb_export import EXPORT_ROOT, current_event_head, run_export
+from tools import baseokb_export
+from tools.baseokb_export import current_event_head, run_export
 
 MODULE_DIR = Path(__file__).resolve().parents[1]
 ROOT_DIR = MODULE_DIR.parent
@@ -679,8 +680,8 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("invalid export id")
         if file_name not in EXPORT_FILE_NAMES:
             raise ValueError("unsupported export file")
-        path = (EXPORT_ROOT / export_id / file_name).resolve()
-        if EXPORT_ROOT.resolve() not in path.parents:
+        path = (baseokb_export.EXPORT_ROOT / export_id / file_name).resolve()
+        if baseokb_export.EXPORT_ROOT.resolve() not in path.parents:
             raise ValueError("export file outside export root")
         if not path.is_file():
             raise FileNotFoundError("export file not found")

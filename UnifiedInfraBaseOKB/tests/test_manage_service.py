@@ -1,10 +1,13 @@
 import json
+import tempfile
 import threading
 import unittest
 import urllib.request
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 from service.manage import Handler, Repository
+from tools import baseokb_export
 
 
 class ServerTest(unittest.TestCase):
@@ -144,9 +147,28 @@ class ServerTest(unittest.TestCase):
 
     def test_export_manifest_is_served_from_validated_path(self):
         export_id = f"{self.repo.snapshot_id}-review-23"
-        result = self.get(f"/api/baseokb/v1/export-manifest/{export_id}")
-        self.assertEqual(result["snapshot_id"], self.repo.snapshot_id)
-        self.assertEqual(result["review_event_head"], 23)
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            original_export_root = baseokb_export.EXPORT_ROOT
+            baseokb_export.EXPORT_ROOT = Path(temporary_directory)
+            try:
+                export_directory = baseokb_export.EXPORT_ROOT / export_id
+                export_directory.mkdir(parents=True)
+                for file_name in ("l2-types.csv", "families.csv", "relations.csv"):
+                    (export_directory / file_name).write_bytes(b"test\n")
+                (export_directory / "manifest.json").write_text(
+                    json.dumps({
+                        "snapshot_id": self.repo.snapshot_id,
+                        "review_event_head": 23,
+                        "exporter_version": "baseokb-exporter-v1",
+                        "files": [],
+                    }),
+                    encoding="utf-8",
+                )
+                result = self.get(f"/api/baseokb/v1/export-manifest/{export_id}")
+                self.assertEqual(result["snapshot_id"], self.repo.snapshot_id)
+                self.assertEqual(result["review_event_head"], 23)
+            finally:
+                baseokb_export.EXPORT_ROOT = original_export_root
         self.assertEqual(self.get_error(f"/api/baseokb/v1/export-manifest/{export_id}%2F..%2Fother"), "Bad Request")
 
     def test_export_download_error_codes(self):
