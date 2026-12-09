@@ -1,0 +1,4 @@
+llm:
+  base_url: https://your-llm-gateway.example.com/v1
+  api_key: sk-xxx
+  model: gpt-4o-mini
