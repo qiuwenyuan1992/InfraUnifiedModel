@@ -346,6 +346,13 @@ export const baseOkbApi = {
     subject_id: String(payload.proposal_id),
     ...payload,
   }),
+  mergeScenarioProposals: (payload: { actor: string; idempotency_key: string }) =>
+    post<{ status: string; snapshot_id: string; proposal_ids: number[] }>('/reviews', {
+      action: 'merge-scenario-proposals',
+      subject_type: 'scenario_proposal',
+      subject_id: 'approved',
+      ...payload,
+    }),
   types: (query: { q?: string; domain?: string; limit: number; offset: number }) =>
     request<Page<BaseOkbType>>('/types', query),
   rules: (query: { q?: string; domain?: string; l2_type?: string; enabled?: string; limit: number; offset: number }) =>

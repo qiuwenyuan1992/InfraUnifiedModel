@@ -291,6 +291,8 @@ def load_proposal(
     row = dict(zip(columns, rows[0]))
     if row["source_snapshot_id"] != snapshot_id:
         raise proposal_error(f"scenario proposal belongs to another snapshot: {proposal_id}")
+    if row["base_scenario_id"] == "NULL":
+        row["base_scenario_id"] = None
     row["proposal_id"] = proposal_id
     row["involved_types"] = row["involved_types"].split("|") if row["involved_types"] else []
     row["relation_ids"] = row["relation_ids"].split("|") if row["relation_ids"] else []

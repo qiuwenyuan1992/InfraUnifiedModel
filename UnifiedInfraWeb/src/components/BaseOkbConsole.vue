@@ -82,6 +82,8 @@ const proposalRequest = ref('')
 const llmStatus = ref<BaseOkbLlmStatus | null>(null)
 const llmGenerating = ref(false)
 const proposalMessages = ref<{ role: 'user' | 'assistant'; content: string }[]>([])
+const proposalMerging = ref(false)
+const mergedSnapshotId = ref('')
 
 const scenarioFilters = ref({ q: '' })
 const scenarioPage = ref({ limit: 20, offset: 0 })
@@ -385,6 +387,27 @@ async function generateProposal() {
     proposalError.value = error instanceof Error ? error.message : String(error)
   } finally {
     llmGenerating.value = false
+  }
+}
+
+async function mergeProposals() {
+  if (!proposalActor.value) {
+    proposalError.value = '请先选择操作人。'
+    return
+  }
+  proposalMerging.value = true
+  proposalError.value = ''
+  try {
+    const result = await baseOkbApi.mergeScenarioProposals({
+      actor: proposalActor.value,
+      idempotency_key: `scenario-proposal:merge:${Date.now()}`,
+    })
+    mergedSnapshotId.value = result.snapshot_id
+    await loadScenarioProposals()
+  } catch (error) {
+    proposalError.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    proposalMerging.value = false
   }
 }
 
@@ -994,7 +1017,9 @@ watch(() => props.page, async value => {
               <div>
                 <el-button type="primary" :loading="proposalSaving" @click="saveProposalDraft">{{ proposalForm.proposal_id ? '保存修改' : '保存提案' }}</el-button>
                 <el-button :disabled="!proposalForm.proposal_id || proposalValidation.status === 'fail'" :loading="proposalSaving" @click="submitProposalForReview">提交审核</el-button>
+                <el-button :loading="proposalMerging" @click="mergeProposals">合并已通过提案</el-button>
               </div>
+            <el-alert v-if="mergedSnapshotId" type="success" :title="`已生成新 snapshot：${mergedSnapshotId}`" :closable="false" show-icon />
             </div>
             <el-alert
               v-if="proposalValidation.status"

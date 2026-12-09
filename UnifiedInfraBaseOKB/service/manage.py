@@ -31,6 +31,7 @@ from tools.baseokb_scenario_proposals import (
 from tools.mysql_console import mysql as mysql_command, parse_tabular, quote
 from tools.baseokb_review import rows as review_rows
 from tools.baseokb_llm import LlmClient, generate_proposal
+from tools.baseokb_scenario_merge import merge_approved_proposals
 from tools.baseokb_export import EXPORT_ROOT, current_event_head, run_export
 
 MODULE_DIR = Path(__file__).resolve().parents[1]
@@ -786,6 +787,16 @@ class Handler(BaseHTTPRequestHandler):
                     payload["request"],
                     payload.get("current_draft"),
                     payload["actor"],
+                    self.mysql_username,
+                    self.mysql_password,
+                )
+                self.send_json(result, status=200)
+                return
+            elif command == "merge-scenario-proposals":
+                result = merge_approved_proposals(
+                    self.mysql_container,
+                    self.mysql_database,
+                    self.snapshot_id,
                     self.mysql_username,
                     self.mysql_password,
                 )
