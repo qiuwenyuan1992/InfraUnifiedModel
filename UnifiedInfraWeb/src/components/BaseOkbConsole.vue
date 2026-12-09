@@ -794,7 +794,7 @@ const titles: Record<string, { title: string; desc: string }> = {
 const current = computed(() => titles[props.page] ?? { title: 'BaseOKB', desc: '' })
 
 watch([proposalGraphNodes, proposalGraphEdges, () => props.page], () => {
-  renderProposalGraph()
+  void nextTick().then(renderProposalGraph)
 })
 
 watch(() => props.page, () => {
@@ -1102,10 +1102,9 @@ watch(() => props.page, async value => {
       </template>
 
       <template v-else-if="page === 'baseokb:scenario-proposals'">
-        <div class="baseokb-management">
-          <div>
-            <h3>提案工作区</h3>
-            <p class="muted">提案只是结构变更草稿。校验通过并提交后进入审核，审核通过仍需生成新 snapshot 才会修改权威结构。</p>
+        <div class="baseokb-proposal-layout">
+          <aside class="baseokb-proposal-side">
+            <h3>助手</h3>
             <div class="filters">
               <el-select v-model="proposalActor" placeholder="创建人">
                 <el-option v-for="reviewer in familyReviewers" :key="`actor-${reviewer}`" :label="reviewer" :value="reviewer" />
@@ -1115,6 +1114,20 @@ watch(() => props.page, async value => {
               </el-select>
               <el-button @click="resetProposalForm">新建提案</el-button>
             </div>
+            <el-alert
+              v-if="proposalValidation.status"
+              :type="proposalValidation.status === 'pass' ? 'success' : proposalValidation.status === 'warning' ? 'warning' : 'error'"
+              :title="`校验状态：${proposalValidation.status}`"
+              :closable="false"
+              show-icon
+            >
+              <div v-if="proposalValidation.errors.length || proposalValidation.warnings.length">
+                <p v-for="message in proposalValidation.errors" :key="`error-${message}`">{{ message }}</p>
+                <p v-for="message in proposalValidation.warnings" :key="`warning-${message}`">{{ message }}</p>
+              </div>
+            </el-alert>
+            <el-alert v-if="proposalError" type="error" :title="proposalError" :closable="false" show-icon />
+            <el-alert v-if="mergedSnapshotId" type="success" :title="`已生成新 snapshot：${mergedSnapshotId}`" :closable="false" show-icon />
             <div class="baseokb-llm-panel">
               <div v-if="proposalMessages.length" class="baseokb-llm-messages">
                 <div v-for="(message, index) in proposalMessages" :key="index" :class="`baseokb-llm-message ${message.role}`">
@@ -1126,6 +1139,40 @@ watch(() => props.page, async value => {
                 <el-button :disabled="!llmStatus?.available" :loading="llmGenerating" @click="generateProposal">AI 生成草稿</el-button>
                 <span class="muted">{{ llmStatus?.available ? `模型 ${llmStatus.model} · ${llmStatus.prompt_version}` : '模型未配置，可手工创建提案' }}</span>
               </div>
+            </div>
+            <div class="baseokb-proposal-list">
+              <h3>提案列表</h3>
+              <div class="filters">
+                <el-select v-model="proposalFilter" clearable placeholder="全部状态" @change="loadScenarioProposals">
+                  <el-option label="draft" value="draft" />
+                  <el-option label="in_review" value="in_review" />
+                  <el-option label="approved" value="approved" />
+                  <el-option label="rejected" value="rejected" />
+                  <el-option label="merged" value="merged" />
+                </el-select>
+                <el-button :icon="Refresh" :loading="proposalLoading" @click="loadScenarioProposals">刷新</el-button>
+              </div>
+              <el-table v-loading="proposalLoading" :data="proposalRows" size="small" class="task-table">
+                <el-table-column prop="proposal_id" label="ID" width="55" />
+                <el-table-column prop="scenario_id" label="Scenario" min-width="160" show-overflow-tooltip />
+                <el-table-column prop="status" label="状态" width="85" />
+                <el-table-column prop="validation_status" label="校验" width="75" />
+                <el-table-column label="操作" width="70">
+                  <template #default="{ row }">
+                    <el-button link type="primary" :disabled="row.status !== 'draft'" @click="editProposal(row)">编辑</el-button>
+                  </template>
+                </el-table-column>
+                <template #empty><el-empty description="暂无场景提案" :image-size="50" /></template>
+              </el-table>
+            </div>
+          </aside>
+          <section class="baseokb-proposal-main">
+            <div class="baseokb-proposal-head">
+              <div>
+                <h3>提案工作区</h3>
+                <p class="muted">提案是结构变更草稿；审核通过并合并后才生成新 snapshot，不直接修改权威结构。</p>
+              </div>
+              <el-button @click="resetProposalForm">新建提案</el-button>
             </div>
             <div class="baseokb-proposal-form">
               <el-select v-model="proposalForm.base_scenario_id" clearable filterable placeholder="基于现有场景（留空表示新建）">
@@ -1158,49 +1205,8 @@ watch(() => props.page, async value => {
                 <el-button :disabled="!proposalForm.proposal_id || proposalValidation.status === 'fail'" :loading="proposalSaving" @click="submitProposalForReview">提交审核</el-button>
                 <el-button :loading="proposalMerging" @click="mergeProposals">合并已通过提案</el-button>
               </div>
-            <el-alert v-if="mergedSnapshotId" type="success" :title="`已生成新 snapshot：${mergedSnapshotId}`" :closable="false" show-icon />
             </div>
-            <el-alert
-              v-if="proposalValidation.status"
-              :type="proposalValidation.status === 'pass' ? 'success' : proposalValidation.status === 'warning' ? 'warning' : 'error'"
-              :title="`校验状态：${proposalValidation.status}`"
-              :closable="false"
-              show-icon
-            >
-              <div v-if="proposalValidation.errors.length || proposalValidation.warnings.length">
-                <p v-for="message in proposalValidation.errors" :key="`error-${message}`">{{ message }}</p>
-                <p v-for="message in proposalValidation.warnings" :key="`warning-${message}`">{{ message }}</p>
-              </div>
-            </el-alert>
-            <el-alert v-if="proposalError" type="error" :title="proposalError" :closable="false" show-icon />
-          </div>
-          <div>
-            <h3>提案列表</h3>
-            <div class="filters">
-              <el-select v-model="proposalFilter" clearable placeholder="全部状态" @change="loadScenarioProposals">
-                <el-option label="draft" value="draft" />
-                <el-option label="in_review" value="in_review" />
-                <el-option label="approved" value="approved" />
-                <el-option label="rejected" value="rejected" />
-                <el-option label="merged" value="merged" />
-              </el-select>
-              <el-button :icon="Refresh" :loading="proposalLoading" @click="loadScenarioProposals">刷新</el-button>
-            </div>
-            <el-table v-loading="proposalLoading" :data="proposalRows" size="small" class="task-table">
-              <el-table-column prop="proposal_id" label="ID" width="70" />
-              <el-table-column prop="scenario_id" label="Scenario" min-width="200" show-overflow-tooltip />
-              <el-table-column prop="name" label="名称" min-width="180" show-overflow-tooltip />
-              <el-table-column prop="status" label="状态" width="100" />
-              <el-table-column prop="validation_status" label="校验" width="90" />
-              <el-table-column prop="created_by" label="创建人" width="120" />
-              <el-table-column label="操作" width="80">
-                <template #default="{ row }">
-                  <el-button link type="primary" :disabled="row.status !== 'draft'" @click="editProposal(row)">编辑</el-button>
-                </template>
-              </el-table-column>
-              <template #empty><el-empty description="暂无场景提案" :image-size="60" /></template>
-            </el-table>
-          </div>
+          </section>
         </div>
       </template>
 
