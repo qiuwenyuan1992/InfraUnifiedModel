@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Refresh } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
-import type { BaseOkbLlmStatus, BaseOkbOverview } from '../api/baseokb'
+import type { BaseOkbLlmGeneration, BaseOkbLlmStatus, BaseOkbOverview } from '../api/baseokb'
 import type { BaseOkbExportManifest, BaseOkbImportSnapshot, BaseOkbReviewStatistics } from '../api/baseokb'
 import type { BaseOkbRelation, BaseOkbRule, BaseOkbScenario, BaseOkbType } from '../api/baseokb'
 import type { BaseOkbFamily, BaseOkbReviewEvent, BaseOkbScenarioProposal } from '../api/baseokb'
@@ -84,7 +84,16 @@ const proposalValidation = ref<{ status: string; errors: string[]; warnings: str
 const proposalRequest = ref('')
 const llmStatus = ref<BaseOkbLlmStatus | null>(null)
 const llmGenerating = ref(false)
-const proposalMessages = ref<{ role: 'user' | 'assistant'; content: string }[]>([])
+type ProposalMessage = {
+  role: 'user' | 'assistant' | 'system'
+  content: string
+  generation_id?: number
+  model?: string
+  usage?: { total_tokens?: number | null; prompt_tokens?: number | null; completion_tokens?: number | null }
+}
+const proposalMessages = ref<ProposalMessage[]>([])
+const proposalHistoryVisible = ref(false)
+const llmGenerationRows = ref<BaseOkbLlmGeneration[]>([])
 const proposalMerging = ref(false)
 const mergedSnapshotId = ref('')
 const proposalGraphEl = ref<HTMLDivElement | null>(null)
@@ -258,6 +267,8 @@ function resetProposalForm() {
     lock_version: 1,
   }
   proposalValidation.value = { status: '', errors: [], warnings: [] }
+  proposalMessages.value = []
+  llmGenerationRows.value = []
 }
 
 function editProposal(row: BaseOkbScenarioProposal) {
@@ -275,6 +286,80 @@ function editProposal(row: BaseOkbScenarioProposal) {
     status: row.validation_status,
     errors: row.validation_errors.errors,
     warnings: row.validation_errors.warnings,
+  }
+  void loadProposalHistory(row.proposal_id)
+}
+
+async function loadProposalHistory(proposal_id: number) {
+  try {
+    const result = await baseOkbApi.llmGenerations(proposal_id)
+    llmGenerationRows.value = result.rows
+    proposalMessages.value = result.rows
+      .slice()
+      .reverse()
+      .flatMap(generation => [
+        ...(generation.messages.some(message => message.role === 'user')
+          ? [{
+              role: 'user' as const,
+              content: extractUserRequest(generation.messages.find(message => message.role === 'user')?.content ?? ''),
+              generation_id: generation.generation_id,
+              model: generation.model,
+            }]
+          : []),
+        {
+          role: 'assistant' as const,
+          content: generation.error
+            ? `生成失败：${generation.error}`
+            : summarizeGeneratedDraft(generation.messages.find(message => message.role === 'assistant')?.content ?? generation.output),
+          generation_id: generation.generation_id,
+          model: generation.model,
+          usage: {
+            total_tokens: generation.total_tokens,
+            prompt_tokens: generation.prompt_tokens,
+            completion_tokens: generation.completion_tokens,
+          },
+        },
+      ])
+  } catch {
+    llmGenerationRows.value = []
+    proposalMessages.value = []
+  }
+}
+
+function proposalLlmRequest(generation_id: number) {
+  return llmGenerationRows.value
+    .find(generation => generation.generation_id === generation_id)
+    ?.messages
+    .map(message => `${message.role.toUpperCase()}\n${message.content}`)
+    .join('\n\n') ?? ''
+}
+
+function proposalLlmResponse(generation_id: number) {
+  return llmGenerationRows.value
+    .find(generation => generation.generation_id === generation_id)
+    ?.messages.find(message => message.role === 'assistant')?.content
+    ?? llmGenerationRows.value.find(generation => generation.generation_id === generation_id)?.output
+    ?? ''
+}
+
+function extractUserRequest(content: string) {
+  const normalized = content.replace(/\\\\n/g, '\n').replace(/\\n/g, '\n')
+  const marker = 'USER_REQUEST\n'
+  const index = normalized.indexOf(marker)
+  return index >= 0 ? normalized.slice(index + marker.length) : normalized
+}
+
+function summarizeGeneratedDraft(content: string) {
+  try {
+    const text = content
+      .replace(/\\n/g, '\n')
+      .replace(/^```json\s*/i, '')
+      .replace(/```\s*$/, '')
+      .trim()
+    const draft = JSON.parse(text)
+    return `生成草稿：${draft.name ?? draft.scenario_id ?? ''}。类型 ${draft.involved_types?.length ?? 0} 个，关系 ${draft.relation_ids?.length ?? 0} 条。`
+  } catch {
+    return content
   }
 }
 
@@ -480,6 +565,26 @@ async function generateProposal() {
       idempotency_key: `scenario-proposal:generate:${Date.now()}`,
       current_draft: draft,
     })
+    if (result.llm) {
+      llmGenerationRows.value = [{
+        generation_id: result.llm.generation_id,
+        actor: proposalActor.value,
+        prompt_version: result.llm.prompt_version,
+        model: result.llm.model,
+        context_sha256: '',
+        output_sha256: '',
+        proposal_id: result.proposal_id,
+        total_tokens: result.llm.usage.total_tokens ?? null,
+        prompt_tokens: result.llm.usage.prompt_tokens ?? null,
+        completion_tokens: result.llm.usage.completion_tokens ?? null,
+        error: '',
+        created_at: '',
+        output: result.llm.output,
+        messages: result.llm.messages,
+      }]
+    } else {
+      llmGenerationRows.value = []
+    }
     proposalForm.value = {
       proposal_id: result.proposal_id,
       base_scenario_id: result.proposal?.base_scenario_id ?? '',
@@ -496,10 +601,23 @@ async function generateProposal() {
       warnings: result.warnings ?? [],
     }
     await loadScenarioProposals()
-    proposalMessages.value.push(
-      { role: 'user', content: proposalRequest.value.trim() },
-      { role: 'assistant', content: `已生成并校验草稿 ${result.proposal?.scenario_id ?? ''}，状态：${result.validation_status}。使用类型：${(result.proposal?.involved_types ?? []).map(type => `${proposalTypeName(type)}（${type}）`).join('、') || '无'}。使用关系：${(result.proposal?.relation_ids ?? []).map(relation => `${proposalRelationDetail(relation)} / ${relation}`).join('、') || '无'}` },
-    )
+    if (result.llm) {
+      proposalMessages.value.push(
+        {
+          role: 'user',
+          content: proposalRequest.value.trim(),
+          generation_id: result.llm.generation_id,
+          model: result.llm.model,
+        },
+        {
+          role: 'assistant',
+          content: `已生成并校验草稿 ${result.proposal?.scenario_id ?? ''}，状态：${result.validation_status}。使用类型：${(result.proposal?.involved_types ?? []).map(type => `${proposalTypeName(type)}（${type}）`).join('、') || '无'}。使用关系：${(result.proposal?.relation_ids ?? []).map(relation => `${proposalRelationDetail(relation)} / ${relation}`).join('、') || '无'}`,
+          generation_id: result.llm.generation_id,
+          model: result.llm.model,
+          usage: result.llm.usage,
+        },
+      )
+    }
     proposalRequest.value = ''
   } catch (error) {
     proposalError.value = error instanceof Error ? error.message : String(error)
@@ -1144,11 +1262,38 @@ watch(() => props.page, async value => {
             <el-alert v-if="proposalError" type="error" :title="proposalError" :closable="false" show-icon />
             <el-alert v-if="mergedSnapshotId" type="success" :title="`已生成新 snapshot：${mergedSnapshotId}`" :closable="false" show-icon />
             <div class="baseokb-llm-panel">
+              <div class="baseokb-llm-panel-head">
+                <div>
+                  <h4>AI 对话</h4>
+                  <span class="muted">默认显示摘要，点击“原始数据”查看发送给模型的上下文和模型返回。</span>
+                </div>
+                <el-button size="small" @click="proposalHistoryVisible = !proposalHistoryVisible">
+                  {{ proposalHistoryVisible ? '收起原始数据' : '原始数据' }}
+                </el-button>
+              </div>
               <div v-if="proposalMessages.length" class="baseokb-llm-messages">
-                <div v-for="(message, index) in proposalMessages" :key="index" :class="`baseokb-llm-message ${message.role}`">
-                  {{ message.content }}
+                <div
+                  v-for="(message, index) in proposalMessages"
+                  :key="`${message.generation_id ?? 'local'}-${index}`"
+                  :class="`baseokb-llm-message ${message.role}`"
+                >
+                  <div class="baseokb-llm-message-meta">
+                    <span>{{ message.role === 'user' ? '用户' : message.role === 'assistant' ? 'AI' : '系统' }}</span>
+                    <span v-if="message.model">{{ message.model }}</span>
+                    <span v-if="message.usage?.total_tokens">tokens {{ message.usage.total_tokens }}</span>
+                  </div>
+                  <div>{{ message.content }}</div>
                 </div>
               </div>
+              <el-collapse v-if="proposalHistoryVisible" class="baseokb-llm-history">
+                <el-collapse-item
+                  v-for="message in proposalMessages.filter(item => item.generation_id)"
+                  :key="`history-${message.generation_id}-${message.role}`"
+                  :title="`#${message.generation_id} ${message.role === 'user' ? '发送数据' : '模型返回'}`"
+                >
+                  <pre>{{ message.role === 'user' ? proposalLlmRequest(message.generation_id!) : proposalLlmResponse(message.generation_id!) }}</pre>
+                </el-collapse-item>
+              </el-collapse>
               <el-input v-model="proposalRequest" type="textarea" :rows="3" placeholder="继续描述或调整场景，例如：把范围限定到机柜双路掉电，服务器 CRC 独立处理" />
               <div>
                 <el-button :disabled="!llmStatus?.available" :loading="llmGenerating" @click="generateProposal">AI 生成草稿</el-button>

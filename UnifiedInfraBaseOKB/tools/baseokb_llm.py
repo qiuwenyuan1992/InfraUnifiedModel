@@ -14,7 +14,6 @@ from tools.mysql_console import quote
 PROMPT_VERSION = "baseokb-scenario-proposal-v1"
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "config.yaml"
 REQUEST_TIMEOUT_SECONDS = 120
-
 SYSTEM_PROMPT = """You create BaseOKB fault scenario proposals.
 Return one JSON object only. Do not return Markdown or explanations.
 Allowed fields: scenario_id, base_scenario_id, name, description, involved_types, relation_ids.
@@ -63,6 +62,12 @@ class LlmClient:
             response.raise_for_status()
             result = response.json()
         return llm_response(result)
+
+    def request_messages(self, context: str, request: str, current_draft: str = "") -> list[dict[str, str]]:
+        return [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": f"CONTEXT\n{context}\n\nCURRENT_DRAFT\n{current_draft or '(none)'}\n\nUSER_REQUEST\n{request}"},
+        ]
 
 
 def llm_response(result: dict) -> dict:
@@ -175,6 +180,28 @@ def record_generation(
         raise RuntimeError("LLM generation insert did not return generation_id")
     return int(lines[-1])
 
+def record_generation_messages(
+    container: str,
+    database: str,
+    generation_id: int,
+    messages: list[dict[str, str]],
+    username: str,
+    password: str,
+) -> None:
+    if not messages:
+        return
+    values = []
+    for message in messages:
+        values.append(
+            f"({generation_id},{quote(message['role'])},{quote(message['content'])})"
+        )
+    sql = (
+        "INSERT INTO baseokb_llm_generation_messages(generation_id,role,content) VALUES "
+        + ",".join(values)
+        + ";"
+    )
+    mysql(container, database, sql, username, password)
+
 
 def generate_proposal(
     container: str,
@@ -196,6 +223,11 @@ def generate_proposal(
 
     context = load_context(container, database, snapshot_id, username, password)
     prompt = compact_context(context)
+    request_messages = client.request_messages(
+        prompt,
+        request,
+        json.dumps(current_draft or {}, ensure_ascii=False, sort_keys=True),
+    )
     output = ""
     usage: dict = {}
     proposal_id = None
@@ -229,13 +261,40 @@ def generate_proposal(
                 password,
             )
         proposal_id = saved["proposal_id"]
+        generation_id = record_generation(
+            container,
+            database,
+            snapshot_id,
+            actor,
+            prompt,
+            output,
+            usage,
+            client.model,
+            proposal_id,
+            None,
+            username,
+            password,
+        )
+        record_generation_messages(
+            container,
+            database,
+            generation_id,
+            request_messages,
+            username,
+            password,
+        )
         return {
             "status": "generated",
-            "generation_id": record_generation(
-                container, database, snapshot_id, actor, prompt, output, usage,
-                client.model, proposal_id, None, username, password,
-            ),
+            "generation_id": generation_id,
             **saved,
+            "llm": {
+                "generation_id": generation_id,
+                "model": client.model,
+                "prompt_version": PROMPT_VERSION,
+                "messages": request_messages,
+                "output": output,
+                "usage": usage,
+            },
         }
     except Exception as exc:
         error = str(exc)

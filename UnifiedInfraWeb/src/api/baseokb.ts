@@ -205,12 +205,46 @@ export interface BaseOkbScenarioProposalSaveResult {
   warnings?: string[]
   proposal?: BaseOkbScenarioProposalDraft
   review?: Record<string, unknown>
+  llm?: {
+    generation_id: number
+    model: string
+    prompt_version: string
+    messages: BaseOkbLlmMessage[]
+    output: string
+    usage: {
+      total_tokens?: number | null
+      prompt_tokens?: number | null
+      completion_tokens?: number | null
+    }
+  }
 }
 
 export interface BaseOkbLlmStatus {
   available: boolean
   model: string
   prompt_version: string
+}
+
+export interface BaseOkbLlmMessage {
+  role: 'system' | 'user' | 'assistant'
+  content: string
+}
+
+export interface BaseOkbLlmGeneration {
+  generation_id: number
+  actor: string
+  prompt_version: string
+  model: string
+  context_sha256: string
+  output_sha256: string
+  proposal_id: number | null
+  total_tokens: number | null
+  prompt_tokens: number | null
+  completion_tokens: number | null
+  error: string
+  created_at: string
+  output: string
+  messages: BaseOkbLlmMessage[]
 }
 
 export interface BaseOkbReviewTask {
@@ -280,6 +314,8 @@ export const baseOkbApi = {
   scenarioProposals: (query?: { status?: string; limit?: number; offset?: number }) =>
     request<Page<BaseOkbScenarioProposal>>('/scenario-proposals', query ?? {}),
   llmStatus: () => request<BaseOkbLlmStatus>('/llm/status', {}),
+  llmGenerations: (proposal_id?: number) =>
+    request<Page<BaseOkbLlmGeneration>>('/llm/generations', proposal_id ? { proposal_id } : {}),
   reviewTasks: (query?: {
     state?: string
     assigned_reviewer?: string

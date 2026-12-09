@@ -18,6 +18,8 @@ class ServerTest(unittest.TestCase):
             password=os.getenv("BASEOKB_MYSQL_PASSWORD", ""),
         ).load()
         Handler.repo = cls.repo
+        Handler.mysql_username = cls.repo.username
+        Handler.mysql_password = cls.repo.password
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
@@ -152,6 +154,16 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.get_error(f"/api/baseokb/v1/exports/{export_id}%2F..%2Fother/unknown.csv"), "Bad Request")
         self.assertEqual(self.get_error(f"/api/baseokb/v1/exports/{export_id}/missing.csv"), "Bad Request")
         self.assertEqual(self.get_error(f"/api/baseokb/v1/exports/not-found/manifest.json"), "Not Found")
+
+    def test_llm_generation_history(self):
+        result = self.get("/api/baseokb/v1/llm/generations?proposal_id=2")
+        self.assertGreaterEqual(result["total"], 1)
+        generation = result["rows"][0]
+        self.assertEqual(generation["proposal_id"], 2)
+        self.assertTrue(generation["messages"])
+        self.assertIn("system", [message["role"] for message in generation["messages"]])
+        self.assertIn("user", [message["role"] for message in generation["messages"]])
+        self.assertIn("assistant", [message["role"] for message in generation["messages"]])
 
 
 if __name__ == "__main__":

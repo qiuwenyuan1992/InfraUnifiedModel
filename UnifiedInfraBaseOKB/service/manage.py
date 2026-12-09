@@ -580,6 +580,61 @@ class Handler(BaseHTTPRequestHandler):
             "prompt_version": "baseokb-scenario-proposal-v1",
         }
 
+    def llm_generations(self, params: dict) -> dict:
+        conditions = [f"g.snapshot_id={quote(self.snapshot_id)}"]
+        proposal_id = params.get("proposal_id", [""])[0]
+        if proposal_id:
+            conditions.append(f"g.proposal_id={quote(proposal_id)}")
+        output = mysql_command(
+            self.mysql_container,
+            f"USE `{self.mysql_database}`;\n"
+            "SELECT g.generation_id,g.actor,g.prompt_version,g.model,g.context_sha256,g.output_sha256,"
+            "g.proposal_id,g.total_tokens,g.prompt_tokens,g.completion_tokens,g.error,g.created_at,g.output,"
+            "m.role,m.content "
+            "FROM baseokb_llm_generations g "
+            "LEFT JOIN baseokb_llm_generation_messages m USING (generation_id) "
+            f"WHERE {' AND '.join(conditions)} "
+            "ORDER BY g.generation_id DESC,m.message_id;",
+            self.mysql_username,
+            self.mysql_password,
+        )
+        columns = [
+            "generation_id", "actor", "prompt_version", "model", "context_sha256",
+            "output_sha256", "proposal_id", "total_tokens", "prompt_tokens",
+            "completion_tokens", "error", "created_at", "output", "message_role", "message_content",
+        ]
+        parsed = review_rows(output)
+        if parsed and parsed[0][0] == "generation_id":
+            parsed = parsed[1:]
+        generations: dict[int, dict] = {}
+        for row in parsed:
+            item = dict(zip(columns, row))
+            generation_id = int(item["generation_id"])
+            generation = generations.setdefault(generation_id, {
+                "generation_id": generation_id,
+                "actor": item["actor"],
+                "prompt_version": item["prompt_version"],
+                "model": item["model"],
+                "context_sha256": item["context_sha256"],
+                "output_sha256": item["output_sha256"],
+                "proposal_id": int(item["proposal_id"]) if item["proposal_id"] not in (None, "", "NULL") else None,
+                "total_tokens": int(item["total_tokens"]) if item["total_tokens"] not in (None, "", "NULL") else None,
+                "prompt_tokens": int(item["prompt_tokens"]) if item["prompt_tokens"] not in (None, "", "NULL") else None,
+                "completion_tokens": int(item["completion_tokens"]) if item["completion_tokens"] not in (None, "", "NULL") else None,
+                "error": item["error"] if item["error"] != "NULL" else "",
+                "created_at": item["created_at"],
+                "messages": [],
+                "output": item["output"] if item["output"] != "NULL" else "",
+            })
+            if item["message_role"] not in (None, "", "NULL"):
+                generation["messages"].append({
+                    "role": item["message_role"],
+                    "content": item["message_content"],
+                })
+            if item["message_role"] == "assistant":
+                generation["output"] = item["message_content"]
+        return {"rows": list(generations.values()), "total": len(generations)}
+
     def review_statistics(self) -> dict:
         output = mysql_command(
             self.mysql_container,
@@ -674,6 +729,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(self.scenario_proposals(params))
             elif parsed.path == "/api/baseokb/v1/llm/status":
                 self.send_json(self.llm_status())
+            elif parsed.path == "/api/baseokb/v1/llm/generations":
+                self.send_json(self.llm_generations(params))
             elif parsed.path == "/api/baseokb/v1/review-statistics":
                 self.send_json(self.review_statistics())
             elif parsed.path == "/api/baseokb/v1/import-history":
