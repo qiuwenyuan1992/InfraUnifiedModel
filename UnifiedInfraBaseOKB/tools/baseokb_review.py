@@ -22,6 +22,7 @@ SUBJECT_TABLES = {
     "l2_type": "baseokb_l2_types",
     "relation": "baseokb_relations",
     "scenario": "baseokb_scenarios",
+    "scenario_proposal": "baseokb_scenario_proposals",
     "cross_domain_judgment": "baseokb_cross_domain_judgments",
 }
 
@@ -89,6 +90,10 @@ def rows(output: str) -> list[list[str]]:
         return parsed[1:]
     if parsed[0] == ["snapshot_id", "model_version", "status", "importer_version", "imported_at", "created_at"]:
         return parsed[1:]
+    if parsed[0] == ["proposal_id", "source_snapshot_id", "base_scenario_id", "scenario_id", "name", "description", "involved_types", "relation_ids", "origin", "status", "validation_status", "validation_errors", "created_by", "created_at", "lock_version"]:
+        return parsed[1:]
+    if parsed[0] == ["review_task_id", "snapshot_id", "subject_type", "subject_id", "title", "assigned_reviewer", "state", "lock_version", "created_at"]:
+        return parsed[1:]
     return parsed
 
 
@@ -117,19 +122,33 @@ def ensure_subject(
     key = SUBJECT_KEYS[subject_type]
     if subject_type == "family":
         columns = "family_name, review_status"
+    elif subject_type == "scenario_proposal":
+        columns = "name, validation_status"
     else:
         columns = key
+    if subject_type == "scenario_proposal":
+        try:
+            proposal_id = int(subject_id)
+        except ValueError as error:
+            raise ValueError("scenario proposal subject_id must be an integer") from error
+        subject_condition = f"proposal_id={proposal_id}"
+    else:
+        subject_condition = f"{key}={quote(subject_id)}"
     output = mysql(
         container,
         database,
-        f"SELECT {columns} FROM {table} WHERE snapshot_id={quote(snapshot_id)} AND {key}={quote(subject_id)};",
+        f"SELECT {columns} FROM {table} WHERE source_snapshot_id={quote(snapshot_id)} AND {subject_condition};"
+        if subject_type == "scenario_proposal"
+        else f"SELECT {columns} FROM {table} WHERE snapshot_id={quote(snapshot_id)} AND {key}={quote(subject_id)};",
         username,
         password,
     )
     record = one(output)
     if record is None:
-        raise RuntimeError(f"subject not found: {subject_type} {subject_id}")
+        raise ValueError(f"subject not found: {subject_type} {subject_id}")
     if subject_type == "family":
+        return {"title": record[0], "initial_review_status": record[1]}
+    if subject_type == "scenario_proposal":
         return {"title": record[0], "initial_review_status": record[1]}
     return {"title": subject_id, "initial_review_status": "pending"}
 

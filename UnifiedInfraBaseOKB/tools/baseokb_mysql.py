@@ -20,6 +20,15 @@ MIGRATION_LEDGER_DDL = """CREATE TABLE IF NOT EXISTS baseokb_schema_migrations (
   applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;"""
 
+# Some 2026-12-08 local ledgers recorded the 002 checksum for 003. The required
+# procedure exists, so repair only this known historical entry.
+HISTORICAL_CHECKSUM_FIXES = {
+    "003_review_transition_guard.sql": (
+        "3c9e130f1a16b0183205fa5b1a23394e6fa463d01a14b1cad6f5ab81cf85848c",
+        "baseokb_assert_review_transition",
+    )
+}
+
 
 def migration_checksum(container: str, database: str, version: str, username: str, password: str) -> str | None:
     output = mysql_command(
@@ -32,6 +41,18 @@ def migration_checksum(container: str, database: str, version: str, username: st
         if line and line != "checksum":
             return line
     return None
+
+def mysql_object_exists(container: str, database: str, object_name: str, username: str, password: str) -> bool:
+    sql = (
+        f"USE `{database}`;\n"
+        "SELECT COUNT(*) FROM information_schema.routines "
+        f"WHERE routine_schema=DATABASE() AND routine_name='{object_name}';"
+    )
+    output = mysql_command(container, sql, username, password)
+    for line in output.splitlines():
+        if line.isdigit():
+            return int(line) == 1
+    return False
 
 
 def parse_dsn(dsn: str) -> tuple[str, str, int, str, str, str]:
@@ -69,6 +90,10 @@ def remove_ledger_ddl(migration_sql: str) -> str:
     end = migration_sql.index(";", start) + 1
     return migration_sql[:start] + migration_sql[end:]
 
+def strip_migration_delimiters(migration_sql: str) -> str:
+    lines = [line for line in migration_sql.splitlines() if line.strip() not in ("DELIMITER $$", "DELIMITER ;")]
+    return "\n".join(lines).replace("END$$", "END;")
+
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -94,11 +119,26 @@ def main() -> int:
             checksum = hashlib.sha256(path.read_bytes()).hexdigest()
             recorded = migration_checksum(args.container, database, path.name, username, password)
             if recorded != checksum:
-                raise RuntimeError(f"migration checksum mismatch for {path.name}")
+                historical_fix = HISTORICAL_CHECKSUM_FIXES.get(path.name)
+                if (
+                    historical_fix is None
+                    or recorded != historical_fix[0]
+                    or not mysql_object_exists(args.container, database, historical_fix[1], username, password)
+                ):
+                    raise RuntimeError(f"migration checksum mismatch for {path.name}")
+                mysql_command(
+                    args.container,
+                    f"USE `{database}`;\n"
+                    f"UPDATE baseokb_schema_migrations SET checksum='{checksum}' WHERE version='{path.name}';",
+                    username,
+                    password,
+                )
+                print(f"repaired checksum for {path.name}")
             print(f"skip {path.name}")
             continue
         migration_sql = path.read_text(encoding="utf-8")
         migration_sql = remove_ledger_ddl(migration_sql)
+        migration_sql = strip_migration_delimiters(migration_sql)
         sql = f"USE `{database}`;\n{migration_sql}\nINSERT INTO baseokb_schema_migrations(version, name, checksum) VALUES ('{path.name}', '{path.stem}', '{checksum}');"
         mysql_command(args.container, sql, username, password)
         print(f"applied {path.name}")

@@ -5,7 +5,7 @@ import * as echarts from 'echarts'
 import type { BaseOkbOverview } from '../api/baseokb'
 import type { BaseOkbExportManifest, BaseOkbImportSnapshot, BaseOkbReviewStatistics } from '../api/baseokb'
 import type { BaseOkbRelation, BaseOkbRule, BaseOkbScenario, BaseOkbType } from '../api/baseokb'
-import type { BaseOkbFamily, BaseOkbReviewEvent } from '../api/baseokb'
+import type { BaseOkbFamily, BaseOkbReviewEvent, BaseOkbScenarioProposal } from '../api/baseokb'
 import { baseOkbApi } from '../api/baseokb'
 
 const props = defineProps<{ page: string }>()
@@ -55,6 +55,29 @@ const familyReviewActor = ref('')
 const familyReviewEvents = ref<BaseOkbReviewEvent[]>([])
 const familyReviewEventsKey = ref('')
 const familyReviewDrafts = ref(new Map<string, { rationale: string; evidence: string }>())
+
+const proposalRows = ref<BaseOkbScenarioProposal[]>([])
+const proposalLoading = ref(false)
+const proposalError = ref('')
+const proposalSaving = ref(false)
+const proposalActor = ref('')
+const proposalAssignedReviewer = ref('')
+const proposalFilter = ref('')
+const proposalForm = ref({
+  proposal_id: 0,
+  base_scenario_id: '',
+  scenario_id: '',
+  name: '',
+  description: '',
+  involved_types: '',
+  relation_ids: '',
+  lock_version: 1,
+})
+const proposalValidation = ref<{ status: string; errors: string[]; warnings: string[] }>({
+  status: '',
+  errors: [],
+  warnings: [],
+})
 
 const scenarioFilters = ref({ q: '' })
 const scenarioPage = ref({ limit: 20, offset: 0 })
@@ -173,6 +196,130 @@ async function loadReviewers() {
     if (!familyReviewActor.value && result.rows.length) familyReviewActor.value = result.rows[0]
   } catch {
     familyReviewers.value = []
+  }
+}
+
+async function loadScenarioProposals() {
+  proposalLoading.value = true
+  proposalError.value = ''
+  try {
+    const result = await baseOkbApi.scenarioProposals({
+      status: proposalFilter.value,
+      limit: 50,
+      offset: 0,
+    })
+    proposalRows.value = result.rows
+  } catch (error) {
+    proposalError.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    proposalLoading.value = false
+  }
+}
+
+function resetProposalForm() {
+  proposalForm.value = {
+    proposal_id: 0,
+    base_scenario_id: '',
+    scenario_id: '',
+    name: '',
+    description: '',
+    involved_types: '',
+    relation_ids: '',
+    lock_version: 1,
+  }
+  proposalValidation.value = { status: '', errors: [], warnings: [] }
+}
+
+function editProposal(row: BaseOkbScenarioProposal) {
+  proposalForm.value = {
+    proposal_id: row.proposal_id,
+    base_scenario_id: row.base_scenario_id ?? '',
+    scenario_id: row.scenario_id,
+    name: row.name,
+    description: row.description,
+    involved_types: row.involved_types.join(', '),
+    relation_ids: row.relation_ids.join(', '),
+    lock_version: row.lock_version,
+  }
+  proposalValidation.value = {
+    status: row.validation_status,
+    errors: row.validation_errors.errors,
+    warnings: row.validation_errors.warnings,
+  }
+}
+
+function proposalDraft() {
+  return {
+    base_scenario_id: proposalForm.value.base_scenario_id.trim() || undefined,
+    scenario_id: proposalForm.value.scenario_id.trim(),
+    name: proposalForm.value.name.trim(),
+    description: proposalForm.value.description.trim(),
+    involved_types: proposalForm.value.involved_types.split(/[\n,|]/).map(item => item.trim()).filter(Boolean),
+    relation_ids: proposalForm.value.relation_ids.split(/[\n,|]/).map(item => item.trim()).filter(Boolean),
+  }
+}
+
+async function saveProposalDraft() {
+  if (!proposalActor.value) {
+    proposalError.value = '请先选择创建人。'
+    return
+  }
+  proposalSaving.value = true
+  proposalError.value = ''
+  try {
+    const draft = proposalDraft()
+    const result = proposalForm.value.proposal_id
+      ? await baseOkbApi.updateScenarioProposal({
+          ...draft,
+          proposal_id: proposalForm.value.proposal_id,
+          actor: proposalActor.value,
+          idempotency_key: `scenario-proposal:${proposalForm.value.proposal_id}:update:${proposalForm.value.lock_version}`,
+          expected_lock_version: proposalForm.value.lock_version,
+        })
+      : await baseOkbApi.saveScenarioProposal({
+          ...draft,
+          actor: proposalActor.value,
+          idempotency_key: `scenario-proposal:create:${draft.scenario_id}`,
+        })
+    proposalForm.value.proposal_id = result.proposal_id
+    proposalForm.value.lock_version = Number(result.lock_version ?? 1)
+    proposalValidation.value = {
+      status: result.validation_status,
+      errors: result.errors ?? [],
+      warnings: result.warnings ?? [],
+    }
+    await loadScenarioProposals()
+  } catch (error) {
+    proposalError.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    proposalSaving.value = false
+  }
+}
+
+async function submitProposalForReview() {
+  if (!proposalForm.value.proposal_id) {
+    proposalError.value = '请先保存提案。'
+    return
+  }
+  if (!proposalActor.value || !proposalAssignedReviewer.value) {
+    proposalError.value = '请选择创建人和审核人。'
+    return
+  }
+  proposalSaving.value = true
+  proposalError.value = ''
+  try {
+    await baseOkbApi.submitScenarioProposal({
+      proposal_id: proposalForm.value.proposal_id,
+      actor: proposalActor.value,
+      assigned_reviewer: proposalAssignedReviewer.value,
+      expected_lock_version: proposalForm.value.lock_version,
+      idempotency_key: `scenario-proposal:${proposalForm.value.proposal_id}:submit`,
+    })
+    await loadScenarioProposals()
+  } catch (error) {
+    proposalError.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    proposalSaving.value = false
   }
 }
 
@@ -437,6 +584,7 @@ const titles: Record<string, { title: string; desc: string }> = {
   'baseokb:types': { title: '告警类型', desc: '按 L2 类型查看 candidate、规则数、来源域与事故支持状态。' },
   'baseokb:rules': { title: '告警规则', desc: '从原始告警规则到 candidate、family 与 L2 类型的 lineage。' },
   'baseokb:families': { title: 'Family 审核', desc: '按人工审核分组查看 candidate、规则、置信度与审核状态；family 不参与传播。' },
+  'baseokb:scenario-proposals': { title: '场景提案', desc: '人工创建、编辑和提交故障场景提案；提案不直接修改权威结构。' },
   'baseokb:scenarios': { title: '故障场景', desc: '按场景查看 trigger 主链与关系引用。' },
   'baseokb:relations': { title: '传播关系', desc: '查看 trigger / risk / indicate 与跨域语义裁决。' },
 }
@@ -448,6 +596,10 @@ watch(() => props.page, () => {
   if (props.page === 'baseokb:types') void loadTypes()
   if (props.page === 'baseokb:rules') void loadRules()
   if (props.page === 'baseokb:families') void loadFamilies()
+  if (props.page === 'baseokb:scenario-proposals') {
+    void loadReviewers()
+    void loadScenarioProposals()
+  }
   if (props.page === 'baseokb:scenarios') void loadScenarios()
   if (props.page === 'baseokb:relations') void loadRelations()
 })
@@ -456,12 +608,12 @@ onMounted(() => {
   if (props.page === 'baseokb:types') void loadTypes()
   if (props.page === 'baseokb:rules') void loadRules()
   if (props.page === 'baseokb:families') void loadFamilies()
+  if (props.page === 'baseokb:scenario-proposals') {
+    void loadReviewers()
+    void loadScenarioProposals()
+  }
   if (props.page === 'baseokb:scenarios') void loadScenarios()
   if (props.page === 'baseokb:relations') void loadRelations()
-})
-
-onMounted(() => {
-  if (props.page === 'baseokb:families') void loadReviewers()
 })
 
 onMounted(async () => {
@@ -736,6 +888,76 @@ watch(() => props.page, async value => {
             <el-button :disabled="familyPage.offset === 0 || familyLoading" @click="familyPage.offset -= familyPage.limit; loadFamilies()">上一页</el-button>
             <el-button :disabled="familyPage.offset + familyPage.limit >= familyTotal || familyLoading" @click="familyPage.offset += familyPage.limit; loadFamilies()">下一页</el-button>
           </span>
+        </div>
+      </template>
+
+      <template v-else-if="page === 'baseokb:scenario-proposals'">
+        <div class="baseokb-management">
+          <div>
+            <h3>提案工作区</h3>
+            <p class="muted">提案只是结构变更草稿。校验通过并提交后进入审核，审核通过仍需生成新 snapshot 才会修改权威结构。</p>
+            <div class="filters">
+              <el-select v-model="proposalActor" placeholder="创建人">
+                <el-option v-for="reviewer in familyReviewers" :key="`actor-${reviewer}`" :label="reviewer" :value="reviewer" />
+              </el-select>
+              <el-select v-model="proposalAssignedReviewer" placeholder="审核人">
+                <el-option v-for="reviewer in familyReviewers" :key="`reviewer-${reviewer}`" :label="reviewer" :value="reviewer" />
+              </el-select>
+              <el-button @click="resetProposalForm">新建提案</el-button>
+            </div>
+            <div class="baseokb-proposal-form">
+              <el-input v-model="proposalForm.scenario_id" placeholder="scenario_id，例如 sc_rack_power_and_link" />
+              <el-input v-model="proposalForm.base_scenario_id" placeholder="基于现有 scenario_id，留空表示新建" />
+              <el-input v-model="proposalForm.name" placeholder="场景名称" />
+              <el-input v-model="proposalForm.description" type="textarea" :rows="4" placeholder="场景描述、边界和证据要求" />
+              <el-input v-model="proposalForm.involved_types" type="textarea" :rows="4" placeholder="involved_types，逗号或换行分隔" />
+              <el-input v-model="proposalForm.relation_ids" type="textarea" :rows="4" placeholder="relation_ids，逗号或换行分隔" />
+              <div>
+                <el-button type="primary" :loading="proposalSaving" @click="saveProposalDraft">{{ proposalForm.proposal_id ? '保存修改' : '保存提案' }}</el-button>
+                <el-button :disabled="!proposalForm.proposal_id || proposalValidation.status === 'fail'" :loading="proposalSaving" @click="submitProposalForReview">提交审核</el-button>
+              </div>
+            </div>
+            <el-alert
+              v-if="proposalValidation.status"
+              :type="proposalValidation.status === 'pass' ? 'success' : proposalValidation.status === 'warning' ? 'warning' : 'error'"
+              :title="`校验状态：${proposalValidation.status}`"
+              :closable="false"
+              show-icon
+            >
+              <div v-if="proposalValidation.errors.length || proposalValidation.warnings.length">
+                <p v-for="message in proposalValidation.errors" :key="`error-${message}`">{{ message }}</p>
+                <p v-for="message in proposalValidation.warnings" :key="`warning-${message}`">{{ message }}</p>
+              </div>
+            </el-alert>
+            <el-alert v-if="proposalError" type="error" :title="proposalError" :closable="false" show-icon />
+          </div>
+          <div>
+            <h3>提案列表</h3>
+            <div class="filters">
+              <el-select v-model="proposalFilter" clearable placeholder="全部状态" @change="loadScenarioProposals">
+                <el-option label="draft" value="draft" />
+                <el-option label="in_review" value="in_review" />
+                <el-option label="approved" value="approved" />
+                <el-option label="rejected" value="rejected" />
+                <el-option label="merged" value="merged" />
+              </el-select>
+              <el-button :icon="Refresh" :loading="proposalLoading" @click="loadScenarioProposals">刷新</el-button>
+            </div>
+            <el-table v-loading="proposalLoading" :data="proposalRows" size="small" class="task-table">
+              <el-table-column prop="proposal_id" label="ID" width="70" />
+              <el-table-column prop="scenario_id" label="Scenario" min-width="200" show-overflow-tooltip />
+              <el-table-column prop="name" label="名称" min-width="180" show-overflow-tooltip />
+              <el-table-column prop="status" label="状态" width="100" />
+              <el-table-column prop="validation_status" label="校验" width="90" />
+              <el-table-column prop="created_by" label="创建人" width="120" />
+              <el-table-column label="操作" width="80">
+                <template #default="{ row }">
+                  <el-button link type="primary" :disabled="row.status !== 'draft'" @click="editProposal(row)">编辑</el-button>
+                </template>
+              </el-table-column>
+              <template #empty><el-empty description="暂无场景提案" :image-size="60" /></template>
+            </el-table>
+          </div>
         </div>
       </template>
 

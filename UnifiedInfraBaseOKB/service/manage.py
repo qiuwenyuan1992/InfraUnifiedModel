@@ -16,7 +16,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from tools.baseokb_review import create_task, parse_dsn as parse_review_dsn, replay, transition
+from tools.baseokb_review import (
+    create_task,
+    existing_event,
+    parse_dsn as parse_review_dsn,
+    replay,
+    transition,
+)
+from tools.baseokb_scenario_proposals import (
+    save_proposal,
+    submit_proposal,
+    update_proposal,
+)
 from tools.mysql_console import mysql as mysql_command, parse_tabular, quote
 from tools.baseokb_review import rows as review_rows
 from tools.baseokb_export import EXPORT_ROOT, current_event_head, run_export
@@ -485,6 +496,80 @@ class Handler(BaseHTTPRequestHandler):
         events = [dict(zip(columns, row)) for row in parsed]
         return {"rows": events, "total": len(events)}
 
+    def review_tasks(self, params: dict) -> dict:
+        snapshot = quote(self.snapshot_id)
+        conditions = [f"t.snapshot_id={snapshot}"]
+        state = params.get("state", [""])[0]
+        reviewer = params.get("assigned_reviewer", [""])[0]
+        subject_type = params.get("subject_type", [""])[0]
+        subject_id = params.get("subject_id", [""])[0]
+        if state:
+            conditions.append(f"t.state={quote(state)}")
+        if reviewer:
+            conditions.append(f"t.assigned_reviewer={quote(reviewer)}")
+        if subject_type:
+            conditions.append(f"t.subject_type={quote(subject_type)}")
+        if subject_id:
+            conditions.append(f"t.subject_id={quote(subject_id)}")
+
+        output = mysql_command(
+            self.mysql_container,
+            f"USE `{self.mysql_database}`;\n"
+            "SELECT t.review_task_id,t.snapshot_id,t.subject_type,t.subject_id,t.title,t.assigned_reviewer,t.state,t.lock_version,t.created_at "
+            "FROM baseokb_review_tasks t "
+            f"WHERE {' AND '.join(conditions)} ORDER BY t.subject_type,t.subject_id,t.review_task_id;",
+            self.mysql_username,
+            self.mysql_password,
+        )
+        columns = [
+            "review_task_id", "snapshot_id", "subject_type", "subject_id", "title",
+            "assigned_reviewer", "state", "lock_version", "created_at",
+        ]
+        parsed = review_rows(output)
+        if parsed and parsed[0][0] == "review_task_id":
+            parsed = parsed[1:]
+        rows = [dict(zip(columns, row)) for row in parsed]
+        for row in rows:
+            if row["subject_type"] == "scenario_proposal":
+                row["review_subject"] = {
+                    "type": "scenario_proposal",
+                    "proposal_id": row["subject_id"],
+                }
+        limit, offset = limit_offset(params)
+        return paginate(rows, limit, offset)
+
+    def scenario_proposals(self, params: dict) -> dict:
+        conditions = [f"source_snapshot_id={quote(self.snapshot_id)}"]
+        status = params.get("status", [""])[0]
+        if status:
+            conditions.append(f"status={quote(status)}")
+        output = mysql_command(
+            self.mysql_container,
+            f"USE `{self.mysql_database}`;\n"
+            "SELECT proposal_id,source_snapshot_id,base_scenario_id,scenario_id,name,description,involved_types,relation_ids,origin,status,validation_status,validation_errors,created_by,created_at,lock_version "
+            "FROM baseokb_scenario_proposals "
+            f"WHERE {' AND '.join(conditions)} ORDER BY proposal_id DESC;",
+            self.mysql_username,
+            self.mysql_password,
+        )
+        columns = [
+            "proposal_id", "source_snapshot_id", "base_scenario_id", "scenario_id", "name",
+            "description", "involved_types", "relation_ids", "origin", "status",
+            "validation_status", "validation_errors", "created_by", "created_at", "lock_version",
+        ]
+        parsed = review_rows(output)
+        if parsed and parsed[0][0] == "proposal_id":
+            parsed = parsed[1:]
+        rows = []
+        for row in parsed:
+            item = dict(zip(columns, row))
+            item["involved_types"] = item["involved_types"].split("|") if item["involved_types"] else []
+            item["relation_ids"] = item["relation_ids"].split("|") if item["relation_ids"] else []
+            item["validation_errors"] = json.loads(item["validation_errors"])
+            rows.append(item)
+        limit, offset = limit_offset(params)
+        return paginate(rows, limit, offset)
+
     def review_statistics(self) -> dict:
         output = mysql_command(
             self.mysql_container,
@@ -573,6 +658,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(paginate(rows, limit, offset))
             elif parsed.path == "/api/baseokb/v1/reviewers":
                 self.send_json({"rows": self.reviewers})
+            elif parsed.path == "/api/baseokb/v1/reviews/tasks":
+                self.send_json(self.review_tasks(params))
+            elif parsed.path == "/api/baseokb/v1/scenario-proposals":
+                self.send_json(self.scenario_proposals(params))
             elif parsed.path == "/api/baseokb/v1/review-statistics":
                 self.send_json(self.review_statistics())
             elif parsed.path == "/api/baseokb/v1/import-history":
@@ -643,7 +732,94 @@ class Handler(BaseHTTPRequestHandler):
                 return
 
             command = payload.get("action", "create")
-            if command == "create":
+            if command == "scenario-proposal":
+                if payload.get("actor") not in self.reviewers:
+                    self.send_json({"error": "actor is not in reviewer whitelist"}, status=403)
+                    return
+                result = save_proposal(
+                    self.mysql_container,
+                    self.mysql_database,
+                    self.snapshot_id,
+                    payload,
+                    payload["actor"],
+                    self.mysql_username,
+                    self.mysql_password,
+                )
+                self.send_json(result, status=200)
+                return
+            elif command == "update-scenario-proposal":
+                if payload.get("proposal_id") is None or payload.get("expected_lock_version") is None:
+                    self.send_json({"error": "proposal_id and expected_lock_version are required"}, status=400)
+                    return
+                result = update_proposal(
+                    self.mysql_container,
+                    self.mysql_database,
+                    self.snapshot_id,
+                    int(payload["proposal_id"]),
+                    payload,
+                    payload["actor"],
+                    int(payload["expected_lock_version"]),
+                    self.mysql_username,
+                    self.mysql_password,
+                )
+                self.send_json(result, status=200)
+                return
+            elif command == "submit-scenario-proposal":
+                if not payload.get("assigned_reviewer"):
+                    self.send_json({"error": "assigned_reviewer is required"}, status=400)
+                    return
+                if payload["assigned_reviewer"] not in self.reviewers:
+                    self.send_json({"error": "assigned reviewer is not in whitelist"}, status=403)
+                    return
+                if payload.get("proposal_id") is None or payload.get("expected_lock_version") is None:
+                    self.send_json({"error": "proposal_id and expected_lock_version are required"}, status=400)
+                    return
+                if not payload.get("idempotency_key"):
+                    self.send_json({"error": "idempotency_key is required"}, status=400)
+                    return
+                proposal_result = submit_proposal(
+                    self.mysql_container,
+                    self.mysql_database,
+                    self.snapshot_id,
+                    int(payload["proposal_id"]),
+                    payload["assigned_reviewer"],
+                    payload["actor"],
+                    int(payload["expected_lock_version"]),
+                    self.mysql_username,
+                    self.mysql_password,
+                )
+                idempotent_review = existing_event(
+                    self.mysql_container,
+                    self.mysql_database,
+                    payload["idempotency_key"],
+                    self.mysql_username,
+                    self.mysql_password,
+                )
+                if idempotent_review is not None:
+                    result = {
+                        "status": "already_exists",
+                        "proposal_id": int(payload["proposal_id"]),
+                        "proposal_status": "in_review",
+                        "review": idempotent_review,
+                    }
+                    self.send_json(result, status=200)
+                    return
+                review_result = create_task(
+                    self.mysql_container,
+                    self.mysql_database,
+                    self.snapshot_id,
+                    "scenario_proposal",
+                    str(payload["proposal_id"]),
+                    payload["assigned_reviewer"],
+                    payload["actor"],
+                    payload["idempotency_key"],
+                    self.mysql_username,
+                    self.mysql_password,
+                )
+                result = {**proposal_result, "review": review_result}
+                self.send_json(result, status=200)
+                return
+            elif command == "create":
                 if not payload.get("assigned_reviewer"):
                     self.send_json({"error": "assigned_reviewer is required"}, status=400)
                     return
@@ -713,6 +889,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"error": f"unsupported action: {command}"}, status=400)
                 return
             self.send_json(result, status=200)
+        except ValueError as exc:
+            self.send_json({"error": str(exc)}, status=400)
         except Exception as exc:
             self.send_json({"error": str(exc)}, status=500)
 

@@ -34,6 +34,39 @@ describe('BaseOKB API', () => {
     }
   })
 
+  it('saves scenario proposals through the review endpoint', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      status: 'created',
+      proposal_id: 1,
+      validation_status: 'warning',
+      errors: [],
+      warnings: ['scenario has no relations'],
+    }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      await baseOkbApi.saveScenarioProposal({
+        scenario_id: 'sc_test',
+        name: '测试场景',
+        description: '测试',
+        involved_types: ['infra.test'],
+        relation_ids: [],
+        actor: 'qiuwenyuan',
+        idempotency_key: 'scenario-proposal:create:sc_test',
+      })
+      const init = fetchMock.mock.calls[0][1] as RequestInit
+      const body = JSON.parse(String(init.body))
+      expect(fetchMock.mock.calls[0][0]).toContain('/api/baseokb/v1/reviews')
+      expect(body.action).toBe('scenario-proposal')
+      expect(body.subject_type).toBe('scenario_proposal')
+      expect(body.actor).toBe('qiuwenyuan')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('reports transport failures without exposing response bodies', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
     try {

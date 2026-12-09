@@ -165,6 +165,61 @@ export interface BaseOkbExportManifest {
   download_base?: string
 }
 
+export interface BaseOkbScenarioProposal {
+  proposal_id: number
+  source_snapshot_id: string
+  base_scenario_id: string | null
+  scenario_id: string
+  name: string
+  description: string
+  involved_types: string[]
+  relation_ids: string[]
+  origin: 'expert' | 'ai'
+  status: 'draft' | 'in_review' | 'approved' | 'rejected' | 'merged'
+  validation_status: 'pass' | 'warning' | 'fail'
+  validation_errors: {
+    errors: string[]
+    warnings: string[]
+  }
+  created_by: string
+  created_at: string
+  lock_version: number
+}
+
+export interface BaseOkbScenarioProposalDraft {
+  base_scenario_id?: string
+  scenario_id: string
+  name: string
+  description: string
+  involved_types: string[]
+  relation_ids: string[]
+  origin?: 'expert' | 'ai'
+}
+
+export interface BaseOkbScenarioProposalSaveResult {
+  status: 'created' | 'updated' | 'submitted' | string
+  proposal_id: number
+  validation_status: 'pass' | 'warning' | 'fail' | string
+  lock_version?: number
+  errors?: string[]
+  warnings?: string[]
+  proposal?: BaseOkbScenarioProposalDraft
+  review?: Record<string, unknown>
+}
+
+export interface BaseOkbReviewTask {
+  review_task_id: number
+  snapshot_id: string
+  subject_type: string
+  subject_id: string
+  title: string
+  assigned_reviewer: string
+  state: 'pending' | 'in_review' | 'approved' | 'rejected' | 'blocked' | 'skipped' | string
+  lock_version: number
+  created_at: string
+  review_subject?: Record<string, unknown>
+}
+
 async function request<T>(path: string, query: Record<string, string | number | undefined>): Promise<T> {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {
@@ -216,6 +271,16 @@ async function post<T>(path: string, payload: Record<string, unknown>): Promise<
 export const baseOkbApi = {
   overview: () => request<BaseOkbOverview>('/overview', {}),
   reviewers: () => request<{ rows: string[] }>('/reviewers', {}),
+  scenarioProposals: (query?: { status?: string; limit?: number; offset?: number }) =>
+    request<Page<BaseOkbScenarioProposal>>('/scenario-proposals', query ?? {}),
+  reviewTasks: (query?: {
+    state?: string
+    assigned_reviewer?: string
+    subject_type?: string
+    subject_id?: string
+    limit?: number
+    offset?: number
+  }) => request<Page<BaseOkbReviewTask>>('/reviews/tasks', query ?? {}),
   reviewEvents: (query: { subject_type: 'family'; subject_id: string }) =>
     request<{ rows: BaseOkbReviewEvent[]; total: number }>('/reviews/events', query),
   reviewStatistics: () => request<BaseOkbReviewStatistics>('/review-statistics', {}),
@@ -226,6 +291,38 @@ export const baseOkbApi = {
     subject_id: 'all',
     actor: 'system',
     idempotency_key: 'current',
+  }),
+  saveScenarioProposal: (payload: BaseOkbScenarioProposalDraft & {
+    actor: string
+    idempotency_key: string
+  }) => post<BaseOkbScenarioProposalSaveResult>('/reviews', {
+    action: 'scenario-proposal',
+    subject_type: 'scenario_proposal',
+    subject_id: 'new',
+    ...payload,
+  }),
+  updateScenarioProposal: (payload: BaseOkbScenarioProposalDraft & {
+    proposal_id: number
+    actor: string
+    idempotency_key: string
+    expected_lock_version: number
+  }) => post<BaseOkbScenarioProposalSaveResult>('/reviews', {
+    action: 'update-scenario-proposal',
+    subject_type: 'scenario_proposal',
+    subject_id: String(payload.proposal_id),
+    ...payload,
+  }),
+  submitScenarioProposal: (payload: {
+    proposal_id: number
+    actor: string
+    assigned_reviewer: string
+    expected_lock_version: number
+    idempotency_key: string
+  }) => post<BaseOkbScenarioProposalSaveResult>('/reviews', {
+    action: 'submit-scenario-proposal',
+    subject_type: 'scenario_proposal',
+    subject_id: String(payload.proposal_id),
+    ...payload,
   }),
   types: (query: { q?: string; domain?: string; limit: number; offset: number }) =>
     request<Page<BaseOkbType>>('/types', query),
