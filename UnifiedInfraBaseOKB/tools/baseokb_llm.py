@@ -33,33 +33,48 @@ class LlmClient:
         return bool(self.base_url and self.api_key and self.model)
 
     def complete(self, context: str, request: str, current_draft: str = "") -> dict:
-        import httpx
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": f"CONTEXT\n{context}\n\nCURRENT_DRAFT\n{current_draft or '(none)'}\n\nUSER_REQUEST\n{request}"},
+        ]
+        payload = {"model": self.model, "messages": messages, "temperature": 0}
+        try:
+            import httpx
+        except ImportError:
+            from urllib.request import Request, urlopen
 
-        response = httpx.post(
-            f"{self.base_url}/chat/completions",
-            headers={"Authorization": f"Bearer {self.api_key}"},
-            json={
-                "model": self.model,
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": f"CONTEXT\n{context}\n\nCURRENT_DRAFT\n{current_draft or '(none)'}\n\nUSER_REQUEST\n{request}"},
-                ],
-                "temperature": 0,
-            },
-            timeout=30,
-        )
-        response.raise_for_status()
-        result = response.json()
-        usage = result.get("usage") or {}
-        content = result["choices"][0]["message"]["content"]
-        return {
-            "content": content,
-            "usage": {
-                "total_tokens": usage.get("total_tokens"),
-                "prompt_tokens": usage.get("prompt_tokens"),
-                "completion_tokens": usage.get("completion_tokens"),
-            },
-        }
+            request_object = Request(
+                f"{self.base_url}/chat/completions",
+                data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+                method="POST",
+            )
+            with urlopen(request_object, timeout=30) as response:
+                result = json.loads(response.read().decode("utf-8"))
+        else:
+            response = httpx.post(
+                f"{self.base_url}/chat/completions",
+                headers={"Authorization": f"Bearer {self.api_key}"},
+                json=payload,
+                timeout=30,
+            )
+            response.raise_for_status()
+            result = response.json()
+        return llm_response(result)
+
+
+def llm_response(result: dict) -> dict:
+    usage = result.get("usage") or {}
+    content = result["choices"][0]["message"]["content"]
+    return {
+        "content": content,
+        "usage": {
+            "total_tokens": usage.get("total_tokens"),
+            "prompt_tokens": usage.get("prompt_tokens"),
+            "completion_tokens": usage.get("completion_tokens"),
+        },
+    }
+
 
 
 def mysql(container: str, database: str, sql: str, username: str, password: str) -> str:
