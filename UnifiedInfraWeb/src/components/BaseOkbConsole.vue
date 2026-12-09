@@ -73,6 +73,9 @@ const proposalForm = ref({
   relation_ids: '',
   lock_version: 1,
 })
+const proposalTypeOptions = ref<BaseOkbType[]>([])
+const proposalRelationOptions = ref<BaseOkbRelation[]>([])
+const proposalScenarioOptions = ref<BaseOkbScenario[]>([])
 const proposalValidation = ref<{ status: string; errors: string[]; warnings: string[] }>({
   status: '',
   errors: [],
@@ -222,6 +225,17 @@ async function loadScenarioProposals() {
   }
 }
 
+async function loadProposalContext() {
+  const [types, relations, scenarios] = await Promise.all([
+    baseOkbApi.types({ limit: 200, offset: 0 }),
+    baseOkbApi.relations({ limit: 200, offset: 0 }),
+    baseOkbApi.scenarios({ limit: 200, offset: 0 }),
+  ])
+  proposalTypeOptions.value = types.rows
+  proposalRelationOptions.value = relations.rows
+  proposalScenarioOptions.value = scenarios.rows
+}
+
 async function loadLlmStatus() {
   try {
     llmStatus.value = await baseOkbApi.llmStatus()
@@ -262,6 +276,23 @@ function editProposal(row: BaseOkbScenarioProposal) {
   }
 }
 
+function proposalScenarioLabel(row: BaseOkbScenario) {
+  return `${row.name}（${row.scenario_id}）`
+}
+
+function proposalTypeLabel(row: BaseOkbType) {
+  return `${row.l2_name}（${row.l2_type}）`
+}
+
+function proposalRelationLabel(row: BaseOkbRelation) {
+  return `${row.from_type} → ${row.to_type}（${row.relation_type} / ${row.relation_id}）`
+}
+
+function generateScenarioId(name: string) {
+  const normalized = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
+  return normalized ? `sc_${normalized}` : ''
+}
+
 function proposalDraft() {
   return {
     base_scenario_id: proposalForm.value.base_scenario_id.trim() || undefined,
@@ -282,6 +313,9 @@ async function saveProposalDraft() {
   proposalError.value = ''
   try {
     const draft = proposalDraft()
+    if (!proposalForm.value.proposal_id && !draft.scenario_id && draft.name) {
+      draft.scenario_id = generateScenarioId(draft.name)
+    }
     const result = proposalForm.value.proposal_id
       ? await baseOkbApi.updateScenarioProposal({
           ...draft,
@@ -688,6 +722,7 @@ watch(() => props.page, () => {
     void loadReviewers()
     void loadScenarioProposals()
     void loadLlmStatus()
+    void loadProposalContext()
   }
   if (props.page === 'baseokb:scenarios') void loadScenarios()
   if (props.page === 'baseokb:relations') void loadRelations()
@@ -701,6 +736,7 @@ onMounted(() => {
     void loadReviewers()
     void loadScenarioProposals()
     void loadLlmStatus()
+    void loadProposalContext()
   }
   if (props.page === 'baseokb:scenarios') void loadScenarios()
   if (props.page === 'baseokb:relations') void loadRelations()
@@ -1008,12 +1044,17 @@ watch(() => props.page, async value => {
               </div>
             </div>
             <div class="baseokb-proposal-form">
-              <el-input v-model="proposalForm.scenario_id" placeholder="scenario_id，例如 sc_rack_power_and_link" />
-              <el-input v-model="proposalForm.base_scenario_id" placeholder="基于现有 scenario_id，留空表示新建" />
+              <el-select v-model="proposalForm.base_scenario_id" clearable filterable placeholder="基于现有场景（留空表示新建）">
+                <el-option v-for="scenario in proposalScenarioOptions" :key="scenario.scenario_id" :label="proposalScenarioLabel(scenario)" :value="scenario.scenario_id" />
+              </el-select>
               <el-input v-model="proposalForm.name" placeholder="场景名称" />
               <el-input v-model="proposalForm.description" type="textarea" :rows="4" placeholder="场景描述、边界和证据要求" />
-              <el-input v-model="proposalForm.involved_types" type="textarea" :rows="4" placeholder="involved_types，逗号或换行分隔" />
-              <el-input v-model="proposalForm.relation_ids" type="textarea" :rows="4" placeholder="relation_ids，逗号或换行分隔" />
+              <el-select v-model="proposalForm.involved_types" multiple filterable placeholder="选择涉及类型">
+                <el-option v-for="type in proposalTypeOptions" :key="type.l2_type" :label="proposalTypeLabel(type)" :value="type.l2_type" />
+              </el-select>
+              <el-select v-model="proposalForm.relation_ids" multiple filterable placeholder="选择传播关系">
+                <el-option v-for="relation in proposalRelationOptions" :key="relation.relation_id" :label="proposalRelationLabel(relation)" :value="relation.relation_id" />
+              </el-select>
               <div>
                 <el-button type="primary" :loading="proposalSaving" @click="saveProposalDraft">{{ proposalForm.proposal_id ? '保存修改' : '保存提案' }}</el-button>
                 <el-button :disabled="!proposalForm.proposal_id || proposalValidation.status === 'fail'" :loading="proposalSaving" @click="submitProposalForReview">提交审核</el-button>
