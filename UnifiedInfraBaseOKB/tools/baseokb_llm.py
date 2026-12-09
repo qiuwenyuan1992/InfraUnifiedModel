@@ -13,6 +13,7 @@ from tools.baseokb_scenario_proposals import load_context, save_proposal, update
 from tools.mysql_console import quote
 
 PROMPT_VERSION = "baseokb-scenario-proposal-v1"
+ENV_PATH = Path(__file__).resolve().parents[1] / ".env"
 
 SYSTEM_PROMPT = """You create BaseOKB fault scenario proposals.
 Return one JSON object only. Do not return Markdown or explanations.
@@ -24,6 +25,7 @@ Write name and description in Chinese. Keep the scenario specific and verifiable
 
 class LlmClient:
     def __init__(self) -> None:
+        load_env_file(ENV_PATH)
         self.base_url = os.environ.get("BASEOKB_LLM_BASE_URL", "").rstrip("/")
         self.api_key = os.environ.get("BASEOKB_LLM_API_KEY", "")
         self.model = os.environ.get("BASEOKB_LLM_MODEL", "")
@@ -73,6 +75,20 @@ def mysql(container: str, database: str, sql: str, username: str, password: str)
     if result.returncode:
         raise RuntimeError("\n".join(errors).strip())
     return result.stdout
+
+
+def load_env_file(path: Path) -> None:
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        value = value.strip().strip("'\"")
+        if key and key not in os.environ:
+            os.environ[key] = value
 
 
 def compact_context(context: dict) -> str:
