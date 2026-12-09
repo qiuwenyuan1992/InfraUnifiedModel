@@ -67,6 +67,32 @@ describe('BaseOKB API', () => {
     }
   })
 
+  it('requests AI scenario drafts from the server action', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      status: 'generated',
+      proposal_id: 1,
+      validation_status: 'pass',
+      errors: [],
+      warnings: [],
+    }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      await baseOkbApi.generateScenarioProposal({
+        request: '创建机柜掉电导致端口 Down 的场景',
+        actor: 'qiuwenyuan',
+        idempotency_key: 'scenario-proposal:generate:1',
+      })
+      const body = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))
+      expect(body.action).toBe('generate-scenario-proposal')
+      expect(body.request).toContain('机柜掉电')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('reports transport failures without exposing response bodies', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
     try {

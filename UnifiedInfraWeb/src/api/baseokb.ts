@@ -207,6 +207,12 @@ export interface BaseOkbScenarioProposalSaveResult {
   review?: Record<string, unknown>
 }
 
+export interface BaseOkbLlmStatus {
+  available: boolean
+  model: string
+  prompt_version: string
+}
+
 export interface BaseOkbReviewTask {
   review_task_id: number
   snapshot_id: string
@@ -273,6 +279,7 @@ export const baseOkbApi = {
   reviewers: () => request<{ rows: string[] }>('/reviewers', {}),
   scenarioProposals: (query?: { status?: string; limit?: number; offset?: number }) =>
     request<Page<BaseOkbScenarioProposal>>('/scenario-proposals', query ?? {}),
+  llmStatus: () => request<BaseOkbLlmStatus>('/llm/status', {}),
   reviewTasks: (query?: {
     state?: string
     assigned_reviewer?: string
@@ -312,6 +319,13 @@ export const baseOkbApi = {
     subject_id: String(payload.proposal_id),
     ...payload,
   }),
+  generateScenarioProposal: (payload: { request: string; actor: string; idempotency_key: string }) =>
+    post<BaseOkbScenarioProposalSaveResult>('/reviews', {
+      action: 'generate-scenario-proposal',
+      subject_type: 'scenario_proposal',
+      subject_id: 'new',
+      ...payload,
+    }),
   submitScenarioProposal: (payload: {
     proposal_id: number
     actor: string

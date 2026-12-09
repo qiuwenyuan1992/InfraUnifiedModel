@@ -30,6 +30,7 @@ from tools.baseokb_scenario_proposals import (
 )
 from tools.mysql_console import mysql as mysql_command, parse_tabular, quote
 from tools.baseokb_review import rows as review_rows
+from tools.baseokb_llm import LlmClient, generate_proposal
 from tools.baseokb_export import EXPORT_ROOT, current_event_head, run_export
 
 MODULE_DIR = Path(__file__).resolve().parents[1]
@@ -570,6 +571,14 @@ class Handler(BaseHTTPRequestHandler):
         limit, offset = limit_offset(params)
         return paginate(rows, limit, offset)
 
+    def llm_status(self) -> dict:
+        client = LlmClient()
+        return {
+            "available": client.available(),
+            "model": client.model if client.available() else "",
+            "prompt_version": "baseokb-scenario-proposal-v1",
+        }
+
     def review_statistics(self) -> dict:
         output = mysql_command(
             self.mysql_container,
@@ -662,6 +671,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(self.review_tasks(params))
             elif parsed.path == "/api/baseokb/v1/scenario-proposals":
                 self.send_json(self.scenario_proposals(params))
+            elif parsed.path == "/api/baseokb/v1/llm/status":
+                self.send_json(self.llm_status())
             elif parsed.path == "/api/baseokb/v1/review-statistics":
                 self.send_json(self.review_statistics())
             elif parsed.path == "/api/baseokb/v1/import-history":
@@ -759,6 +770,21 @@ class Handler(BaseHTTPRequestHandler):
                     payload,
                     payload["actor"],
                     int(payload["expected_lock_version"]),
+                    self.mysql_username,
+                    self.mysql_password,
+                )
+                self.send_json(result, status=200)
+                return
+            elif command == "generate-scenario-proposal":
+                if not payload.get("request"):
+                    self.send_json({"error": "request is required"}, status=400)
+                    return
+                result = generate_proposal(
+                    self.mysql_container,
+                    self.mysql_database,
+                    self.snapshot_id,
+                    payload["request"],
+                    payload["actor"],
                     self.mysql_username,
                     self.mysql_password,
                 )

@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 MODULE_DIR = Path(__file__).resolve().parents[1]
-MIGRATIONS_DIR = MODULE_DIR / "migrations"
+MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
 DEFAULT_DSN = "root:@tcp(127.0.0.1:3306)/baseokb"
 MIGRATION_LEDGER_DDL = """CREATE TABLE IF NOT EXISTS baseokb_schema_migrations (
   version VARCHAR(64) PRIMARY KEY,

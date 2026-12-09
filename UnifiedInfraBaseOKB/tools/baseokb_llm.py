@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Generate audited BaseOKB scenario proposal drafts with an OpenAI-compatible API."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+from pathlib import Path
+
+from tools.baseokb_scenario_proposals import load_context, save_proposal
+from tools.mysql_console import quote
+
+PROMPT_VERSION = "baseokb-scenario-proposal-v1"
+
+SYSTEM_PROMPT = """You create BaseOKB fault scenario proposals.
+Return one JSON object only. Do not return Markdown or explanations.
+Allowed fields: scenario_id, base_scenario_id, name, description, involved_types, relation_ids.
+Use only type IDs and relation IDs from CONTEXT. Do not invent IDs or conditions.
+scenario_id must start with sc_. base_scenario_id must be null for a new scenario.
+Write name and description in Chinese. Keep the scenario specific and verifiable."""
+
+
+class LlmClient:
+    def __init__(self) -> None:
+        self.base_url = os.environ.get("BASEOKB_LLM_BASE_URL", "").rstrip("/")
+        self.api_key = os.environ.get("BASEOKB_LLM_API_KEY", "")
+        self.model = os.environ.get("BASEOKB_LLM_MODEL", "")
+
+    def available(self) -> bool:
+        return bool(self.base_url and self.api_key and self.model)
+
+    def complete(self, context: str, request: str) -> dict:
+        import httpx
+
+        response = httpx.post(
+            f"{self.base_url}/chat/completions",
+            headers={"Authorization": f"Bearer {self.api_key}"},
+            json={
+                "model": self.model,
+                "messages": [
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": f"CONTEXT\n{context}\n\nREQUEST\n{request}"},
+                ],
+                "temperature": 0,
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        result = response.json()
+        usage = result.get("usage") or {}
+        content = result["choices"][0]["message"]["content"]
+        return {
+            "content": content,
+            "usage": {
+                "total_tokens": usage.get("total_tokens"),
+                "prompt_tokens": usage.get("prompt_tokens"),
+                "completion_tokens": usage.get("completion_tokens"),
+            },
+        }
+
+
+def mysql(container: str, database: str, sql: str, username: str, password: str) -> str:
+    result = subprocess.run(
+        ["podman", "exec", "-i", container, "mysql", "--default-character-set=utf8mb4", f"-u{username}", f"-p{password}"],
+        input=f"USE `{database}`;\n{sql}",
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    errors = [line for line in result.stderr.splitlines() if "Using a password" not in line]
+    if result.returncode:
+        raise RuntimeError("\n".join(errors).strip())
+    return result.stdout
+
+
+def compact_context(context: dict) -> str:
+    lines = ["TYPES"]
+    lines.extend(sorted(context["types"]))
+    lines.append("")
+    lines.append("RELATIONS relation_id|type|from|to")
+    for relation_id, relation in sorted(context["relations"].items()):
+        lines.append(
+            f"{relation_id}|{relation['relation_type']}|{relation['from_type']}|{relation['to_type']}"
+        )
+    lines.append("")
+    lines.append("EXISTING_SCENARIOS")
+    lines.extend(sorted(context["scenario_ids"]))
+    return "\n".join(lines)
+
+
+def parse_draft(content: str) -> dict:
+    text = content.strip()
+    if text.startswith("```"):
+        text = text.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    return json.loads(text)
+
+
+def record_generation(
+    container: str,
+    database: str,
+    snapshot_id: str,
+    actor: str,
+    prompt: str,
+    output: str,
+    usage: dict,
+    model: str,
+    proposal_id: int | None,
+    error: str | None,
+    username: str,
+    password: str,
+) -> int:
+    prompt_hash = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+    output_hash = hashlib.sha256(output.encode("utf-8")).hexdigest()
+    sql = (
+        "INSERT INTO baseokb_llm_generations("
+        "snapshot_id,actor,prompt_version,model,context_sha256,output_sha256,prompt,output,proposal_id,"
+        "total_tokens,prompt_tokens,completion_tokens,error"
+        ") VALUES ("
+        f"{quote(snapshot_id)},{quote(actor)},{quote(PROMPT_VERSION)},{quote(model)},{quote(prompt_hash)},"
+        f"{quote(output_hash)},{quote(prompt)},{quote(output)},{proposal_id if proposal_id is not None else 'NULL'},"
+        f"{usage.get('total_tokens') or 'NULL'},{usage.get('prompt_tokens') or 'NULL'},"
+        f"{usage.get('completion_tokens') or 'NULL'},{quote(error)});\n"
+        "SELECT LAST_INSERT_ID();"
+    )
+    output_result = mysql(container, database, sql, username, password)
+    lines = [line for line in output_result.splitlines() if line and line != "LAST_INSERT_ID()"]
+    if not lines:
+        raise RuntimeError("LLM generation insert did not return generation_id")
+    return int(lines[-1])
+
+
+def generate_proposal(
+    container: str,
+    database: str,
+    snapshot_id: str,
+    request: str,
+    actor: str,
+    username: str,
+    password: str,
+    client: LlmClient | None = None,
+) -> dict:
+    if not request.strip():
+        raise ValueError("request is required")
+    if not client:
+        client = LlmClient()
+    if not client.available():
+        raise RuntimeError("LLM is not configured")
+
+    context = load_context(container, database, snapshot_id, username, password)
+    prompt = compact_context(context)
+    output = ""
+    usage: dict = {}
+    proposal_id = None
+    error = None
+    try:
+        result = client.complete(prompt, request)
+        output = result["content"]
+        usage = result["usage"]
+        payload = parse_draft(output)
+        payload["origin"] = "ai"
+        saved = save_proposal(
+            container,
+            database,
+            snapshot_id,
+            payload,
+            actor,
+            username,
+            password,
+        )
+        proposal_id = saved["proposal_id"]
+        return {
+            "status": "generated",
+            "generation_id": record_generation(
+                container, database, snapshot_id, actor, prompt, output, usage,
+                client.model, proposal_id, None, username, password,
+            ),
+            **saved,
+        }
+    except Exception as exc:
+        error = str(exc)
+        record_generation(
+            container, database, snapshot_id, actor, prompt, output, usage,
+            client.model, proposal_id, error, username, password,
+        )
+        raise

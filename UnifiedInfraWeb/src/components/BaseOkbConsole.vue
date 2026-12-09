@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Refresh } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
-import type { BaseOkbOverview } from '../api/baseokb'
+import type { BaseOkbLlmStatus, BaseOkbOverview } from '../api/baseokb'
 import type { BaseOkbExportManifest, BaseOkbImportSnapshot, BaseOkbReviewStatistics } from '../api/baseokb'
 import type { BaseOkbRelation, BaseOkbRule, BaseOkbScenario, BaseOkbType } from '../api/baseokb'
 import type { BaseOkbFamily, BaseOkbReviewEvent, BaseOkbScenarioProposal } from '../api/baseokb'
@@ -78,6 +78,9 @@ const proposalValidation = ref<{ status: string; errors: string[]; warnings: str
   errors: [],
   warnings: [],
 })
+const proposalRequest = ref('')
+const llmStatus = ref<BaseOkbLlmStatus | null>(null)
+const llmGenerating = ref(false)
 
 const scenarioFilters = ref({ q: '' })
 const scenarioPage = ref({ limit: 20, offset: 0 })
@@ -216,6 +219,14 @@ async function loadScenarioProposals() {
   }
 }
 
+async function loadLlmStatus() {
+  try {
+    llmStatus.value = await baseOkbApi.llmStatus()
+  } catch {
+    llmStatus.value = null
+  }
+}
+
 function resetProposalForm() {
   proposalForm.value = {
     proposal_id: 0,
@@ -320,6 +331,46 @@ async function submitProposalForReview() {
     proposalError.value = error instanceof Error ? error.message : String(error)
   } finally {
     proposalSaving.value = false
+  }
+}
+
+async function generateProposal() {
+  if (!proposalActor.value) {
+    proposalError.value = '请先选择创建人。'
+    return
+  }
+  if (!proposalRequest.value.trim()) {
+    proposalError.value = '请描述要创建或调整的场景。'
+    return
+  }
+  llmGenerating.value = true
+  proposalError.value = ''
+  try {
+    const result = await baseOkbApi.generateScenarioProposal({
+      request: proposalRequest.value.trim(),
+      actor: proposalActor.value,
+      idempotency_key: `scenario-proposal:generate:${Date.now()}`,
+    })
+    proposalForm.value = {
+      proposal_id: result.proposal_id,
+      base_scenario_id: result.proposal?.base_scenario_id ?? '',
+      scenario_id: result.proposal?.scenario_id ?? '',
+      name: result.proposal?.name ?? '',
+      description: result.proposal?.description ?? '',
+      involved_types: (result.proposal?.involved_types ?? []).join(', '),
+      relation_ids: (result.proposal?.relation_ids ?? []).join(', '),
+      lock_version: Number(result.lock_version ?? 1),
+    }
+    proposalValidation.value = {
+      status: result.validation_status,
+      errors: result.errors ?? [],
+      warnings: result.warnings ?? [],
+    }
+    await loadScenarioProposals()
+  } catch (error) {
+    proposalError.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    llmGenerating.value = false
   }
 }
 
@@ -599,6 +650,7 @@ watch(() => props.page, () => {
   if (props.page === 'baseokb:scenario-proposals') {
     void loadReviewers()
     void loadScenarioProposals()
+    void loadLlmStatus()
   }
   if (props.page === 'baseokb:scenarios') void loadScenarios()
   if (props.page === 'baseokb:relations') void loadRelations()
@@ -611,6 +663,7 @@ onMounted(() => {
   if (props.page === 'baseokb:scenario-proposals') {
     void loadReviewers()
     void loadScenarioProposals()
+    void loadLlmStatus()
   }
   if (props.page === 'baseokb:scenarios') void loadScenarios()
   if (props.page === 'baseokb:relations') void loadRelations()
@@ -904,6 +957,13 @@ watch(() => props.page, async value => {
                 <el-option v-for="reviewer in familyReviewers" :key="`reviewer-${reviewer}`" :label="reviewer" :value="reviewer" />
               </el-select>
               <el-button @click="resetProposalForm">新建提案</el-button>
+            </div>
+            <div class="baseokb-llm-panel">
+              <el-input v-model="proposalRequest" type="textarea" :rows="3" placeholder="描述场景，例如：机柜掉电导致网络设备端口 Down，并说明服务器网口 CRC 是否独立" />
+              <div>
+                <el-button :disabled="!llmStatus?.available" :loading="llmGenerating" @click="generateProposal">AI 生成草稿</el-button>
+                <span class="muted">{{ llmStatus?.available ? `模型 ${llmStatus.model} · ${llmStatus.prompt_version}` : '模型未配置，可手工创建提案' }}</span>
+              </div>
             </div>
             <div class="baseokb-proposal-form">
               <el-input v-model="proposalForm.scenario_id" placeholder="scenario_id，例如 sc_rack_power_and_link" />
