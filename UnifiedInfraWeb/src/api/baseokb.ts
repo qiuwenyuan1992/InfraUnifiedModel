@@ -319,7 +319,15 @@ export const baseOkbApi = {
     subject_id: String(payload.proposal_id),
     ...payload,
   }),
-  generateScenarioProposal: (payload: { request: string; actor: string; idempotency_key: string }) =>
+  generateScenarioProposal: (payload: {
+    request: string
+    actor: string
+    idempotency_key: string
+    current_draft?: BaseOkbScenarioProposalDraft & {
+      proposal_id?: number
+      lock_version?: number
+    }
+  }) =>
     post<BaseOkbScenarioProposalSaveResult>('/reviews', {
       action: 'generate-scenario-proposal',
       subject_type: 'scenario_proposal',

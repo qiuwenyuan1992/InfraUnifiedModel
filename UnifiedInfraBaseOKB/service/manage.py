@@ -784,6 +784,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.mysql_database,
                     self.snapshot_id,
                     payload["request"],
+                    payload.get("current_draft"),
                     payload["actor"],
                     self.mysql_username,
                     self.mysql_password,

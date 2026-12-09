@@ -84,7 +84,10 @@ h2 { font-size: 16px; font-weight: 600; margin: 0 0 7px; } h3 { font-size: 14px;
 .baseokb-proposal-form { display: grid; gap: 12px; margin: 16px 0; }
 .baseokb-proposal-form > .el-button, .baseokb-proposal-form > div { display: flex; gap: 10px; align-items: center; }
 .baseokb-llm-panel { display: grid; gap: 10px; margin-bottom: 14px; }
-.baseokb-llm-panel > div { display: flex; gap: 12px; align-items: center; }
+.baseokb-llm-panel > div:not(.baseokb-llm-messages) { display: flex; gap: 12px; align-items: center; }
+.baseokb-llm-messages { display: grid; gap: 8px; max-height: 180px; overflow-y: auto; }
+.baseokb-llm-message { border: 1px solid #e4e9f2; border-radius: 8px; padding: 8px 10px; font-size: 12px; }
+.baseokb-llm-message.assistant { background: #f6f8fc; }
 .baseokb-review-events { border-left: 2px solid #e4e9f2; padding-left: 14px; display: grid; gap: 12px; }
 .baseokb-review-event b { margin-right: 10px; }
 .baseokb-review-event span { color: #65738a; font-size: 11px; margin-right: 10px; }

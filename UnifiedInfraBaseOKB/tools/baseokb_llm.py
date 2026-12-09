@@ -9,7 +9,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from tools.baseokb_scenario_proposals import load_context, save_proposal
+from tools.baseokb_scenario_proposals import load_context, save_proposal, update_proposal
 from tools.mysql_console import quote
 
 PROMPT_VERSION = "baseokb-scenario-proposal-v1"
@@ -31,7 +31,7 @@ class LlmClient:
     def available(self) -> bool:
         return bool(self.base_url and self.api_key and self.model)
 
-    def complete(self, context: str, request: str) -> dict:
+    def complete(self, context: str, request: str, current_draft: str = "") -> dict:
         import httpx
 
         response = httpx.post(
@@ -41,7 +41,7 @@ class LlmClient:
                 "model": self.model,
                 "messages": [
                     {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": f"CONTEXT\n{context}\n\nREQUEST\n{request}"},
+                    {"role": "user", "content": f"CONTEXT\n{context}\n\nCURRENT_DRAFT\n{current_draft or '(none)'}\n\nUSER_REQUEST\n{request}"},
                 ],
                 "temperature": 0,
             },
@@ -136,6 +136,7 @@ def generate_proposal(
     database: str,
     snapshot_id: str,
     request: str,
+    current_draft: dict | None,
     actor: str,
     username: str,
     password: str,
@@ -155,20 +156,33 @@ def generate_proposal(
     proposal_id = None
     error = None
     try:
-        result = client.complete(prompt, request)
+        result = client.complete(prompt, request, json.dumps(current_draft or {}, ensure_ascii=False, sort_keys=True))
         output = result["content"]
         usage = result["usage"]
         payload = parse_draft(output)
         payload["origin"] = "ai"
-        saved = save_proposal(
-            container,
-            database,
-            snapshot_id,
-            payload,
-            actor,
-            username,
-            password,
-        )
+        if current_draft and current_draft.get("proposal_id"):
+            saved = update_proposal(
+                container,
+                database,
+                snapshot_id,
+                int(current_draft["proposal_id"]),
+                payload,
+                actor,
+                int(current_draft["lock_version"]),
+                username,
+                password,
+            )
+        else:
+            saved = save_proposal(
+                container,
+                database,
+                snapshot_id,
+                payload,
+                actor,
+                username,
+                password,
+            )
         proposal_id = saved["proposal_id"]
         return {
             "status": "generated",

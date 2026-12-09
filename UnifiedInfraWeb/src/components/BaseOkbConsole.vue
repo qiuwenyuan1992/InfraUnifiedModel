@@ -81,6 +81,7 @@ const proposalValidation = ref<{ status: string; errors: string[]; warnings: str
 const proposalRequest = ref('')
 const llmStatus = ref<BaseOkbLlmStatus | null>(null)
 const llmGenerating = ref(false)
+const proposalMessages = ref<{ role: 'user' | 'assistant'; content: string }[]>([])
 
 const scenarioFilters = ref({ q: '' })
 const scenarioPage = ref({ limit: 20, offset: 0 })
@@ -346,10 +347,18 @@ async function generateProposal() {
   llmGenerating.value = true
   proposalError.value = ''
   try {
+    const draft = proposalForm.value.proposal_id
+      ? {
+          ...proposalDraft(),
+          proposal_id: proposalForm.value.proposal_id,
+          lock_version: proposalForm.value.lock_version,
+        }
+      : undefined
     const result = await baseOkbApi.generateScenarioProposal({
       request: proposalRequest.value.trim(),
       actor: proposalActor.value,
       idempotency_key: `scenario-proposal:generate:${Date.now()}`,
+      current_draft: draft,
     })
     proposalForm.value = {
       proposal_id: result.proposal_id,
@@ -367,6 +376,11 @@ async function generateProposal() {
       warnings: result.warnings ?? [],
     }
     await loadScenarioProposals()
+    proposalMessages.value.push(
+      { role: 'user', content: proposalRequest.value.trim() },
+      { role: 'assistant', content: `已生成并校验草稿 ${result.proposal?.scenario_id ?? ''}，状态：${result.validation_status}` },
+    )
+    proposalRequest.value = ''
   } catch (error) {
     proposalError.value = error instanceof Error ? error.message : String(error)
   } finally {
@@ -959,7 +973,12 @@ watch(() => props.page, async value => {
               <el-button @click="resetProposalForm">新建提案</el-button>
             </div>
             <div class="baseokb-llm-panel">
-              <el-input v-model="proposalRequest" type="textarea" :rows="3" placeholder="描述场景，例如：机柜掉电导致网络设备端口 Down，并说明服务器网口 CRC 是否独立" />
+              <div v-if="proposalMessages.length" class="baseokb-llm-messages">
+                <div v-for="(message, index) in proposalMessages" :key="index" :class="`baseokb-llm-message ${message.role}`">
+                  {{ message.content }}
+                </div>
+              </div>
+              <el-input v-model="proposalRequest" type="textarea" :rows="3" placeholder="继续描述或调整场景，例如：把范围限定到机柜双路掉电，服务器 CRC 独立处理" />
               <div>
                 <el-button :disabled="!llmStatus?.available" :loading="llmGenerating" @click="generateProposal">AI 生成草稿</el-button>
                 <span class="muted">{{ llmStatus?.available ? `模型 ${llmStatus.model} · ${llmStatus.prompt_version}` : '模型未配置，可手工创建提案' }}</span>
