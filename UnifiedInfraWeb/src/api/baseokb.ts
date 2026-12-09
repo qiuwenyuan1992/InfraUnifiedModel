@@ -33,6 +33,12 @@ export interface BaseOkbRule {
   family_type: string
   l2_type: string
   l2_name: string
+  semantic_role: string
+  scenario_ids: string[]
+  relation_ids: string[]
+  relation_conditions: string[]
+  evidence_basis: string
+  incident_support_count: number
   raw_ref: string
 }
 
@@ -81,6 +87,7 @@ export interface BaseOkbFamily {
   confidence: 'low' | 'medium' | 'high'
   review_status: 'active' | 'pending' | 'inactive' | 'blocked'
   candidate_types: string[]
+  l2_types: string[]
   example_rules: string[]
   review_order: number
   review_task?: {
@@ -224,7 +231,7 @@ export const baseOkbApi = {
     request<Page<BaseOkbType>>('/types', query),
   rules: (query: { q?: string; domain?: string; l2_type?: string; enabled?: string; limit: number; offset: number }) =>
     request<Page<BaseOkbRule>>('/rules', query),
-  families: (query: { q?: string; domain?: string; review_status?: string; confidence?: string; limit: number; offset: number }) =>
+  families: (query: { q?: string; domain?: string; review_status?: string; confidence?: string; l2_type?: string; limit: number; offset: number }) =>
     request<Page<BaseOkbFamily>>('/families', query),
   scenarios: (query: { q?: string; limit: number; offset: number }) =>
     request<Page<BaseOkbScenario>>('/scenarios', query),

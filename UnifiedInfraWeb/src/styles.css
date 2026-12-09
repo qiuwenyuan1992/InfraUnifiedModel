@@ -43,6 +43,9 @@ nav button.active { background: #3479df25; color: #83b3ff; }
 .baseokb-layer-graph { height: 500px; width: 100%; border: 1px solid #e5ebf2; border-radius: 10px; background: #fbfcff; }
 .baseokb-family-detail p { margin: 0 0 8px; line-height: 1.7; }
 .baseokb-family-detail p:last-child { margin-bottom: 0; }
+.baseokb-rule-detail { display: grid; gap: 6px; padding: 4px 0; }
+.baseokb-rule-detail p { margin: 0; line-height: 1.7; }
+.baseokb-rule-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .baseokb-sort { width: 150px; }
 .sidebar-foot { margin-top: auto; padding: 18px 12px 0; border-top: 1px solid #ffffff0d; font-size: 12px; }
 .sidebar-foot p { color: #778ba7; line-height: 1.9; margin-bottom: 0; font-size: 11px; }

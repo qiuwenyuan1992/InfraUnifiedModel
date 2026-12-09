@@ -42,7 +42,7 @@ const ruleTotal = ref(0)
 const ruleLoading = ref(false)
 const ruleError = ref('')
 
-const familyFilters = ref({ q: '', domain: '', review_status: '', confidence: '' })
+const familyFilters = ref({ q: '', domain: '', review_status: '', confidence: '', l2_type: '' })
 const familyPage = ref({ limit: 20, offset: 0 })
 const familyRows = ref<BaseOkbFamily[]>([])
 const familyTotal = ref(0)
@@ -52,9 +52,9 @@ const familySort = ref('review_order')
 const familyReviewError = ref('')
 const familyReviewers = ref<string[]>([])
 const familyReviewActor = ref('')
-const familyReviewRationale = ref('')
-const familyReviewEvidence = ref('')
 const familyReviewEvents = ref<BaseOkbReviewEvent[]>([])
+const familyReviewEventsKey = ref('')
+const familyReviewDrafts = ref(new Map<string, { rationale: string; evidence: string }>())
 
 const scenarioFilters = ref({ q: '' })
 const scenarioPage = ref({ limit: 20, offset: 0 })
@@ -215,11 +215,12 @@ async function transitionFamilyReview(row: BaseOkbFamily, eventType: 'started' |
     return
   }
   familyReviewError.value = ''
+  const draft = familyReviewDrafts.value.get(row.family_type) ?? { rationale: '', evidence: '' }
+  if (['rejected', 'blocked', 'reopened'].includes(eventType) && !draft.rationale.trim()) {
+    familyReviewError.value = '驳回、阻断和重开必须填写审核意见。'
+    return
+  }
   try {
-    if (['rejected', 'blocked', 'reopened'].includes(eventType) && !familyReviewRationale.value.trim()) {
-      familyReviewError.value = '驳回、阻断和重开必须填写审核意见。'
-      return
-    }
     await baseOkbApi.transitionReview({
       subject_type: 'family',
       subject_id: row.family_type,
@@ -227,10 +228,11 @@ async function transitionFamilyReview(row: BaseOkbFamily, eventType: 'started' |
       event_type: eventType,
       expected_lock_version: row.review_task.lock_version,
       idempotency_key: `family:${row.family_type}:${eventType}:${row.review_task.lock_version}`,
-      rationale: familyReviewRationale.value.trim() || eventType,
-      evidence_refs: familyReviewEvidence.value.trim(),
+      rationale: draft.rationale.trim() || eventType,
+      evidence_refs: draft.evidence.trim(),
     })
     await loadFamilies()
+    familyReviewDrafts.value.set(row.family_type, { rationale: '', evidence: '' })
     await loadReviewEvents(row)
   } catch (error) {
     familyReviewError.value = error instanceof Error ? error.message : String(error)
@@ -238,10 +240,17 @@ async function transitionFamilyReview(row: BaseOkbFamily, eventType: 'started' |
 }
 
 function openFamilyReview(row: BaseOkbFamily) {
-  familyReviewRationale.value = ''
-  familyReviewEvidence.value = ''
+  familyReviewEventsKey.value = row.family_type
   familyReviewEvents.value = []
   void loadReviewEvents(row)
+}
+
+function familyReviewDraft(row: BaseOkbFamily) {
+  return familyReviewDrafts.value.get(row.family_type) ?? { rationale: '', evidence: '' }
+}
+
+function updateFamilyReviewDraft(row: BaseOkbFamily, field: 'rationale' | 'evidence', value: string) {
+  familyReviewDrafts.value.set(row.family_type, { ...familyReviewDraft(row), [field]: value })
 }
 
 async function loadScenarios() {
@@ -283,6 +292,31 @@ function showRulesForType(l2Type: string) {
   ruleFilters.value.l2_type = l2Type
   rulePage.value.offset = 0
   emit('navigate', 'baseokb:rules')
+}
+
+function showFamiliesForL2Type(l2Type: string) {
+  familyFilters.value.q = ''
+  familyFilters.value.l2_type = l2Type
+  familyFilters.value.domain = ''
+  familyFilters.value.review_status = ''
+  familyFilters.value.confidence = ''
+  familyPage.value.offset = 0
+  emit('navigate', 'baseokb:families')
+}
+
+function showScenario(scenarioId: string) {
+  scenarioFilters.value.q = scenarioId
+  scenarioPage.value.offset = 0
+  selectedScenarioId.value = scenarioId
+  emit('navigate', 'baseokb:scenarios')
+}
+
+function showRelation(relationId: string) {
+  relationFilters.value.q = relationId
+  relationFilters.value.relation_type = ''
+  relationFilters.value.propagation_kind = ''
+  relationPage.value.offset = 0
+  emit('navigate', 'baseokb:relations')
 }
 
 function setScenarioChartOption(chart: echarts.ECharts, detail: BaseOkbScenario) {
@@ -585,6 +619,25 @@ watch(() => props.page, async value => {
           <el-table-column prop="candidate_fault_type" label="candidate" min-width="190" show-overflow-tooltip />
           <el-table-column prop="family_type" label="family" min-width="200" show-overflow-tooltip />
           <el-table-column prop="l2_type" label="L2" min-width="230" show-overflow-tooltip />
+          <el-table-column type="expand">
+            <template #default="{ row }">
+              <div class="baseokb-rule-detail">
+                <p><b>source_rule_id：</b>{{ row.source_rule_id }}</p>
+                <p><b>channel：</b>{{ row.channel }}</p>
+                <p><b>semantic_role：</b>{{ row.semantic_role }}</p>
+                <p><b>evidence_basis：</b>{{ row.evidence_basis }} · incident_support={{ row.incident_support_count }}</p>
+                <p><b>场景：</b>{{ row.scenario_ids.join(' | ') || '—' }}</p>
+                <p><b>关系：</b>{{ row.relation_ids.join(' | ') || '—' }}</p>
+                <p><b>条件：</b>{{ row.relation_conditions.join(' | ') || '—' }}</p>
+                <p><b>raw_ref：</b>{{ row.raw_ref }}</p>
+                <div class="baseokb-rule-actions">
+                  <el-button link type="primary" @click="showFamiliesForL2Type(row.l2_type)">查看 L2 Family</el-button>
+                  <el-button v-for="scenarioId in row.scenario_ids" :key="scenarioId" link type="primary" @click="showScenario(scenarioId)">场景 {{ scenarioId }}</el-button>
+                  <el-button v-for="relationId in row.relation_ids" :key="relationId" link type="primary" @click="showRelation(relationId)">关系 {{ relationId }}</el-button>
+                </div>
+              </div>
+            </template>
+          </el-table-column>
           <template #empty><el-empty description="暂无规则" :image-size="60" /></template>
         </el-table>
         <div class="pagination">
@@ -599,6 +652,7 @@ watch(() => props.page, async value => {
       <template v-else-if="page === 'baseokb:families'">
         <div class="filters">
           <el-input v-model="familyFilters.q" placeholder="搜索 family / candidate / 描述 / 判别条件" clearable @keyup.enter="familyPage.offset = 0; loadFamilies()" />
+          <el-input v-model="familyFilters.l2_type" placeholder="按 L2 类型过滤" clearable @keyup.enter="familyPage.offset = 0; loadFamilies()" />
           <el-select v-model="familyFilters.domain" clearable placeholder="全部来源域" @change="familyPage.offset = 0; loadFamilies()">
             <el-option label="server" value="server" />
             <el-option label="network" value="network" />
@@ -660,11 +714,11 @@ watch(() => props.page, async value => {
                 <p><b>示例规则：</b>{{ row.example_rules.join(' | ') }}</p>
                 <p class="muted">review_status 是结构基线状态；流程状态来自 MySQL 审核事件，审核通过不改变知识结构。</p>
                 <div class="baseokb-review-inputs">
-                  <el-input v-model="familyReviewRationale" placeholder="审核意见（驳回 / 阻断 / 重开必填）" clearable />
-                  <el-input v-model="familyReviewEvidence" placeholder="证据或说明，选填" clearable />
+                  <el-input :model-value="familyReviewDraft(row).rationale" placeholder="审核意见（驳回 / 阻断 / 重开必填）" clearable @update:model-value="(value: string | number) => updateFamilyReviewDraft(row, 'rationale', String(value))" />
+                  <el-input :model-value="familyReviewDraft(row).evidence" placeholder="证据或说明，选填" clearable @update:model-value="(value: string | number) => updateFamilyReviewDraft(row, 'evidence', String(value))" />
                   <el-button @click="openFamilyReview(row)">查看时间线</el-button>
                 </div>
-                <div v-if="familyReviewEvents.length" class="baseokb-review-events">
+                <div v-if="familyReviewEventsKey === row.family_type && familyReviewEvents.length" class="baseokb-review-events">
                   <div v-for="event in familyReviewEvents" :key="event.review_event_id" class="baseokb-review-event">
                     <b>{{ event.event_type }}</b><span>{{ event.actor }}</span><span>{{ event.created_at }}</span>
                     <p>{{ event.rationale }}</p>

@@ -96,23 +96,28 @@ class Repository:
                 row[key] = int(row[key])
 
         self.rules = self.tabular(
-            "SELECT record_uid,source_rule_id,rule_name,domain,channel,enabled,candidate_fault_type,family_type,l2_type,raw_ref "
+            "SELECT record_uid,source_rule_id,rule_name,domain,channel,enabled,candidate_fault_type,family_type,l2_type,semantic_role,scenario_ids,relation_ids,relation_conditions,evidence_basis,incident_support_count,raw_ref "
             f"FROM baseokb_alert_rules WHERE snapshot_id={snapshot} ORDER BY record_uid;",
-            ["record_uid", "source_rule_id", "rule_name", "domain", "channel", "enabled", "candidate_fault_type", "family_type", "l2_type", "raw_ref"],
+            ["record_uid", "source_rule_id", "rule_name", "domain", "channel", "enabled", "candidate_fault_type", "family_type", "l2_type", "semantic_role", "scenario_ids", "relation_ids", "relation_conditions", "evidence_basis", "incident_support_count", "raw_ref"],
         )
         for row in self.rules:
             row["enabled"] = row["enabled"] == "1"
+            row["incident_support_count"] = int(row["incident_support_count"])
+            for key in ("scenario_ids", "relation_ids", "relation_conditions"):
+                row[key] = row[key].split("|") if row[key] else []
 
         families = self.tabular(
             "SELECT f.domain,f.family_type,f.family_name,f.fault_description,f.discriminator,f.rule_count,f.enabled_count,f.max_severity_normalized,f.confidence,f.review_status,f.candidate_types,f.example_rules,f.review_order,"
+            "(SELECT GROUP_CONCAT(DISTINCT c.l2_type ORDER BY c.l2_type SEPARATOR '|') FROM baseokb_candidates c WHERE c.snapshot_id=f.snapshot_id AND c.family_type=f.family_type AND c.l2_type IS NOT NULL) AS l2_types,"
             "t.review_task_id,t.assigned_reviewer,t.state,t.lock_version "
             "FROM baseokb_families f LEFT JOIN baseokb_review_tasks t ON t.snapshot_id=f.snapshot_id AND t.subject_type='family' AND t.subject_id=f.family_type "
             f"WHERE f.snapshot_id={snapshot} ORDER BY f.domain,f.review_order,f.family_type;",
-            ["domain", "family_type", "family_name", "fault_description", "discriminator", "rule_count", "enabled_count", "max_severity_normalized", "confidence", "review_status", "candidate_types", "example_rules", "review_order", "review_task_id", "assigned_reviewer", "state", "lock_version"],
+            ["domain", "family_type", "family_name", "fault_description", "discriminator", "rule_count", "enabled_count", "max_severity_normalized", "confidence", "review_status", "candidate_types", "example_rules", "review_order", "l2_types", "review_task_id", "assigned_reviewer", "state", "lock_version"],
         )
         for row in families:
             row["candidate_types"] = row["candidate_types"].split("|") if row["candidate_types"] else []
             row["example_rules"] = row["example_rules"].split("|") if row["example_rules"] else []
+            row["l2_types"] = row["l2_types"].split("|") if row["l2_types"] and row["l2_types"] != "NULL" else []
             row["rule_count"] = int(row["rule_count"])
             row["enabled_count"] = int(row["enabled_count"])
             row["review_order"] = int(row["review_order"])
@@ -229,6 +234,12 @@ class Repository:
                 "family_type": row["family_type"],
                 "l2_type": row["l2_type"],
                 "l2_name": row["l2_name"],
+                "semantic_role": row["semantic_role"],
+                "scenario_ids": row["scenario_ids"].split("|") if row["scenario_ids"] else [],
+                "relation_ids": row["relation_ids"].split("|") if row["relation_ids"] else [],
+                "relation_conditions": row["relation_conditions"].split("|") if row["relation_conditions"] else [],
+                "evidence_basis": row["evidence_basis"],
+                "incident_support_count": int(row["incident_support_count"]),
                 "raw_ref": row["raw_ref"],
             })
 
@@ -250,6 +261,17 @@ class Repository:
                     "review_order": int(row["review_order"]),
                 })
         self.families.sort(key=lambda row: (row["domain"], row["review_order"]))
+        candidate_l2_types = {
+            row["candidate_fault_type"]: row["l2_type"]
+            for row in load_csv(REVIEW_DIR / "l2_candidate_mapping_draft.csv")
+            if row["l2_type"]
+        }
+        for family in self.families:
+            family["l2_types"] = sorted({
+                candidate_l2_types[candidate]
+                for candidate in family["candidate_types"]
+                if candidate in candidate_l2_types
+            })
 
         scenario_relation_rows = load_json(MODEL_DIR / "scenario_relations.json")["relations"]
         scenario_relations: dict[str, list[str]] = defaultdict(list)
@@ -383,6 +405,7 @@ def filter_families(repo: Repository, params: dict) -> list[dict]:
     domain = params.get("domain", [""])[0]
     review_status = params.get("review_status", [""])[0]
     confidence = params.get("confidence", [""])[0]
+    l2_type = params.get("l2_type", [""])[0]
     result = repo.families
     if q:
         result = [
@@ -397,6 +420,8 @@ def filter_families(repo: Repository, params: dict) -> list[dict]:
         result = [row for row in result if row["review_status"] == review_status]
     if confidence:
         result = [row for row in result if row["confidence"] == confidence]
+    if l2_type:
+        result = [row for row in result if l2_type in row["l2_types"]]
     return result
 
 

@@ -60,6 +60,19 @@ class ServerTest(unittest.TestCase):
         self.assertGreater(rules["total"], 0)
         self.assertTrue(all(row["l2_type"] == l2_type for row in rules["rows"]))
 
+    def test_rule_lineage_fields(self):
+        result = self.get("/api/baseokb/v1/rules?limit=1")
+        row = result["rows"][0]
+        for key in (
+            "semantic_role", "scenario_ids", "relation_ids", "relation_conditions",
+            "evidence_basis", "incident_support_count", "raw_ref",
+        ):
+            self.assertIn(key, row)
+        self.assertIsInstance(row["scenario_ids"], list)
+        self.assertIsInstance(row["relation_ids"], list)
+        self.assertIsInstance(row["relation_conditions"], list)
+        self.assertIsInstance(row["incident_support_count"], int)
+
     def test_relations_filter(self):
         result = self.get("/api/baseokb/v1/relations?relation_type=trigger&limit=200")
         self.assertEqual(result["total"], 41)
@@ -93,6 +106,11 @@ class ServerTest(unittest.TestCase):
         high = self.get("/api/baseokb/v1/families?confidence=high&domain=server&limit=200")
         self.assertGreater(high["total"], 0)
         self.assertTrue(all(row["confidence"] == "high" and row["domain"] == "server" for row in high["rows"]))
+
+    def test_families_filter_by_l2_type(self):
+        result = self.get("/api/baseokb/v1/families?l2_type=infra.network.link_failure&limit=200")
+        self.assertGreater(result["total"], 0)
+        self.assertTrue(all("infra.network.link_failure" in row["l2_types"] for row in result["rows"]))
 
     def test_scenario_trigger_chains(self):
         result = self.get("/api/baseokb/v1/scenarios?limit=200")
