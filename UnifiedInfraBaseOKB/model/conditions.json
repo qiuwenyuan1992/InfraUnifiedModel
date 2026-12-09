@@ -1,0 +1,763 @@
+{
+  "schema": "baseokb.l2.conditions/v1",
+  "model_version": "l2_draft_v0.1",
+  "conditions": [
+    {
+      "condition_id": "accelerator_function_impacted",
+      "condition_type": "state",
+      "evidence_required": [
+        "accelerator_runtime_status",
+        "device_error_logs"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "affected_prefix_or_destination",
+      "condition_type": "scope",
+      "evidence_required": [
+        "forwarding_table_diff",
+        "affected_prefix_list"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "all_channels_down",
+      "condition_type": "aggregation",
+      "evidence_required": [
+        "channel_inventory",
+        "path_status",
+        "multi_probe_results"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "array_redundancy_exhausted",
+      "condition_type": "aggregation",
+      "evidence_required": [
+        "raid_member_state",
+        "raid_layout"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "battery_health_below_threshold",
+      "condition_type": "state",
+      "evidence_required": [
+        "battery_health_below_threshold"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "battery_runtime_exhausted",
+      "condition_type": "state",
+      "evidence_required": [
+        "ups_battery_runtime",
+        "outage_duration"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "bfd_monitoring_binding",
+      "condition_type": "topology",
+      "evidence_required": [
+        "bfd_session_config",
+        "protocol_session_binding"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "capacity_below_runtime_requirement",
+      "condition_type": "state",
+      "evidence_required": [
+        "capacity_below_runtime_requirement"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "capacity_near_limit",
+      "condition_type": "state",
+      "evidence_required": [
+        "capacity_near_limit"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "channel_quality_threshold_exceeded",
+      "condition_type": "state",
+      "evidence_required": [
+        "channel_quality_metrics",
+        "sla_threshold"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "cooling_capacity_insufficient",
+      "condition_type": "state",
+      "evidence_required": [
+        "cooling_capacity_insufficient"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "cooling_redundancy_exhausted",
+      "condition_type": "aggregation",
+      "evidence_required": [
+        "cooling_members_state",
+        "cooling_topology"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "degrade_worsening",
+      "condition_type": "trend",
+      "evidence_required": [
+        "degrade_worsening"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "device_fed_by_pdu",
+      "condition_type": "topology",
+      "evidence_required": [
+        "rack_pdu_topology",
+        "server_pdu_mapping"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "device_has_redundant_feeds",
+      "condition_type": "topology",
+      "evidence_required": [
+        "device_power_input_count",
+        "remaining_power_feed_status"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "dual_pdu_fed_by_this_ups",
+      "condition_type": "topology",
+      "evidence_required": [
+        "power_topology",
+        "ups_pdu_mapping"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "dual_power_path_unavailable",
+      "condition_type": "aggregation",
+      "evidence_required": [
+        "pdu_a_state",
+        "pdu_b_state",
+        "rack_pdu_topology"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "ecc_rate_growth",
+      "condition_type": "trend",
+      "evidence_required": [
+        "ecc_rate_growth"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "enclosure_member_access_loss",
+      "condition_type": "aggregation",
+      "evidence_required": [
+        "enclosure_member_status",
+        "storage_access_probe"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "failure_indicator_worsening",
+      "condition_type": "trend",
+      "evidence_required": [
+        "smart_indicator_trend",
+        "media_error_trend"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "flapping_sustained",
+      "condition_type": "state",
+      "evidence_required": [
+        "flapping_sustained"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "forwarding_loss_confirmed",
+      "condition_type": "evidence",
+      "evidence_required": [
+        "packet_loss_metrics",
+        "probe_results"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "forwarding_path_affected",
+      "condition_type": "topology",
+      "evidence_required": [
+        "forwarding_path_affected"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "fuel_below_runtime_requirement",
+      "condition_type": "state",
+      "evidence_required": [
+        "fuel_below_runtime_requirement"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "ha_failover_failed_or_both_nodes_unavailable",
+      "condition_type": "state",
+      "evidence_required": [
+        "ha_status",
+        "firewall_node_status"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "health_declining",
+      "condition_type": "trend",
+      "evidence_required": [
+        "health_declining"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "in_channel_path",
+      "condition_type": "topology",
+      "evidence_required": [
+        "channel_path_topology"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "independent_data_plane_or_multi_probe_failure",
+      "condition_type": "evidence",
+      "evidence_required": [
+        "probe_results",
+        "data_plane_metrics"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "interconnect_failure_threshold",
+      "condition_type": "state",
+      "evidence_required": [
+        "interconnect_error_counters",
+        "link_training_status"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "interconnect_redundancy_exhausted",
+      "condition_type": "aggregation",
+      "evidence_required": [
+        "interconnect_topology",
+        "interconnect_port_status"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "leakage_near_power_path",
+      "condition_type": "topology",
+      "evidence_required": [
+        "leakage_location",
+        "power_path_topology"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "leakage_protection_failed",
+      "condition_type": "state",
+      "evidence_required": [
+        "leakage_protection_action"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "loss_rate_severe",
+      "condition_type": "state",
+      "evidence_required": [
+        "loss_rate_severe"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "management_plane_only",
+      "condition_type": "scope",
+      "evidence_required": [
+        "management_plane_only"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "media_error_growth",
+      "condition_type": "trend",
+      "evidence_required": [
+        "media_error_growth"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "member_link_blocked",
+      "condition_type": "state",
+      "evidence_required": [
+        "member_link_blocked"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "nat_dependency",
+      "condition_type": "topology",
+      "evidence_required": [
+        "channel_nat_binding"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "node_is_same_device",
+      "condition_type": "topology",
+      "evidence_required": [
+        "inventory",
+        "power_object_mapping"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "power_output_abnormal",
+      "condition_type": "state",
+      "evidence_required": [
+        "psu_output_state",
+        "power_on_self_test_log"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "predictive_failure_confirmed",
+      "condition_type": "state",
+      "evidence_required": [
+        "smart_predictive_record",
+        "raid_predictive_state"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "protection_failed",
+      "condition_type": "state",
+      "evidence_required": [
+        "protection_failed"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "psu_redundancy_exhausted",
+      "condition_type": "aggregation",
+      "evidence_required": [
+        "psu_members_state",
+        "device_psu_inventory"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "quality_below_threshold",
+      "condition_type": "state",
+      "evidence_required": [
+        "quality_below_threshold"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "rail_abnormal_sustained",
+      "condition_type": "state",
+      "evidence_required": [
+        "rail_abnormal_sustained"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "redundant_psu",
+      "condition_type": "inventory",
+      "evidence_required": [
+        "redundant_psu"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "remaining_psu_failed",
+      "condition_type": "aggregation",
+      "evidence_required": [
+        "psu_members_state",
+        "device_psu_inventory"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "resource_pressure_sustained",
+      "condition_type": "trend",
+      "evidence_required": [
+        "resource_pressure_sustained"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "route_path_affected",
+      "condition_type": "topology",
+      "evidence_required": [
+        "route_path_affected"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_accelerator",
+      "condition_type": "topology",
+      "evidence_required": [
+        "same_accelerator"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_accelerator_or_context",
+      "condition_type": "topology",
+      "evidence_required": [
+        "same_accelerator_or_context"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_address_domain",
+      "condition_type": "topology",
+      "evidence_required": [
+        "address_domain",
+        "vrf_vlan_mapping"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_card",
+      "condition_type": "topology",
+      "evidence_required": [
+        "same_card"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_channel",
+      "condition_type": "topology",
+      "evidence_required": [
+        "same_channel"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_channel_path",
+      "condition_type": "topology",
+      "evidence_required": [
+        "same_channel_path"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_device",
+      "condition_type": "topology",
+      "evidence_required": [
+        "inventory",
+        "module_device_mapping"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_dimm_slot",
+      "condition_type": "topology",
+      "evidence_required": [
+        "same_dimm_slot"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_disk_slot",
+      "condition_type": "topology",
+      "evidence_required": [
+        "same_disk_slot"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_enclosure",
+      "condition_type": "topology",
+      "evidence_required": [
+        "same_enclosure"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_firewall_ha_pair",
+      "condition_type": "topology",
+      "evidence_required": [
+        "same_firewall_ha_pair"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_interconnect",
+      "condition_type": "topology",
+      "evidence_required": [
+        "same_interconnect"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_interface",
+      "condition_type": "topology",
+      "evidence_required": [
+        "interface_topology",
+        "interface_endpoint_mapping"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_link",
+      "condition_type": "topology",
+      "evidence_required": [
+        "same_link"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_liquid_loop",
+      "condition_type": "topology",
+      "evidence_required": [
+        "liquid_loop_topology",
+        "device_loop_mapping"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_mainboard",
+      "condition_type": "topology",
+      "evidence_required": [
+        "same_mainboard"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_nic_slot",
+      "condition_type": "topology",
+      "evidence_required": [
+        "same_nic_slot"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_port",
+      "condition_type": "topology",
+      "evidence_required": [
+        "same_port"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_power_path",
+      "condition_type": "topology",
+      "evidence_required": [
+        "power_topology",
+        "ups_pdu_mapping"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_rack",
+      "condition_type": "topology",
+      "evidence_required": [
+        "rack_topology",
+        "device_rack_mapping"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_storage_path",
+      "condition_type": "topology",
+      "evidence_required": [
+        "same_storage_path"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_wdm_line",
+      "condition_type": "topology",
+      "evidence_required": [
+        "same_wdm_line"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_wdm_port",
+      "condition_type": "topology",
+      "evidence_required": [
+        "same_wdm_port"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "same_wdm_system",
+      "condition_type": "topology",
+      "evidence_required": [
+        "same_wdm_system"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "temperature_trend_rising",
+      "condition_type": "trend",
+      "evidence_required": [
+        "temperature_trend_rising"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "traffic_impact",
+      "condition_type": "impact",
+      "evidence_required": [
+        "channel_traffic_path",
+        "conflict_impact_record"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "translation_failure",
+      "condition_type": "state",
+      "evidence_required": [
+        "nat_translation_log",
+        "nat_session_state"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "tunnel_dependency",
+      "condition_type": "topology",
+      "evidence_required": [
+        "tunnel_config",
+        "firewall_tunnel_mapping"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "ups_no_bypass",
+      "condition_type": "state",
+      "evidence_required": [
+        "ups_bypass_state"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "vpn_dependency",
+      "condition_type": "topology",
+      "evidence_required": [
+        "channel_vpn_binding"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "vpn_instance_or_tunnel_down",
+      "condition_type": "state",
+      "evidence_required": [
+        "vpn_instance_state",
+        "vpn_tunnel_state"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    },
+    {
+      "condition_id": "write_cache_degraded",
+      "condition_type": "state",
+      "evidence_required": [
+        "write_cache_degraded"
+      ],
+      "evaluation_mode": "evidence_derived",
+      "default_evaluation": "unevaluated"
+    }
+  ]
+}

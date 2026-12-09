@@ -1,0 +1,861 @@
+{
+  "schema": "baseokb.l2.relations/v1",
+  "model_version": "l2_draft_v0.1",
+  "relations": [
+    {
+      "id": "rel_power_001",
+      "from": "infra.power.facility_supply_interrupt",
+      "to": "infra.power.ups_input_interrupt",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_power_path": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_power_002",
+      "from": "infra.power.ups_input_interrupt",
+      "to": "infra.power.ups_output_interrupt",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "ups_no_bypass": true,
+        "battery_runtime_exhausted": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_power_003",
+      "from": "infra.power.ups_output_interrupt",
+      "to": "infra.power.rack_power_loss",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "dual_pdu_fed_by_this_ups": true,
+        "dual_power_path_unavailable": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_power_004",
+      "from": "infra.power.rack_power_loss",
+      "to": "infra.power.device_power_loss",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_rack": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_link_001",
+      "from": "infra.network.optical_module_health_degrade",
+      "to": "infra.network.link_quality_degrade",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_interface": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_link_002",
+      "from": "infra.network.link_quality_degrade",
+      "to": "infra.network.link_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_interface": true,
+        "quality_below_threshold": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_link_003",
+      "from": "infra.network.link_failure",
+      "to": "infra.network.channel_reachability_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "in_channel_path": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_link_004",
+      "from": "infra.network.channel_reachability_failure",
+      "to": "infra.network.node_reachability_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "all_channels_down": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_component_001",
+      "from": "infra.storage.disk_degrade",
+      "to": "infra.storage.disk_failure",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "media_error_growth": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_component_002",
+      "from": "infra.compute.memory_ecc_error",
+      "to": "infra.compute.memory_failure",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "ecc_rate_growth": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_ups_battery_003",
+      "from": "infra.power.battery_capacity_pressure",
+      "to": "infra.power.ups_output_interrupt",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "capacity_below_runtime_requirement": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_ups_battery_004",
+      "from": "infra.power.battery_degrade",
+      "to": "infra.power.ups_output_interrupt",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "battery_health_below_threshold": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_rack_pdu_001",
+      "from": "infra.power.rack_power_redundancy_loss",
+      "to": "infra.power.redundancy_loss",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "device_fed_by_pdu": true,
+        "device_has_redundant_feeds": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_server_psu_001",
+      "from": "infra.power.device_module_failure",
+      "to": "infra.power.redundancy_loss",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_device": true,
+        "redundant_psu": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_server_psu_002",
+      "from": "infra.power.device_module_slot_loss",
+      "to": "infra.power.redundancy_loss",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_device": true,
+        "redundant_psu": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_server_psu_003",
+      "from": "infra.power.redundancy_loss",
+      "to": "infra.power.device_power_loss",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "remaining_psu_failed": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_server_psu_004",
+      "from": "infra.power.device_module_health_abnormal",
+      "to": "infra.power.device_module_failure",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "health_declining": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_server_psu_005",
+      "from": "infra.power.device_module_degrade",
+      "to": "infra.power.device_module_failure",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "degrade_worsening": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_cooling_001",
+      "from": "infra.cooling.chiller_failure",
+      "to": "infra.cooling.environment_abnormal",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "cooling_redundancy_exhausted": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_cooling_002",
+      "from": "infra.cooling.chiller_capacity_pressure",
+      "to": "infra.cooling.environment_abnormal",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "capacity_near_limit": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_cooling_003",
+      "from": "infra.cooling.environment_abnormal",
+      "to": "infra.thermal.component_overheat",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "temperature_trend_rising": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_net_power_001",
+      "from": "infra.power.device_module_failure",
+      "to": "infra.power.device_power_loss",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_device": true,
+        "psu_redundancy_exhausted": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_net_power_002",
+      "from": "infra.power.device_power_loss",
+      "to": "infra.network.node_reachability_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "node_is_same_device": true,
+        "independent_data_plane_or_multi_probe_failure": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_net_power_003",
+      "from": "infra.power.device_rail_abnormal",
+      "to": "infra.power.device_power_loss",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "rail_abnormal_sustained": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_card_001",
+      "from": "infra.network.card_failure",
+      "to": "infra.network.link_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_card": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_card_003",
+      "from": "infra.network.link_instability",
+      "to": "infra.network.link_failure",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "flapping_sustained": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_wdm_001",
+      "from": "infra.network.wdm_hardware_failure",
+      "to": "infra.network.wdm_service_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_wdm_system": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_wdm_002",
+      "from": "infra.network.wdm_line_failure",
+      "to": "infra.network.wdm_service_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_wdm_line": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_wdm_003",
+      "from": "infra.network.wdm_port_failure",
+      "to": "infra.network.wdm_service_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_wdm_port": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_wdm_004",
+      "from": "infra.network.wdm_protection_abnormal",
+      "to": "infra.network.wdm_service_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "protection_failed": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_wdm_005",
+      "from": "infra.network.wdm_service_failure",
+      "to": "infra.network.channel_reachability_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_channel": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_storage_002",
+      "from": "infra.storage.disk_failure",
+      "to": "infra.storage.io_path_abnormal",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "array_redundancy_exhausted": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_storage_003",
+      "from": "infra.storage.disk_slot_loss",
+      "to": "infra.storage.disk_failure",
+      "relation": "indicate",
+      "traversable": false,
+      "conditions": {
+        "same_disk_slot": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_storage_004",
+      "from": "infra.storage.raid_controller_failure",
+      "to": "infra.storage.io_path_abnormal",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_storage_path": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_storage_005",
+      "from": "infra.storage.raid_battery_failure",
+      "to": "infra.storage.io_path_abnormal",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "write_cache_degraded": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_accelerator_001",
+      "from": "infra.compute.accelerator_interconnect_degrade",
+      "to": "infra.compute.accelerator_interconnect_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_interconnect": true,
+        "interconnect_failure_threshold": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_accelerator_002",
+      "from": "infra.compute.accelerator_interconnect_failure",
+      "to": "infra.compute.accelerator_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_accelerator": true,
+        "interconnect_redundancy_exhausted": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_accelerator_003",
+      "from": "infra.compute.accelerator_memory_ecc_error",
+      "to": "infra.compute.accelerator_memory_failure",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "ecc_rate_growth": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_accelerator_004",
+      "from": "infra.compute.accelerator_memory_failure",
+      "to": "infra.compute.accelerator_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_accelerator": true,
+        "accelerator_function_impacted": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_management_001",
+      "from": "infra.management.channel_failure",
+      "to": "infra.observation.visibility_loss",
+      "relation": "indicate",
+      "traversable": false,
+      "conditions": {
+        "management_plane_only": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_diesel_002",
+      "from": "infra.power.generator_fuel_level_abnormal",
+      "to": "infra.power.ups_output_interrupt",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "fuel_below_runtime_requirement": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_cdu_001",
+      "from": "infra.cooling.liquid_pump_failure",
+      "to": "infra.cooling.liquid_loop_degrade",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_liquid_loop": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_cdu_002",
+      "from": "infra.cooling.liquid_loop_degrade",
+      "to": "infra.observation.thermal_effect_pending",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "cooling_capacity_insufficient": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_cdu_003",
+      "from": "infra.liquid.leakage",
+      "to": "infra.power.device_power_loss",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "leakage_protection_failed": true,
+        "leakage_near_power_path": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_flap_route_001",
+      "from": "infra.network.link_instability",
+      "to": "infra.network.control_plane_session_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_link": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_flap_route_002",
+      "from": "infra.network.control_plane_session_failure",
+      "to": "infra.network.routing_protocol_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "bfd_monitoring_binding": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_flap_route_003",
+      "from": "infra.network.routing_protocol_failure",
+      "to": "infra.network.channel_reachability_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "route_path_affected": true,
+        "in_channel_path": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_congestion_001",
+      "from": "infra.network.port_congestion",
+      "to": "infra.network.link_quality_degrade",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_port": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_congestion_002",
+      "from": "infra.network.link_quality_degrade",
+      "to": "infra.network.channel_quality_degrade",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_channel_path": true,
+        "channel_quality_threshold_exceeded": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_congestion_003",
+      "from": "infra.network.channel_quality_degrade",
+      "to": "infra.network.channel_reachability_failure",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "loss_rate_severe": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_switch_001",
+      "from": "infra.network.switching_control_failure",
+      "to": "infra.network.channel_reachability_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "forwarding_path_affected": true,
+        "in_channel_path": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_switch_002",
+      "from": "infra.network.switching_control_failure",
+      "to": "infra.network.link_failure",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "member_link_blocked": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_forward_001",
+      "from": "infra.network.forwarding_table_failure",
+      "to": "infra.network.channel_reachability_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "in_channel_path": true,
+        "affected_prefix_or_destination": true,
+        "forwarding_loss_confirmed": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_forward_002",
+      "from": "infra.network.control_plane_resource_pressure",
+      "to": "infra.network.forwarding_table_failure",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "resource_pressure_sustained": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_memory_002",
+      "from": "infra.compute.memory_slot_loss",
+      "to": "infra.compute.memory_failure",
+      "relation": "indicate",
+      "traversable": false,
+      "conditions": {
+        "same_dimm_slot": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_accelerator_health_001",
+      "from": "infra.compute.accelerator_health_degrade",
+      "to": "infra.compute.accelerator_interconnect_degrade",
+      "relation": "indicate",
+      "traversable": false,
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0,
+      "conditions": {
+        "same_accelerator_or_context": true
+      }
+    },
+    {
+      "id": "rel_bus_001",
+      "from": "infra.compute.mainboard_failure",
+      "to": "infra.compute.bus_failure",
+      "relation": "indicate",
+      "traversable": false,
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0,
+      "conditions": {
+        "same_mainboard": true
+      }
+    },
+    {
+      "id": "rel_nic_001",
+      "from": "infra.compute.nic_failure",
+      "to": "infra.network.link_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0,
+      "conditions": {
+        "same_interface": true
+      }
+    },
+    {
+      "id": "rel_nic_slot_001",
+      "from": "infra.compute.nic_slot_loss",
+      "to": "infra.compute.nic_failure",
+      "relation": "indicate",
+      "traversable": false,
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0,
+      "conditions": {
+        "same_nic_slot": true
+      }
+    },
+    {
+      "id": "rel_fan_001",
+      "from": "infra.cooling.fan_failure",
+      "to": "infra.observation.thermal_effect_pending",
+      "relation": "risk",
+      "traversable": false,
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0,
+      "conditions": {
+        "cooling_redundancy_exhausted": true
+      }
+    },
+    {
+      "id": "rel_filter_001",
+      "from": "infra.cooling.filter_pressure_drop_abnormal",
+      "to": "infra.cooling.liquid_loop_degrade",
+      "relation": "trigger",
+      "traversable": true,
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0,
+      "conditions": {
+        "same_liquid_loop": true
+      }
+    },
+    {
+      "id": "rel_firewall_ha_001",
+      "from": "infra.network.firewall_ha_failure",
+      "to": "infra.network.firewall_tunnel_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0,
+      "conditions": {
+        "same_firewall_ha_pair": true,
+        "ha_failover_failed_or_both_nodes_unavailable": true,
+        "tunnel_dependency": true
+      }
+    },
+    {
+      "id": "rel_enclosure_001",
+      "from": "infra.storage.enclosure_failure",
+      "to": "infra.storage.io_path_abnormal",
+      "relation": "trigger",
+      "traversable": true,
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0,
+      "conditions": {
+        "same_enclosure": true,
+        "enclosure_member_access_loss": true
+      }
+    },
+    {
+      "id": "rel_optical_failure_001",
+      "from": "infra.network.optical_module_failure",
+      "to": "infra.network.link_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_interface": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_ip_conflict_channel_001",
+      "from": "infra.network.ip_address_conflict",
+      "to": "infra.network.channel_reachability_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "same_address_domain": true,
+        "in_channel_path": true,
+        "traffic_impact": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_vpn_service_channel_001",
+      "from": "infra.network.vpn_service_failure",
+      "to": "infra.network.channel_reachability_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "vpn_dependency": true,
+        "in_channel_path": true,
+        "vpn_instance_or_tunnel_down": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_nat_service_channel_001",
+      "from": "infra.network.nat_service_failure",
+      "to": "infra.network.channel_reachability_failure",
+      "relation": "trigger",
+      "traversable": true,
+      "conditions": {
+        "nat_dependency": true,
+        "in_channel_path": true,
+        "translation_failure": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_disk_predictive_failure_001",
+      "from": "infra.storage.disk_health_abnormal",
+      "to": "infra.storage.disk_failure",
+      "relation": "risk",
+      "traversable": false,
+      "conditions": {
+        "predictive_failure_confirmed": true,
+        "failure_indicator_worsening": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    },
+    {
+      "id": "rel_powergood_power_loss_001",
+      "from": "infra.power.device_powergood_abnormal",
+      "to": "infra.power.device_power_loss",
+      "relation": "indicate",
+      "traversable": false,
+      "conditions": {
+        "power_output_abnormal": true
+      },
+      "evidence_basis": "expert_hypothesis",
+      "incident_support_count": 0
+    }
+  ]
+}

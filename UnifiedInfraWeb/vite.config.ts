@@ -17,6 +17,7 @@ export function guardLocalReview(req: Pick<IncomingMessage, 'headers' | 'socket'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   const okbTarget = env.VITE_OKB_PROXY_TARGET || 'http://127.0.0.1:18090'
+  const baseOkbTarget = env.VITE_BASEOKB_PROXY_TARGET || 'http://127.0.0.1:18091'
   return {
     plugins: [vue()],
     build: {
@@ -33,6 +34,8 @@ export default defineConfig(({ mode }) => {
         '/v1': { target: env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000', changeOrigin: true },
         // 诊断编排服务（Python/LangGraph，SSE 流式）——必须先于 /api 匹配
         '/api/diagnosis': { target: env.VITE_DIAGNOSIS_PROXY_TARGET || 'http://127.0.0.1:8100', changeOrigin: true },
+        // BaseOKB 独立服务（专属前缀，必须先于 /api 匹配）
+        '/api/baseokb': { target: baseOkbTarget, changeOrigin: true },
         // OKB 故障知识图谱后端（独立服务，REST /api/v1/*）
         '/api': { target: okbTarget, changeOrigin: true, bypass(req) { guardLocalReview(req, okbTarget) } },
       },

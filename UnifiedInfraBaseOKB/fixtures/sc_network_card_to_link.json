@@ -1,0 +1,50 @@
+{
+  "schema": "baseokb.l2.fixture/v1",
+  "incident_id": "fixture_sc_network_card_to_link_009",
+  "scenario_id": "sc_network_card_to_link",
+  "model_version": "l2_draft_v0.1",
+  "observations": [
+    {
+      "record_uid": "fixture:sc_network_card_to_link-001",
+      "l2_type": "infra.network.card_failure",
+      "scope": "sc_network_card_to_link",
+      "timestamp": "2026-12-07T10:01:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_network_card_to_link-002",
+      "l2_type": "infra.network.link_failure",
+      "scope": "sc_network_card_to_link",
+      "timestamp": "2026-12-07T10:02:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_network_card_to_link-003",
+      "l2_type": "infra.network.channel_reachability_failure",
+      "scope": "sc_network_card_to_link",
+      "timestamp": "2026-12-07T10:03:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_network_card_to_link-004",
+      "l2_type": "infra.network.link_instability",
+      "scope": "sc_network_card_to_link",
+      "timestamp": "2026-12-07T10:04:00+08:00"
+    }
+  ],
+  "expected": {
+    "root_keys": [
+      "infra.network.card_failure",
+      "infra.network.link_instability"
+    ],
+    "propagation_chains": [
+      [
+        "infra.network.card_failure",
+        "infra.network.link_failure",
+        "infra.network.channel_reachability_failure"
+      ]
+    ]
+  },
+  "conditions": {
+    "same_card": true,
+    "in_channel_path": true,
+    "flapping_sustained": true
+  }
+}

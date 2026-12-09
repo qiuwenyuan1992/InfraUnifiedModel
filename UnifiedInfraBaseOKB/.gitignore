@@ -1,0 +1,5 @@
+/generated/
+/snapshots/
+/exports/
+__pycache__/
+*.py[cod]

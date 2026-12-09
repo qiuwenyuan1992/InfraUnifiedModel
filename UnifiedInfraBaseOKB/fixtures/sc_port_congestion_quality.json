@@ -1,0 +1,50 @@
+{
+  "schema": "baseokb.l2.fixture/v1",
+  "incident_id": "fixture_sc_port_congestion_quality_017",
+  "scenario_id": "sc_port_congestion_quality",
+  "model_version": "l2_draft_v0.1",
+  "observations": [
+    {
+      "record_uid": "fixture:sc_port_congestion_quality-001",
+      "l2_type": "infra.network.port_congestion",
+      "scope": "sc_port_congestion_quality",
+      "timestamp": "2026-12-07T10:01:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_port_congestion_quality-002",
+      "l2_type": "infra.network.link_quality_degrade",
+      "scope": "sc_port_congestion_quality",
+      "timestamp": "2026-12-07T10:02:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_port_congestion_quality-003",
+      "l2_type": "infra.network.channel_quality_degrade",
+      "scope": "sc_port_congestion_quality",
+      "timestamp": "2026-12-07T10:03:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_port_congestion_quality-004",
+      "l2_type": "infra.network.channel_reachability_failure",
+      "scope": "sc_port_congestion_quality",
+      "timestamp": "2026-12-07T10:04:00+08:00"
+    }
+  ],
+  "expected": {
+    "root_keys": [
+      "infra.network.port_congestion"
+    ],
+    "propagation_chains": [
+      [
+        "infra.network.port_congestion",
+        "infra.network.link_quality_degrade",
+        "infra.network.channel_quality_degrade"
+      ]
+    ]
+  },
+  "conditions": {
+    "same_port": true,
+    "same_channel_path": true,
+    "channel_quality_threshold_exceeded": true,
+    "loss_rate_severe": true
+  }
+}

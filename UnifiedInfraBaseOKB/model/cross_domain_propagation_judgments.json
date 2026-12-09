@@ -1,0 +1,86 @@
+{
+  "schema_version": "baseokb.cross_domain_propagation_judgment.v1",
+  "model_version": "l2_draft_v0.1",
+  "judgments": [
+    {
+      "relation_id": "rel_power_004",
+      "propagation_kind": "object_cross_domain",
+      "from_object_domain": "facility_power",
+      "to_object_domain": "device_power",
+      "scope_judgment": "rack_to_devices_in_same_rack",
+      "review_basis": "机柜双路掉电导致同机柜设备掉电，对象从机房供电设施进入设备供电状态。"
+    },
+    {
+      "relation_id": "rel_rack_pdu_001",
+      "propagation_kind": "object_cross_domain",
+      "from_object_domain": "facility_power",
+      "to_object_domain": "device_power",
+      "scope_judgment": "pdu_to_fed_devices",
+      "review_basis": "机柜 PDU 单路失效导致由其供电且具备冗余输入的设备失去一路供电冗余。"
+    },
+    {
+      "relation_id": "rel_cooling_003",
+      "propagation_kind": "object_cross_domain",
+      "from_object_domain": "facility_cooling",
+      "to_object_domain": "network_component_thermal",
+      "scope_judgment": "facility_environment_to_affected_devices",
+      "review_basis": "机房环境异常带来设备部件过热风险，对象从机房制冷环境进入网络设备部件。"
+    },
+    {
+      "relation_id": "rel_nic_001",
+      "propagation_kind": "object_cross_domain",
+      "from_object_domain": "server_component",
+      "to_object_domain": "network_link",
+      "scope_judgment": "nic_to_its_interface_link",
+      "review_basis": "服务器网卡故障导致同接口链路中断，对象从服务器部件进入网络链路。"
+    },
+    {
+      "relation_id": "rel_optical_failure_001",
+      "propagation_kind": "object_cross_domain",
+      "from_object_domain": "server_component",
+      "to_object_domain": "network_link",
+      "scope_judgment": "optical_module_to_its_interface_link",
+      "review_basis": "服务器光模块故障导致同接口链路中断，对象从服务器部件进入网络链路。"
+    },
+    {
+      "relation_id": "rel_link_001",
+      "propagation_kind": "instance_dependent",
+      "from_object_domain": "network_component",
+      "to_object_domain": "network_link",
+      "scope_judgment": "instance_candidate_scope_required",
+      "review_basis": "服务器侧光模块健康劣化到其网络链路是跨域实例；网络设备侧光模块到链路是网络域内实例。"
+    },
+    {
+      "relation_id": "rel_link_003",
+      "propagation_kind": "instance_dependent",
+      "from_object_domain": "network_link",
+      "to_object_domain": "network_channel",
+      "scope_judgment": "instance_candidate_scope_required",
+      "review_basis": "服务器侧链路中断影响承载通道时可视为跨域实例；交换机端口链路中断到通道属于网络域内传播。"
+    },
+    {
+      "relation_id": "rel_congestion_002",
+      "propagation_kind": "instance_dependent",
+      "from_object_domain": "network_link",
+      "to_object_domain": "network_channel",
+      "scope_judgment": "instance_candidate_scope_required",
+      "review_basis": "服务器侧链路质量劣化影响承载通道时可视为跨域实例；网络端口链路质量到通道属于网络域内传播。"
+    },
+    {
+      "relation_id": "rel_net_power_002",
+      "propagation_kind": "instance_dependent",
+      "from_object_domain": "device_power",
+      "to_object_domain": "network_node_reachability",
+      "scope_judgment": "instance_candidate_scope_required",
+      "review_basis": "网络设备自身掉电到节点不可达是同对象跨层；服务器掉电造成其网络节点不可达时才构成对象域跨域。"
+    },
+    {
+      "relation_id": "rel_cdu_003",
+      "propagation_kind": "instance_dependent",
+      "from_object_domain": "facility_liquid_cooling_or_server_liquid_leakage",
+      "to_object_domain": "device_power",
+      "scope_judgment": "instance_candidate_scope_required",
+      "review_basis": "DCI CDU 漏液影响供电路径时可构成跨域风险；服务器内部漏液导致自身掉电属于同对象传播。"
+    }
+  ]
+}

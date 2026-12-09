@@ -1,0 +1,30 @@
+{
+  "schema": "baseokb.l2.fixture/v1",
+  "incident_id": "fixture_independent_root_despite_indicate_022",
+  "scenario_id": "sc_network_device_power",
+  "model_version": "l2_draft_v0.1",
+  "observations": [
+    {
+      "record_uid": "fixture:independent-root-001",
+      "l2_type": "infra.power.device_powergood_abnormal",
+      "scope": "node-A",
+      "timestamp": "2026-12-07T10:01:00+08:00"
+    },
+    {
+      "record_uid": "fixture:independent-root-002",
+      "l2_type": "infra.power.device_power_loss",
+      "scope": "node-A",
+      "timestamp": "2026-12-07T10:02:00+08:00"
+    }
+  ],
+  "expected": {
+    "root_keys": [
+      "infra.power.device_powergood_abnormal",
+      "infra.power.device_power_loss"
+    ],
+    "propagation_chains": []
+  },
+  "conditions": {
+    "power_output_abnormal": true
+  }
+}

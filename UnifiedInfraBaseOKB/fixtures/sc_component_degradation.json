@@ -1,0 +1,43 @@
+{
+  "schema": "baseokb.l2.fixture/v1",
+  "incident_id": "fixture_sc_component_degradation_003",
+  "scenario_id": "sc_component_degradation",
+  "model_version": "l2_draft_v0.1",
+  "observations": [
+    {
+      "record_uid": "fixture:sc_component_degradation-001",
+      "l2_type": "infra.storage.disk_degrade",
+      "scope": "sc_component_degradation",
+      "timestamp": "2026-12-07T10:01:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_component_degradation-002",
+      "l2_type": "infra.storage.disk_failure",
+      "scope": "sc_component_degradation",
+      "timestamp": "2026-12-07T10:02:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_component_degradation-003",
+      "l2_type": "infra.compute.memory_ecc_error",
+      "scope": "sc_component_degradation",
+      "timestamp": "2026-12-07T10:03:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_component_degradation-004",
+      "l2_type": "infra.compute.memory_failure",
+      "scope": "sc_component_degradation",
+      "timestamp": "2026-12-07T10:04:00+08:00"
+    }
+  ],
+  "expected": {
+    "root_keys": [
+      "infra.compute.memory_ecc_error",
+      "infra.storage.disk_degrade"
+    ],
+    "propagation_chains": []
+  },
+  "conditions": {
+    "media_error_growth": true,
+    "ecc_rate_growth": true
+  }
+}

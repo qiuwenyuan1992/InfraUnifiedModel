@@ -7,3 +7,4 @@ deploy/docker-compose/data
 .code-review-graph/
 .DS_Store
 .joycode/memory/
+UnifiedInfraBaseOKB/config.yaml

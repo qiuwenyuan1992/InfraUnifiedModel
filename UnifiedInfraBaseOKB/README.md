@@ -2,7 +2,7 @@
 
 > 2026-12-02 立项。本目录是 `UnifiedInfraOKB` 的**重新设计**，不是它的下一个版本。
 > 两者并存：OKB 保留既有资产与审计历史，BaseOKB 用于验证"抛开包袱"的建模结论。
-> **BaseOKB 当前状态：仅设计文档，无代码、无库、无数据。** 不得宣称任何实现或验证。
+> **BaseOKB 当前状态：L2 结构基线、规则标准化与只读管理服务已实现；无数据库，尚无真实事故验证。**
 
 ## 为什么重开一个目录
 
@@ -38,6 +38,49 @@ L3 实例层  incidents              运行时创建 · 可丢弃 · 不进 PR �
 - **继承 OKB 的证据纪律**：证据分级不事后提升、出处回链不可省略、AI 产出只能是 draft、印证按内容寻址去重。见 [AGENTS.md](AGENTS.md)。
 - **不继承 OKB 的 schema**。
 
+## BaseOKB 独立管理服务
+
+在模块目录启动零依赖只读管理服务：
+
+```bash
+cd UnifiedInfraBaseOKB
+python3 service/manage.py
+```
+
+打开 `http://127.0.0.1:18091`，可查看告警类型、故障场景与传播关系。服务直接读取本模块权威模型与规则 lineage，不依赖 UnifiedInfraOKB，也不写数据库。
+
+API：
+
+- `GET /healthz`
+- `GET /api/baseokb/v1/types`
+- `GET /api/baseokb/v1/rules`
+- `GET /api/baseokb/v1/families`
+- `GET /api/baseokb/v1/scenarios`
+- `GET /api/baseokb/v1/relations`
+- `GET /api/baseokb/v1/overview`
+
+## MySQL snapshot 导入
+
+创建或迁移独立 `baseokb` schema：
+
+```bash
+python3 tools/baseokb_mysql.py
+```
+
+固化当前结构基线为不可变 snapshot 并校验：
+
+```bash
+python3 tools/baseokb_snapshot_import.py --dry-run
+```
+
+导入 snapshot：
+
+```bash
+python3 tools/baseokb_snapshot_import.py --reuse-snapshot
+```
+
+当前使用独立 MySQL 数据库 `baseokb`，不复用 UnifiedInfraOKB。`snapshots/` 保存本地不可变导入快照和 manifest，不进 Git。
+
 ## 文档导航
 
 | 文档 | 内容 |
@@ -46,6 +89,7 @@ L3 实例层  incidents              运行时创建 · 可丢弃 · 不进 PR �
 | [01-数据模型](docs/design/01-数据模型.md) | 四层表结构 DDL 草案与建列取舍 |
 | [02-关系语义](docs/design/02-关系语义.md) | 三种一对多、邻居等价判据、一致性检查 |
 | [03-对照迁移](docs/design/03-对照迁移.md) | 与 OKB 逐表对照、资产迁移路径、不迁清单 |
+| [告警规则标准化](docs/development/alert-rule-normalization.md) | 三源接口直连抓取、规则标准化字段与运行方式 |
 | [可视化](docs/diagrams/) | 分层架构图、实体关系图（独立 HTML） |
 | [AGENTS.md](AGENTS.md) | 协作纪律、当前真实状态、推进顺序 |
 

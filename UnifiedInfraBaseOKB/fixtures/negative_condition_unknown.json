@@ -1,0 +1,28 @@
+{
+  "schema": "baseokb.l2.fixture/v1",
+  "incident_id": "negative_condition_unknown_001",
+  "scenario_id": "sc_power_chain",
+  "model_version": "l2_draft_v0.1",
+  "observations": [
+    {
+      "record_uid": "negative:power-101",
+      "l2_type": "infra.power.facility_supply_interrupt",
+      "scope": "facility-A",
+      "timestamp": "2026-12-07T10:00:00+08:00"
+    },
+    {
+      "record_uid": "negative:power-102",
+      "l2_type": "infra.power.ups_input_interrupt",
+      "scope": "ups-A",
+      "timestamp": "2026-12-07T10:00:01+08:00"
+    }
+  ],
+  "conditions": {},
+  "expected": {
+    "root_keys": [
+      "infra.power.facility_supply_interrupt",
+      "infra.power.ups_input_interrupt"
+    ],
+    "propagation_chains": []
+  }
+}

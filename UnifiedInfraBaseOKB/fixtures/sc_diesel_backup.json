@@ -1,0 +1,36 @@
+{
+  "schema": "baseokb.l2.fixture/v1",
+  "incident_id": "fixture_sc_diesel_backup_014",
+  "scenario_id": "sc_diesel_backup",
+  "model_version": "l2_draft_v0.1",
+  "observations": [
+    {
+      "record_uid": "fixture:sc_diesel_backup-001",
+      "l2_type": "infra.power.facility_supply_interrupt",
+      "scope": "sc_diesel_backup",
+      "timestamp": "2026-12-07T10:01:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_diesel_backup-002",
+      "l2_type": "infra.power.generator_fuel_level_abnormal",
+      "scope": "sc_diesel_backup",
+      "timestamp": "2026-12-07T10:02:00+08:00"
+    },
+    {
+      "record_uid": "fixture:sc_diesel_backup-003",
+      "l2_type": "infra.power.ups_output_interrupt",
+      "scope": "sc_diesel_backup",
+      "timestamp": "2026-12-07T10:03:00+08:00"
+    }
+  ],
+  "expected": {
+    "root_keys": [
+      "infra.power.facility_supply_interrupt",
+      "infra.power.generator_fuel_level_abnormal"
+    ],
+    "propagation_chains": []
+  },
+  "conditions": {
+    "fuel_below_runtime_requirement": true
+  }
+}
