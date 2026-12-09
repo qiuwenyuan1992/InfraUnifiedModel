@@ -334,6 +334,7 @@ const proposalGraphEdges = computed(() => proposalForm.value.relation_ids.flatMa
 function ensureProposalChart() {
   if (!proposalGraphEl.value) return null
   const container = proposalGraphEl.value
+  if (!container.clientWidth || !container.clientHeight) return null
   if (!proposalChart || proposalChart.isDisposed() || proposalChart.getDom() !== container) {
     proposalChart?.dispose()
     proposalChart = echarts.init(container)
@@ -344,8 +345,10 @@ function ensureProposalChart() {
 function renderProposalGraph() {
   if (props.page !== 'baseokb:scenario-proposals' || !proposalGraphReady.value) return
   void nextTick().then(() => {
+    requestAnimationFrame(() => {
     const chart = ensureProposalChart()
     if (!chart) return
+    chart.resize()
     chart.setOption({
       tooltip: {
         formatter: (params: { dataType: string; data: Record<string, unknown> }) => {
@@ -365,6 +368,7 @@ function renderProposalGraph() {
         emphasis: { focus: 'adjacency' },
       }],
     }, true)
+    })
   })
 }
 
@@ -763,9 +767,20 @@ watch(selectedScenarioId, async () => {
 onBeforeUnmount(() => {
   scenarioChart?.dispose()
   scenarioChart = null
+  proposalChart?.dispose()
+  proposalChart = null
   layerChart?.dispose()
   layerChart = null
 })
+
+function handleWindowResize() {
+  proposalChart?.resize()
+  scenarioChart?.resize()
+  layerChart?.resize()
+}
+
+onMounted(() => window.addEventListener('resize', handleWindowResize))
+onBeforeUnmount(() => window.removeEventListener('resize', handleWindowResize))
 
 async function loadRelations() {
   relationLoading.value = true

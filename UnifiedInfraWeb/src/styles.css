@@ -90,7 +90,8 @@ h2 { font-size: 16px; font-weight: 600; margin: 0 0 7px; } h3 { font-size: 14px;
 .baseokb-proposal-context b { font-size: 12px; color: #65738a; }
 .baseokb-proposal-context span { border: 1px solid #e4e9f2; border-radius: 12px; padding: 3px 8px; font-size: 11px; color: #65738a; }
 .baseokb-proposal-graph-wrap { display: grid; gap: 8px; }
-.baseokb-proposal-graph { height: 300px; border: 1px solid #e4e9f2; border-radius: 8px; }
+.baseokb-proposal-graph { position: relative; width: 100%; height: 300px; min-width: 0; border: 1px solid #e4e9f2; border-radius: 8px; overflow: hidden; }
+.baseokb-proposal-graph canvas { width: 100% !important; height: 100% !important; }
 .baseokb-proposal-layout { display: grid; grid-template-columns: minmax(320px, 0.78fr) minmax(0, 1.22fr); gap: 18px; align-items: start; }
 .baseokb-proposal-side, .baseokb-proposal-main { display: grid; gap: 14px; align-content: start; background: #fbfcfe; border: 1px solid #e5ebf2; border-radius: 10px; padding: 16px; }
 .baseokb-proposal-main { background: #fff; }
