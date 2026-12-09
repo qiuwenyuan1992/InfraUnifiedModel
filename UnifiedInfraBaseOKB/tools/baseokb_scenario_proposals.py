@@ -38,7 +38,7 @@ def load_context(container: str, database: str, snapshot_id: str, username: str,
     output = mysql(
         container,
         database,
-        "SELECT l2_type FROM baseokb_l2_types "
+        "SELECT l2_type,l2_name FROM baseokb_l2_types "
         f"WHERE snapshot_id={quote(snapshot_id)} ORDER BY l2_type;\n"
         "SELECT relation_id,relation_type,from_type,to_type,traversable FROM baseokb_relations "
         f"WHERE snapshot_id={quote(snapshot_id)} ORDER BY relation_id;\n"
@@ -49,16 +49,17 @@ def load_context(container: str, database: str, snapshot_id: str, username: str,
         password,
     )
     lines = output.splitlines()
-    markers = [index for index, line in enumerate(lines) if line in ("l2_type", "relation_id\trelation_type\tfrom_type\tto_type\ttraversable", "scenario_id")]
+    markers = [index for index, line in enumerate(lines) if line in ("l2_type\tl2_name", "relation_id\trelation_type\tfrom_type\tto_type\ttraversable", "scenario_id")]
     if len(markers) != 3:
         raise RuntimeError("scenario proposal context query failed")
     relation_start = markers[1] + 1
     scenario_start = markers[2] + 1
-    types = lines[1:relation_start - 1]
+    type_rows = [line.split("\t") for line in lines[1:relation_start - 1]]
     relation_rows = [line.split("\t") for line in lines[relation_start:scenario_start - 1]]
     scenario_ids = lines[scenario_start:]
     return {
-        "types": set(types),
+        "types": {row[0] for row in type_rows},
+        "type_names": {row[0]: row[1] for row in type_rows},
         "relations": {
             row[0]: {
                 "relation_type": row[1],

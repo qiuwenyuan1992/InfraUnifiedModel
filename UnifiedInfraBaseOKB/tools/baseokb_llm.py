@@ -18,7 +18,8 @@ REQUEST_TIMEOUT_SECONDS = 120
 SYSTEM_PROMPT = """You create BaseOKB fault scenario proposals.
 Return one JSON object only. Do not return Markdown or explanations.
 Allowed fields: scenario_id, base_scenario_id, name, description, involved_types, relation_ids.
-Use only type IDs and relation IDs from CONTEXT. Do not invent IDs or conditions.
+Use only type IDs and relation IDs from CONTEXT. Type entries are id|Chinese name.
+Do not invent IDs or conditions.
 scenario_id must start with sc_. base_scenario_id must be null for a new scenario.
 Write name and description in Chinese. Keep the scenario specific and verifiable."""
 
@@ -120,7 +121,8 @@ def parse_config_section(lines: list[str]) -> dict[str, str]:
 
 def compact_context(context: dict) -> str:
     lines = ["TYPES"]
-    lines.extend(sorted(context["types"]))
+    for l2_type, name in sorted(context["type_names"].items()):
+        lines.append(f"{l2_type}|{name}")
     lines.append("")
     lines.append("RELATIONS relation_id|type|from|to")
     for relation_id, relation in sorted(context["relations"].items()):

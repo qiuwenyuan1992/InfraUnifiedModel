@@ -69,8 +69,8 @@ const proposalForm = ref({
   scenario_id: '',
   name: '',
   description: '',
-  involved_types: '',
-  relation_ids: '',
+  involved_types: [] as string[],
+  relation_ids: [] as string[],
   lock_version: 1,
 })
 const proposalTypeOptions = ref<BaseOkbType[]>([])
@@ -251,8 +251,8 @@ function resetProposalForm() {
     scenario_id: '',
     name: '',
     description: '',
-    involved_types: '',
-    relation_ids: '',
+    involved_types: [],
+    relation_ids: [],
     lock_version: 1,
   }
   proposalValidation.value = { status: '', errors: [], warnings: [] }
@@ -265,8 +265,8 @@ function editProposal(row: BaseOkbScenarioProposal) {
     scenario_id: row.scenario_id,
     name: row.name,
     description: row.description,
-    involved_types: row.involved_types.join(', '),
-    relation_ids: row.relation_ids.join(', '),
+    involved_types: row.involved_types,
+    relation_ids: row.relation_ids,
     lock_version: row.lock_version,
   }
   proposalValidation.value = {
@@ -288,6 +288,16 @@ function proposalRelationLabel(row: BaseOkbRelation) {
   return `${row.from_type} → ${row.to_type}（${row.relation_type} / ${row.relation_id}）`
 }
 
+function proposalTypeName(l2Type: string) {
+  return proposalTypeOptions.value.find(row => row.l2_type === l2Type)?.l2_name ?? l2Type
+}
+
+function proposalRelationDetail(relationId: string) {
+  const relation = proposalRelationOptions.value.find(row => row.relation_id === relationId)
+  if (!relation) return relationId
+  return `${relation.from_type} → ${relation.to_type}（${relation.relation_type}）`
+}
+
 function generateScenarioId(name: string) {
   const normalized = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
   return normalized ? `sc_${normalized}` : ''
@@ -299,8 +309,8 @@ function proposalDraft() {
     scenario_id: proposalForm.value.scenario_id.trim(),
     name: proposalForm.value.name.trim(),
     description: proposalForm.value.description.trim(),
-    involved_types: proposalForm.value.involved_types.split(/[\n,|]/).map(item => item.trim()).filter(Boolean),
-    relation_ids: proposalForm.value.relation_ids.split(/[\n,|]/).map(item => item.trim()).filter(Boolean),
+    involved_types: proposalForm.value.involved_types,
+    relation_ids: proposalForm.value.relation_ids,
   }
 }
 
@@ -402,8 +412,8 @@ async function generateProposal() {
       scenario_id: result.proposal?.scenario_id ?? '',
       name: result.proposal?.name ?? '',
       description: result.proposal?.description ?? '',
-      involved_types: (result.proposal?.involved_types ?? []).join(', '),
-      relation_ids: (result.proposal?.relation_ids ?? []).join(', '),
+      involved_types: result.proposal?.involved_types ?? [],
+      relation_ids: result.proposal?.relation_ids ?? [],
       lock_version: Number(result.lock_version ?? 1),
     }
     proposalValidation.value = {
@@ -414,7 +424,7 @@ async function generateProposal() {
     await loadScenarioProposals()
     proposalMessages.value.push(
       { role: 'user', content: proposalRequest.value.trim() },
-      { role: 'assistant', content: `已生成并校验草稿 ${result.proposal?.scenario_id ?? ''}，状态：${result.validation_status}` },
+      { role: 'assistant', content: `已生成并校验草稿 ${result.proposal?.scenario_id ?? ''}，状态：${result.validation_status}。使用类型：${(result.proposal?.involved_types ?? []).map(type => `${proposalTypeName(type)}（${type}）`).join('、') || '无'}。使用关系：${(result.proposal?.relation_ids ?? []).map(relation => `${proposalRelationDetail(relation)} / ${relation}`).join('、') || '无'}` },
     )
     proposalRequest.value = ''
   } catch (error) {
@@ -1055,6 +1065,16 @@ watch(() => props.page, async value => {
               <el-select v-model="proposalForm.relation_ids" multiple filterable placeholder="选择传播关系">
                 <el-option v-for="relation in proposalRelationOptions" :key="relation.relation_id" :label="proposalRelationLabel(relation)" :value="relation.relation_id" />
               </el-select>
+              <div v-if="proposalForm.involved_types.length || proposalForm.relation_ids.length" class="baseokb-proposal-context">
+                <div>
+                  <b>使用类型</b>
+                  <span v-for="type in proposalForm.involved_types" :key="type">{{ proposalTypeName(type) }}（{{ type }}）</span>
+                </div>
+                <div>
+                  <b>使用关系</b>
+                  <span v-for="relation in proposalForm.relation_ids" :key="relation">{{ proposalRelationDetail(relation) }} / {{ relation }}</span>
+                </div>
+              </div>
               <div>
                 <el-button type="primary" :loading="proposalSaving" @click="saveProposalDraft">{{ proposalForm.proposal_id ? '保存修改' : '保存提案' }}</el-button>
                 <el-button :disabled="!proposalForm.proposal_id || proposalValidation.status === 'fail'" :loading="proposalSaving" @click="submitProposalForReview">提交审核</el-button>
