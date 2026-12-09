@@ -87,6 +87,8 @@ const llmGenerating = ref(false)
 const proposalMessages = ref<{ role: 'user' | 'assistant'; content: string }[]>([])
 const proposalMerging = ref(false)
 const mergedSnapshotId = ref('')
+const proposalGraphEl = ref<HTMLDivElement | null>(null)
+let proposalChart: echarts.ECharts | null = null
 
 const scenarioFilters = ref({ q: '' })
 const scenarioPage = ref({ limit: 20, offset: 0 })
@@ -296,6 +298,74 @@ function proposalRelationDetail(relationId: string) {
   const relation = proposalRelationOptions.value.find(row => row.relation_id === relationId)
   if (!relation) return relationId
   return `${relation.from_type} → ${relation.to_type}（${relation.relation_type}）`
+}
+
+const proposalGraphReady = computed(() =>
+  proposalForm.value.involved_types.length > 0 || proposalForm.value.relation_ids.length > 0
+)
+
+const proposalGraphNodes = computed(() => proposalForm.value.involved_types.map(type => ({
+  id: type,
+  name: proposalTypeName(type),
+  l2_type: type,
+  symbolSize: 28,
+  itemStyle: { color: '#2f6fa8' },
+})))
+
+const proposalGraphEdges = computed(() => proposalForm.value.relation_ids.flatMap(relationId => {
+  const relation = proposalRelationOptions.value.find(row => row.relation_id === relationId)
+  if (!relation) return []
+  return [{
+    source: relation.from_type,
+    target: relation.to_type,
+    relation_id: relation.relation_id,
+    relation_type: relation.relation_type,
+    conditions: relation.conditions.join(', '),
+    lineStyle: {
+      color: relation.relation_type === 'trigger' ? '#38a078' : '#d79b35',
+      width: 2,
+      curveness: 0.12,
+      type: relation.relation_type === 'trigger' ? 'solid' : 'dashed',
+    },
+    symbol: ['none', 'arrow'],
+  }]
+}))
+
+function ensureProposalChart() {
+  if (!proposalGraphEl.value) return null
+  const container = proposalGraphEl.value
+  if (!proposalChart || proposalChart.isDisposed() || proposalChart.getDom() !== container) {
+    proposalChart?.dispose()
+    proposalChart = echarts.init(container)
+  }
+  return proposalChart
+}
+
+function renderProposalGraph() {
+  if (props.page !== 'baseokb:scenario-proposals' || !proposalGraphReady.value) return
+  void nextTick().then(() => {
+    const chart = ensureProposalChart()
+    if (!chart) return
+    chart.setOption({
+      tooltip: {
+        formatter: (params: { dataType: string; data: Record<string, unknown> }) => {
+          const data = params.data
+          if (params.dataType === 'edge') {
+            return `<b>${data.source} → ${data.target}</b><br/>关系：${data.relation_id}<br/>类型：${data.relation_type}<br/>条件：${data.conditions || '无'}`
+          }
+          return `<b>${data.name}</b><br/>${data.l2_type}`
+        },
+      },
+      series: [{
+        type: 'graph', layout: 'force', roam: true, draggable: true,
+        force: { repulsion: 420, edgeLength: [90, 180], gravity: 0.08 },
+        label: { show: true, position: 'right', fontSize: 11, formatter: (params: { data: { name: string } }) => params.data.name },
+        data: proposalGraphNodes.value,
+        edges: proposalGraphEdges.value,
+        emphasis: { focus: 'adjacency' },
+      }],
+    }, true)
+  })
 }
 
 function generateScenarioId(name: string) {
@@ -723,6 +793,10 @@ const titles: Record<string, { title: string; desc: string }> = {
 
 const current = computed(() => titles[props.page] ?? { title: 'BaseOKB', desc: '' })
 
+watch([proposalGraphNodes, proposalGraphEdges, () => props.page], () => {
+  renderProposalGraph()
+})
+
 watch(() => props.page, () => {
   if (props.page === 'baseokb:overview') void loadManagementOverview()
   if (props.page === 'baseokb:types') void loadTypes()
@@ -1065,6 +1139,10 @@ watch(() => props.page, async value => {
               <el-select v-model="proposalForm.relation_ids" multiple filterable placeholder="选择传播关系">
                 <el-option v-for="relation in proposalRelationOptions" :key="relation.relation_id" :label="proposalRelationLabel(relation)" :value="relation.relation_id" />
               </el-select>
+              <div v-if="proposalGraphReady" class="baseokb-proposal-graph-wrap">
+                <div ref="proposalGraphEl" class="baseokb-proposal-graph" />
+                <div class="muted">知识拓扑：实线为 trigger，虚线为 risk / indicate；图不表示实际资产连接。</div>
+              </div>
               <div v-if="proposalForm.involved_types.length || proposalForm.relation_ids.length" class="baseokb-proposal-context">
                 <div>
                   <b>使用类型</b>
