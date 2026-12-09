@@ -13,6 +13,7 @@ from tools.mysql_console import quote
 
 PROMPT_VERSION = "baseokb-scenario-proposal-v1"
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "config.yaml"
+REQUEST_TIMEOUT_SECONDS = 120
 
 SYSTEM_PROMPT = """You create BaseOKB fault scenario proposals.
 Return one JSON object only. Do not return Markdown or explanations.
@@ -49,14 +50,14 @@ class LlmClient:
                 headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
                 method="POST",
             )
-            with urlopen(request_object, timeout=30) as response:
+            with urlopen(request_object, timeout=REQUEST_TIMEOUT_SECONDS) as response:
                 result = json.loads(response.read().decode("utf-8"))
         else:
             response = httpx.post(
                 f"{self.base_url}/chat/completions",
                 headers={"Authorization": f"Bearer {self.api_key}"},
                 json=payload,
-                timeout=30,
+            timeout=REQUEST_TIMEOUT_SECONDS,
             )
             response.raise_for_status()
             result = response.json()
